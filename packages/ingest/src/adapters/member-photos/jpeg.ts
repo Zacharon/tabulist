@@ -145,16 +145,37 @@ const markerName = (marker: number): string =>
       ? 'COM'
       : `0x${marker.toString(16)}`;
 
+/** Segments that make up the picture: SOFn, DHT, DAC, SOS, DQT and DRI. Kept byte for byte. */
+const isPictureSegment = (marker: number): boolean =>
+  isStartOfFrame(marker) ||
+  marker === 0xc4 ||
+  marker === 0xcc ||
+  marker === 0xda ||
+  marker === 0xdb ||
+  marker === 0xdd;
+
+/** A JFIF header without a thumbnail: "JFIF\0", version, units, densities, 0x0. */
+const JFIF_HEADER_BYTES = 14;
+/** The Adobe segment: "Adobe", version, two flag words, colour transform. */
+const ADOBE_BYTES = 12;
+
 /**
- * Copies a (validated) JPEG without its metadata and without re-encoding it:
+ * Copies a (validated) JPEG without its metadata and without re-encoding it. Only what is
+ * listed here gets through; anything else refuses the file (`JpegError`), so a segment this
+ * code does not know can never carry hidden data into the output:
  *
- * - kept: APP0 JFIF (its embedded thumbnail is zeroed), APP2 ICC profile, APP14 Adobe (CMYK
- *   files need it to decode), and every structural segment (DQT, SOFn, DHT, DRI, SOS, ...) and
- *   all entropy-coded data byte for byte;
+ * - kept byte for byte: the picture (see `isPictureSegment`) with its entropy-coded data, the
+ *   APP2 ICC profile, and an APP14 Adobe segment of the standard size (CMYK files need it);
+ * - rewritten: APP0 JFIF, cut to its 14 standard bytes with the thumbnail size zeroed;
  * - dropped: APP1 (EXIF, XMP: camera serials, photographer, edit history, GPS, thumbnails),
- *   APP13 (Photoshop/IPTC), COM comments, JFXX thumbnails, and every other APPn.
+ *   APP13 (Photoshop/IPTC), COM comments, JFXX thumbnails, every other APPn, a JFIF header too
+ *   short to be one, everything after the end-of-image marker, and fill bytes between segments
+ *   (0xFF fill straight after entropy-coded data counts as part of that data);
+ * - refused: every other marker, and an Adobe segment of any other size (dropping it instead
+ *   could change a CMYK picture's colours).
  *
- * The caller must run `inspectJpeg` on the result.
+ * Kept segments are copied without a look inside. The caller must run `inspectJpeg` on the
+ * result.
  */
 export function stripJpegMetadata(input: Uint8Array): StripResult {
   const out: Uint8Array[] = [input.subarray(0, 2)]; // SOI
@@ -170,7 +191,7 @@ export function stripJpegMetadata(input: Uint8Array): StripResult {
   let pos = 2;
   while (pos < input.length - 1) {
     if (input[pos] !== 0xff) throw new JpegError(`malformed JPEG: expected a marker at ${pos}`);
-    let marker = input[pos + 1] ?? 0;
+    const marker = input[pos + 1] ?? 0;
     if (marker === 0xff) {
       pos++; // fill byte
       continue;
@@ -179,50 +200,43 @@ export function stripJpegMetadata(input: Uint8Array): StripResult {
       out.push(input.subarray(pos, pos + 2));
       break;
     }
-    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd8)) {
-      out.push(input.subarray(pos, pos + 2));
-      pos += 2;
-      continue;
+    const isApp = marker >= 0xe0 && marker <= 0xef;
+    if (!isPictureSegment(marker) && !isApp && marker !== 0xfe) {
+      throw new JpegError(`unsupported JPEG: unexpected ${markerName(marker)} marker at ${pos}`);
     }
     const length = ((input[pos + 2] ?? 0) << 8) | (input[pos + 3] ?? 0);
     const end = pos + 2 + length;
     if (length < 2 || end > input.length) throw new JpegError('malformed JPEG: bad segment length');
     const payload = input.subarray(pos + 4, end);
-    marker = input[pos + 1] ?? 0;
 
-    let keep = true;
+    let keep = isPictureSegment(marker);
     let segment = input.subarray(pos, end);
     if (marker === 0xe0) {
-      if (ascii(payload, 0, 'JFIF\0')) {
-        const thumbW = payload[12] ?? 0;
-        const thumbH = payload[13] ?? 0;
-        if (thumbW > 0 || thumbH > 0) {
-          hadThumbnail = true;
-          const rewritten = Uint8Array.from(input.subarray(pos, pos + 4 + 14));
-          rewritten[2] = 0;
-          rewritten[3] = 16; // length of a JFIF header with no thumbnail
-          rewritten[4 + 12] = 0;
-          rewritten[4 + 13] = 0;
-          segment = rewritten;
-        }
-      } else {
-        if (ascii(payload, 0, 'JFXX\0')) hadThumbnail = true;
-        keep = false;
+      if (ascii(payload, 0, 'JFIF\0') && payload.length >= JFIF_HEADER_BYTES) {
+        if ((payload[12] ?? 0) > 0 || (payload[13] ?? 0) > 0) hadThumbnail = true;
+        keep = true;
+        segment = Uint8Array.from(input.subarray(pos, pos + 4 + JFIF_HEADER_BYTES));
+        segment[2] = 0;
+        segment[3] = 2 + JFIF_HEADER_BYTES;
+        segment[4 + 12] = 0;
+        segment[4 + 13] = 0;
+      } else if (ascii(payload, 0, 'JFXX\0')) {
+        hadThumbnail = true;
       }
     } else if (marker === 0xe2) {
       keep = ascii(payload, 0, 'ICC_PROFILE\0');
     } else if (marker === 0xee) {
       keep = ascii(payload, 0, 'Adobe');
+      if (keep && payload.length !== ADOBE_BYTES) {
+        throw new JpegError(`unsupported JPEG: Adobe segment of ${payload.length} bytes`);
+      }
     } else if (marker === 0xe1) {
-      keep = false;
       hadExif = true;
       if (ascii(payload, 0, 'Exif\0\0')) {
         const tiff = readTiff(payload.subarray(6));
         hadGps ||= tiff.gps;
         hadThumbnail ||= tiff.thumbnail;
       }
-    } else if ((marker >= 0xe3 && marker <= 0xed) || marker === 0xef || marker === 0xfe) {
-      keep = false;
     }
     if (keep) out.push(segment);
     else drop(marker);
