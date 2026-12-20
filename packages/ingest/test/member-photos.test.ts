@@ -20,6 +20,7 @@ import {
   iccSegment,
   jfxxSegment,
   photoshopSegment,
+  segment,
   withJfifThumbnail,
   withSegments,
   withTrailingSegment,
@@ -184,6 +185,75 @@ describe('metadata stripping', () => {
     const late = withTrailingSegment(base, commentSegment('after the scan'));
     expect(() => inspectJpeg(late)).not.toThrow();
     expect(stripJpegMetadata(late).bytes).toEqual(base);
+  });
+
+  const SECRET = 'HIDDEN-TEXT';
+  const secret = [...SECRET].map((ch) => ch.charCodeAt(0));
+  const latin1 = (bytes: Uint8Array) => Buffer.from(bytes).toString('latin1');
+
+  it('refuses every marker that is neither picture, APPn nor comment', () => {
+    const picture = [
+      0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf,
+      0xda, 0xdb, 0xdd,
+    ];
+    const accepted: number[] = [];
+    for (let marker = 0x01; marker <= 0xfe; marker++) {
+      if (marker === 0xd9) continue; // the end-of-image marker: what follows is dropped (below)
+      try {
+        stripJpegMetadata(withSegments(base, [segment(marker, secret)]));
+        accepted.push(marker);
+      } catch (error) {
+        expect(error).toBeInstanceOf(JpegError);
+      }
+    }
+    const apps = Array.from({ length: 16 }, (_, n) => 0xe0 + n);
+    expect(accepted).toEqual([...picture, ...apps, 0xfe]);
+  });
+
+  it('refuses an unexpected marker after the scan too', () => {
+    const late = withTrailingSegment(base, segment(0x02, secret));
+    expect(() => inspectJpeg(late)).not.toThrow();
+    expect(() => stripJpegMetadata(late)).toThrow(/unexpected 0x2 marker/);
+  });
+
+  it('lets no text through in any APPn or comment segment', () => {
+    for (const marker of [...Array.from({ length: 16 }, (_, n) => 0xe0 + n), 0xfe]) {
+      const result = stripJpegMetadata(withSegments(base, [segment(marker, secret)]));
+      expect(result.bytes).toEqual(base);
+    }
+  });
+
+  it('cuts extra bytes off a JFIF header that has no thumbnail', () => {
+    const padded = Uint8Array.from([...base.subarray(0, 20), ...secret, ...base.subarray(20)]);
+    padded[5] = 16 + secret.length;
+    expect(() => inspectJpeg(padded)).not.toThrow();
+    expect(latin1(padded)).toContain(SECRET);
+    const result = stripJpegMetadata(padded);
+    expect(result.bytes).toEqual(base);
+    expect(result).toMatchObject({ removedBytes: secret.length, hadThumbnail: false });
+  });
+
+  it('drops a JFIF header too short to be one', () => {
+    const short = segment(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1]);
+    const result = stripJpegMetadata(withSegments(base, [short]));
+    expect(result.bytes).toEqual(base);
+    expect(result.dropped).toEqual({ APP0: 1 });
+  });
+
+  it('refuses an Adobe segment that is not the standard 12 bytes', () => {
+    const payload = Array.from(adobeSegment().subarray(4));
+    expect(payload).toHaveLength(12);
+    for (const bad of [[...payload, ...secret], payload.slice(0, 11)]) {
+      const file = withSegments(base, [segment(0xee, bad)]);
+      expect(() => inspectJpeg(file)).not.toThrow();
+      expect(() => stripJpegMetadata(file)).toThrow(/Adobe segment/);
+    }
+  });
+
+  it('drops everything after the end-of-image marker', () => {
+    const trailing = Uint8Array.from([...base, ...secret, 0xff, 0xd9]);
+    expect(() => inspectJpeg(trailing)).not.toThrow();
+    expect(stripJpegMetadata(trailing).bytes).toEqual(base);
   });
 
   it('never alters stuffed bytes, restart markers or fill inside the scan', () => {

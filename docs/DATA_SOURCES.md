@@ -99,6 +99,8 @@ collection: "Official portrait · public domain · via unitedstates/images".
   data, comments and embedded thumbnails (2026-10-20: 508 of 1,078 files had EXIF/XMP, 484 APP13, 4
   comments, 386 a thumbnail, none GPS). They are removed on load without re-encoding (11,448,128 bytes,
   9.8%); JFIF, the ICC profile and the Adobe segment (needed by the CMYK file) are kept.
+  Only listed segments are copied (DECISIONS A104): a file with any other marker, or an Adobe segment
+  that is not the standard 12 bytes, is refused, and the JFIF header is cut to its 14 standard bytes.
 * Validation: each file must be a complete grayscale, colour or CMYK JPEG (SOI ... EOI, frame header, scan)
   at most 2 MiB and inside its variant's pixel box (no larger than 225x275 or 450x550, at least 20% of its
   area); anything else (an HTML error page served with 200, a truncated download, an
