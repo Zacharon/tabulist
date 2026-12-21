@@ -277,6 +277,7 @@ cpSync(join(webDir, '.next', 'static'), join(dist, '_next', 'static'), {
   recursive: true,
   filter: (path) => statSync(path).isDirectory() || !/\.(js|map)$/.test(path),
 });
+cpSync(join(webDir, 'public'), dist, { recursive: true });
 await bundleClient(join(dist, '_static'));
 cpSync(join(webDir, 'static-copy', 'profile.js'), join(dist, '_static', 'profile.js'));
 // Hides the unfiltered saved page while a filtered one renders.
