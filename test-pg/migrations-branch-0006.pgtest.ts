@@ -74,7 +74,7 @@ describe('0009 over a database migrated with the evidence-trust branch 0006', ()
     const journal = await mainJournal();
     const upTo0005 = journal.entries.slice(0, 6);
     expect(upTo0005.at(-1)?.tag).toBe('0005_ingest_receipts_and_coverage');
-    expect(journal.entries.at(-1)?.tag).toBe('0009_evidence_checks_provisional');
+    expect(journal.entries[9]?.tag).toBe('0009_evidence_checks_provisional');
     const branchFolder = await folderWith([
       ...upTo0005,
       { idx: 6, version: '7', when: BRANCH_WHEN, tag: BRANCH_TAG, breakpoints: true },
@@ -90,14 +90,14 @@ describe('0009 over a database migrated with the evidence-trust branch 0006', ()
       await branch.handle.db.execute(sql`insert into ingest_check (source_id, scope, adapter_version, snapshot_checksum, publication_run_id, started_at)
         select 'test', 'all', 'test@1', 'abc', id, now() from ingest_run`);
 
-      // Main's migrator: 0006_district_map .. 0009 are all newer than the branch 0006.
+      // Main's migrator: 0006_district_map and later are all newer than the branch 0006.
       await runMigrations(branch.handle);
 
       const applied = await rows<{ n: number }>(
         branch.handle,
         sql`select count(*)::int as n from drizzle.__drizzle_migrations`,
       );
-      expect(applied[0]?.n).toBe(journal.entries.length + 1); // 0000-0005, branch 0006, 0006-0009
+      expect(applied[0]?.n).toBe(journal.entries.length + 1); // 0000-0005, branch 0006, 0006 and later
       const kept = await rows<{ locator: string; checks: number }>(
         branch.handle,
         sql`select r.snapshot_locator as locator, count(c.id)::int as checks
@@ -116,10 +116,11 @@ describe('0009 over a database migrated with the evidence-trust branch 0006', ()
 
   it('on a database at 0008, the guarded 0009 creates exactly what the unguarded DDL did', async () => {
     const journal = await mainJournal();
-    const upTo0008 = journal.entries.slice(0, -1);
+    const upTo0008 = journal.entries.slice(0, 9);
     expect(upTo0008.at(-1)?.tag).toBe('0008_candidate');
     const previous = await openAt(await folderWith(upTo0008));
-    const clean = await migratedDatabase();
+    // Stops at 0009, so later migrations do not take part in the comparison.
+    const at0009 = await openAt(await folderWith(journal.entries.slice(0, 10)));
     try {
       // The original, unguarded statements (the branch file is byte-identical DDL).
       const original = await readFile(BRANCH_0006, 'utf8');
@@ -127,12 +128,13 @@ describe('0009 over a database migrated with the evidence-trust branch 0006', ()
         await previous.handle.db.execute(sql.raw(statement));
       }
       expect(await schemaFingerprint(previous.handle)).toEqual(
-        await schemaFingerprint(clean.handle),
+        await schemaFingerprint(at0009.handle),
       );
     } finally {
       await previous.handle.close();
       await previous.db.drop();
-      await clean.cleanup();
+      await at0009.handle.close();
+      await at0009.db.drop();
     }
   });
 
@@ -181,7 +183,7 @@ describe('0009 over a database migrated with the evidence-trust branch 0006', ()
       const text = String((error as { cause?: unknown })?.cause ?? error);
       expect(text).toMatch(/0009_evidence_checks_provisional: existing objects differ/);
       expect(text).toMatch(message);
-      // The whole pending batch (0006-0009) rolled back: nothing applied, no district_map.
+      // The whole pending batch (0006 and later) rolled back: nothing applied, no district_map.
       expect(await applied()).toBe(before);
       const tables = await rows<{ n: number }>(
         branch.handle,
