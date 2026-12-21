@@ -146,7 +146,8 @@ async function loadExistingSeats(db: Db, cycle: number): Promise<Set<string>> {
  * years, Senate 6), which only the development seed relies on: congress-legislators
  * always gives an end date. "Current" is evaluated at query time (the database's
  * `current_date`, or `ctx.today` when a caller pins it), so an appointed senator leaves
- * the list after the November date even if the winner is not yet sworn in.
+ * the list after the November date even if the winner is not yet sworn in. A finished cycle is
+ * read as of the last day before the next Congress, so its races keep their incumbents.
  */
 async function loadIncumbents(
   db: Db,
@@ -154,7 +155,8 @@ async function loadIncumbents(
   filter: { chamber?: Chamber; state?: string; district?: number | null },
   today: string | undefined,
 ): Promise<Incumbent[]> {
-  const asOf = today === undefined ? sql`current_date` : sql`${today}::date`;
+  const day = today === undefined ? sql`current_date` : sql`${today}::date`;
+  const asOf = sql`least(${day}, ${seatUpOn(cycle)}::date - 1)`;
   const scheduledEnd = sql<string>`to_char(coalesce(${term.endDate}, (${term.startDate} + case when ${office.chamber} = 'house' then interval '2 years' else interval '6 years' end)::date), 'YYYY-MM-DD')`;
   const rows = await db
     .select({

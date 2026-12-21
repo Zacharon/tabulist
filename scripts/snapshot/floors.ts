@@ -9,10 +9,17 @@ export const SNAPSHOT_FLOORS: Readonly<Record<string, number>> = {
   // 12,771 people and 45,568 terms: every member of Congress since 1789.
   person: 10_000,
   term: 40_000,
+  // 538 members in office. Every term ends when a Congress does, so a build made before the
+  // source lists the new terms would show nearly nobody in office.
+  current_member: 400,
   // 1,680 roll calls and 405,604 positions late in the 119th Congress. A new congress starts
   // with none, so these only require that some votes loaded.
   rollcall: 1,
   vote_position: 100,
+  // Positions of the Congress in office. New members beside the last Congress's votes, or votes
+  // from one chamber only, must not be published; one roll call has about 430 and 100.
+  house_vote: 300,
+  senate_vote: 60,
   // 20,648 bills (119th); 9,010 FEC candidates (2026 cycle; a new cycle starts much smaller).
   bill: 1,
   candidate: 100,
@@ -20,6 +27,27 @@ export const SNAPSHOT_FLOORS: Readonly<Record<string, number>> = {
   district_map: 400,
   person_portrait: 400,
 };
+
+const VOTES = 'vote_position v join rollcall r on r.id = v.rollcall_id where r.chamber =';
+
+/** The rows behind each floor; `congress` is the one whose members are in office. */
+export async function countTables(
+  query: (sql: string) => Promise<Record<string, unknown>[]>,
+  congress: number,
+): Promise<Record<string, number>> {
+  const from: Record<string, string> = {
+    current_member:
+      'person_card where term_start <= current_date and (term_end is null or term_end > current_date)',
+    house_vote: `${VOTES} 'house' and r.congress = ${congress}`,
+    senate_vote: `${VOTES} 'senate' and r.congress = ${congress}`,
+  };
+  const counts: Record<string, number> = {};
+  for (const table of Object.keys(SNAPSHOT_FLOORS)) {
+    const [row] = await query(`select count(*)::int as n from ${from[table] ?? table}`);
+    counts[table] = Number(row?.n ?? 0);
+  }
+  return counts;
+}
 
 /** Every source `pnpm ingest all` runs; each must have succeeded in this build. */
 export const SNAPSHOT_SOURCES = [

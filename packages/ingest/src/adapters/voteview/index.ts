@@ -3,6 +3,8 @@ import { loadVoteview } from './load';
 import { parseVoteview, type VoteviewRecord, voteviewFiles } from './parse';
 
 const BASE_URL = 'https://voteview.com/static/data/out';
+export const rollcallsUrl = (congress: number) =>
+  `${BASE_URL}/rollcalls/${voteviewFiles(congress).rollcalls}`;
 
 function congressOf(scope: { kind: string; congress?: number }): number {
   if (scope.kind !== 'congress' || scope.congress === undefined) {
@@ -53,7 +55,7 @@ export const voteviewAdapter: SourceAdapter<VoteviewRecord> = {
         { fileName: files.members, url: `${BASE_URL}/members/${files.members}` },
         {
           fileName: files.rollcalls,
-          url: `${BASE_URL}/rollcalls/${files.rollcalls}`,
+          url: rollcallsUrl(congressOf(scope)),
           timeoutMs: 120_000,
         },
         { fileName: files.votes, url: `${BASE_URL}/votes/${files.votes}`, timeoutMs: 300_000 },
