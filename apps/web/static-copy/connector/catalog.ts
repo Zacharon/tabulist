@@ -18,18 +18,16 @@ export interface Site {
   origin: string;
 }
 
-const cache = new WeakMap<Load, Promise<Operation[]>>();
+/** Holds the finished list, never a pending read: a request must not wait on another's I/O. */
+const cache = new WeakMap<Load, Operation[]>();
 
-export function operations({ load }: Site): Promise<Operation[]> {
-  let found = cache.get(load);
-  if (!found) {
-    found = load('catalog.json').then((text) => {
-      if (text === null) throw new Error('Missing catalog.json');
-      return JSON.parse(text);
-    });
-    cache.set(load, found);
-    found.catch(() => cache.delete(load));
-  }
+export async function operations({ load }: Site): Promise<Operation[]> {
+  const known = cache.get(load);
+  if (known) return known;
+  const text = await load('catalog.json');
+  if (text === null) throw new Error('Missing catalog.json');
+  const found: Operation[] = JSON.parse(text);
+  cache.set(load, found);
   return found;
 }
 

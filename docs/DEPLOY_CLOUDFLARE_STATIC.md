@@ -53,7 +53,8 @@ plan's 20,000 files or 25 MiB per file.
 `scripts/static/connector-data.ts` saves real capability outputs to `/data/v1/`, and
 `static-copy/connector/lookup.ts` answers from them. The three endpoints are thin adapters over that
 one lookup, and `apps/web/test/static-connector.test.ts` compares its answers with the database's.
-The free plan allows about 10 ms of CPU per request, so an answer reads a few small files.
+The free plan allows about 10 ms of CPU per request, so an answer reads a few files, and the worker
+keeps the largest ones in memory between requests.
 
 - **MCP** (`/mcp`): Streamable HTTP without sessions. It speaks the 2026-07-28 revision and the
   earlier ones that open with `initialize`. `/connect` has the steps for each app.
