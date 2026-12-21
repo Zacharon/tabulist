@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Boundary } from '@/components/boundary';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
 import { formatDate } from '@/lib/format';
+import { PUBLIC_API } from '@/lib/site';
 import { read } from '@/server/capabilities';
 
 export function SiteFooter() {
@@ -63,7 +64,7 @@ export function SiteFooter() {
             </li>
           </ul>
         </nav>
-        {STATIC_BUILD ? (
+        {STATIC_BUILD && PUBLIC_API && (
           <div className="space-y-2">
             <p className="font-semibold text-ink">Use Tabulist elsewhere</p>
             <p>
@@ -73,7 +74,8 @@ export function SiteFooter() {
               </Link>
             </p>
           </div>
-        ) : (
+        )}
+        {!STATIC_BUILD && (
           <div className="space-y-2">
             <p className="font-semibold text-ink">For agents and developers</p>
             <p>

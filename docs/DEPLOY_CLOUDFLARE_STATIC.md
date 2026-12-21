@@ -43,17 +43,26 @@ Connect page and in the agent card.
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
 | Profile votes by policy area and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
-Code runs only for `/races`, `/races/*`, `/policy/*`, `/frameworks`, `/api/v1/*`, `/mcp` and `/a2a`.
+Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/api/v1/*`, `/mcp` and
+`/a2a` once they are open.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
 account shares. Everything else is a plain file. The export fails if the result passes the free
 plan's 20,000 files or 25 MiB per file.
 
 ## API, MCP and A2A
 
+**Closed for now** (owner, 2026-12-21). Every call would use the daily quota that other sites on the
+same Cloudflare account need. While closed, the three addresses return 404, and `/connect`,
+`/llms.txt`, the agent card and the OpenAPI file are not published. The `/data/v1/` files stay,
+because the profile pages read them and they cost no quota. To open it, build with
+`NEXT_PUBLIC_TABULIST_API=1`, or set the repository variable `TABULIST_API` to `1` for the daily
+refresh.
+
 `scripts/static/connector-data.ts` saves real capability outputs to `/data/v1/`, and
 `static-copy/connector/lookup.ts` answers from them. The three endpoints are thin adapters over that
 one lookup, and `apps/web/test/static-connector.test.ts` compares its answers with the database's.
-The free plan allows about 10 ms of CPU per request, so an answer reads a few small files.
+The free plan allows about 10 ms of CPU per request, so an answer reads a few files, and the worker
+keeps the largest ones in memory between requests.
 
 - **MCP** (`/mcp`): Streamable HTTP without sessions. It speaks the 2026-07-28 revision and the
   earlier ones that open with `initialize`. `/connect` has the steps for each app.

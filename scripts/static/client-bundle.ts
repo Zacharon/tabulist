@@ -25,6 +25,9 @@ export async function bundleClient(outdir: string): Promise<void> {
       'process.env.NEXT_PUBLIC_CIVIC_LEDGER_STATIC': '"1"',
       'process.env.NEXT_PUBLIC_CIVIC_LEDGER_SNAPSHOT': '"1"',
       'process.env.NEXT_PUBLIC_CIVIC_LEDGER_DEMO': '""',
+      'process.env.NEXT_PUBLIC_TABULIST_API': JSON.stringify(
+        process.env.NEXT_PUBLIC_TABULIST_API ?? '',
+      ),
       'process.env.NEXT_PUBLIC_CIVIC_LEDGER_SNAPSHOT_AT': JSON.stringify(
         process.env.STATIC_SNAPSHOT_AT ?? '',
       ),
@@ -61,6 +64,7 @@ export async function bundleClient(outdir: string): Promise<void> {
 export async function bundleWorker(
   outfile: string,
   variants: Record<string, string>,
+  publicApi: boolean,
 ): Promise<void> {
   await build({
     entryPoints: [join(staticDir, 'worker.ts')],
@@ -69,7 +73,7 @@ export async function bundleWorker(
     format: 'esm',
     minify: true,
     target: 'es2024',
-    define: { VARIANTS: JSON.stringify(variants) },
+    define: { VARIANTS: JSON.stringify(variants), PUBLIC_API: String(publicApi) },
     alias: { '@civic-ledger/core': join(staticDir, 'shims', 'core.ts') },
   });
 }
