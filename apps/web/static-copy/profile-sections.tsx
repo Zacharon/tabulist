@@ -4,6 +4,7 @@
  * renders. Loaded by `profile.js` on first use.
  */
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { MoneySection } from '@/components/profile/money-section';
 import { VotesSection } from '@/components/profile/votes-section';
@@ -51,13 +52,20 @@ function mount(id: string, section: HTMLElement): Root {
   return root;
 }
 
+/** Ends the busy state once the section shows the view last asked for. */
+function settle(id: string, saved: string) {
+  if ((wantedBy.get(id) ?? saved) === (drawn.get(id) ?? saved))
+    document.getElementById(id)?.removeAttribute('aria-busy');
+}
+
 async function show(id: string) {
   const { params, view } = VIEWS[id] as (typeof VIEWS)[string];
   const query = new URLSearchParams(window.location.search);
   const wanted = params.map((name) => query.get(name) ?? '').join('|');
   const saved = params.map(() => '').join('|');
   const section = document.getElementById(id);
-  if (wanted === (wantedBy.get(id) ?? saved) || !section) return;
+  if (!section) return;
+  if (wanted === (wantedBy.get(id) ?? saved)) return settle(id, saved);
   wantedBy.set(id, wanted);
   section.setAttribute('aria-busy', 'true');
   section.querySelector('[data-load-error]')?.remove();
@@ -69,15 +77,14 @@ async function show(id: string) {
     // A later choice may have finished first.
     if (wantedBy.get(id) !== wanted) return;
     drawn.set(id, wanted);
-    (roots.get(id) ?? mount(id, section)).render(tree);
+    const root = roots.get(id) ?? mount(id, section);
+    flushSync(() => root.render(tree));
     // The first redraw replaces the saved links, so keyboard focus moves to the new copy.
     if (focused)
-      requestAnimationFrame(() =>
-        document
-          .getElementById(id)
-          ?.querySelector<HTMLElement>(`a[href="${CSS.escape(focused)}"]`)
-          ?.focus({ preventScroll: true }),
-      );
+      document
+        .getElementById(id)
+        ?.querySelector<HTMLElement>(`a[href="${CSS.escape(focused)}"]`)
+        ?.focus({ preventScroll: true });
   } catch (error) {
     console.error(error);
     if (wantedBy.get(id) !== wanted) return;
@@ -89,8 +96,7 @@ async function show(id: string) {
     note.textContent = 'This view could not be loaded. The records below are unchanged.';
     section.querySelector('h2')?.after(note);
   } finally {
-    if (wantedBy.get(id) === (drawn.get(id) ?? saved))
-      document.getElementById(id)?.removeAttribute('aria-busy');
+    settle(id, saved);
   }
 }
 

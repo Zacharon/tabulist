@@ -16,10 +16,12 @@
     if (to.search === location.search) return;
     event.preventDefault();
     history.pushState(null, '', to);
-    load();
-    // Filters stay under the pointer; other links lead to the section they name.
+    // Filters and page links stay under the pointer; others lead to the section they name.
     const section = to.hash && document.getElementById(to.hash.slice(1));
-    if (section && !link.closest('[data-in-place]')) section.scrollIntoView();
+    if (section && !section.contains(link)) section.scrollIntoView();
+    // Loading the code can take a moment the first time; `profile-sections.tsx` clears this.
+    if (section) section.setAttribute('aria-busy', 'true');
+    load().catch(() => location.reload());
   });
 })();
 

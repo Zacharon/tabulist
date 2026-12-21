@@ -95,7 +95,6 @@ export async function VotesSection({
         <>
           <nav
             aria-label="Filter votes by policy area"
-            data-in-place
             className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
           >
             <AreaLink href={href({ area: null })} current={activeArea === null}>
@@ -120,7 +119,14 @@ export async function VotesSection({
 
       {votes.items.length === 0 ? (
         <p className="mt-6 text-ink-2">
-          No roll calls {activeArea ? `on ${activeArea.name} bills ` : ''}for this member.
+          {votes.total > 0
+            ? `There are only ${formatNumber(votes.total)} votes here, so this page is empty. `
+            : `No roll calls ${activeArea ? `on ${activeArea.name} bills ` : ''}for this member.`}
+          {votes.total > 0 ? (
+            <Link href={href({})} className="link">
+              Go to the first page
+            </Link>
+          ) : null}
         </p>
       ) : (
         <ScrollRegion label="Roll calls" className="mt-6">
