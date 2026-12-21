@@ -89,5 +89,6 @@ the live pages, API and MCP server. A failed build uploads nothing. It is off un
 2. Adds the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the variable
    `CIVIC_SNAPSHOT_REFRESH` = `true`.
 
-Who counts as a current member is fixed when the copy is built, so a copy must be built after a new
-Congress is seated (January 3).
+Who counts as a current member is fixed when the copy is built. The copy online keeps showing the
+last Congress after January 3 until a new one is uploaded, and the export refuses an older archive
+that would show almost nobody in office.

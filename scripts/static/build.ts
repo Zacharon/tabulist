@@ -78,6 +78,11 @@ for (const scope of ['current', 'all'] as const) {
 }
 write('_data/sources.json', JSON.stringify(await dispatch('sources.status', {}, ctx)));
 const current = rows.filter((r) => r.isCurrent).map((r) => r.slug);
+// Every term ends with its Congress (next on January 3, 2027), so an older archive exported after
+// that day would publish a site with almost nobody in office.
+if (current.length < 400) {
+  throw new Error(`Only ${current.length} members are in office today: load a newer snapshot.`);
+}
 const races = await dispatch('races.list', {}, ctx);
 const areas = await dispatch('policy.areas', {}, ctx);
 const frameworks = await dispatch('frameworks.list', {}, ctx);
