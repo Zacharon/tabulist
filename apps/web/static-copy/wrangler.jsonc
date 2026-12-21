@@ -1,0 +1,6 @@
+// Cloudflare Pages, direct upload. Run wrangler from this folder; it reads no other path.
+{
+  "name": "tabulist-by-hatch",
+  "pages_build_output_dir": "../dist",
+  "compatibility_date": "2026-12-01"
+}

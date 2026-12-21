@@ -11,6 +11,10 @@ rates are fractions in [0, 1], `null` means "no data" (never zero), inputs are s
 (unknown keys are rejected), every fact carries `provenance` (resolve `sourceId` with
 `sources.status`).
 
+The public site has no database, so it answers a subset of these from saved files, with a hosted
+MCP endpoint and an A2A agent beside the JSON API:
+[DEPLOY_CLOUDFLARE_STATIC.md](DEPLOY_CLOUDFLARE_STATIC.md#api-mcp-and-a2a).
+
 ## Inputs and fields worth knowing
 
 The OpenAPI document and the MCP `inputSchema` / `outputSchema` are the full contract;

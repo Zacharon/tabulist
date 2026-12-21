@@ -53,7 +53,7 @@ export async function hasVotesInBothChambers(
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`Voteview answered ${response.status} for ${url}`);
   const text = await response.text();
-  const header = text.slice(0, text.indexOf('\n'));
+  const header = text.slice(0, text.indexOf('\n')).toLowerCase();
   if (!['congress', 'chamber', 'rollnumber'].every((column) => header.includes(column))) {
     throw new Error(`Voteview answered with something that is not a roll-call file for ${url}`);
   }

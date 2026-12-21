@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { ReceiptsStack } from '@/components/charts/receipts-stack';
 import { ScrollRegion } from '@/components/scroll-region';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
-import { DEMO_BUILD } from '@/lib/demo';
+import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
 import { formatCents, formatDate, formatShare } from '@/lib/format';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
@@ -65,7 +65,7 @@ export async function MoneySection({ slug, cycle }: { slug: string; cycle: numbe
         </nav>
       ) : null}
 
-      {!DEMO_BUILD && money.cycle === 2026 && (
+      {!DEMO_BUILD && !STATIC_BUILD && money.cycle === 2026 && (
         <Link
           className="link inline-block mb-4"
           href={`/payments?q=${encodeURIComponent(totals.fecCandidateId)}`}
