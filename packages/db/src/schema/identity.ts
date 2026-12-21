@@ -86,6 +86,13 @@ export const term = pgTable(
      * `voteTimeTerm` (DECISIONS A98).
      */
     endDate: date('end_date'),
+    /**
+     * How the term began when not at a regular election: `appointment` or `special-election`. A
+     * term split at a party switch carries it on the last row only, the one with the real end.
+     */
+    how: text('how'),
+    /** Senate only: 1, 2 or 3. A state's two senators share an office but never a class. */
+    senateClass: integer('senate_class'),
     ...provenanceColumns(),
   },
   (t) => [

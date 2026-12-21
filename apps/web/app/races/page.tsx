@@ -352,7 +352,7 @@ function SeatTable({
               {firstColumn}
             </th>
             <th scope="col" className="py-2 pr-4 font-semibold">
-              Sitting member (seat up)
+              Member whose term is up
             </th>
             <th scope="col" className="hidden py-2 pr-4 text-right font-semibold sm:table-cell">
               Registered
@@ -399,7 +399,7 @@ function SeatTable({
                     ))}
                   </ul>
                 ) : (
-                  <span className="nodata">No sitting member up</span>
+                  <span className="nodata">No term up</span>
                 )}
                 <span className="num mt-2 block border-t border-rule pt-1.5 text-xs text-ink-2 sm:hidden">
                   <span className="font-semibold">Whole seat: </span>

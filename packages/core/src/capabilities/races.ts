@@ -7,8 +7,8 @@ import {
   person,
   term,
 } from '@civic-ledger/db';
-import { and, desc, eq, inArray, max, or, type SQL, sql } from 'drizzle-orm';
-import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core';
+import { and, desc, eq, exists, gte, inArray, lt, max, or, type SQL, sql } from 'drizzle-orm';
+import { type AnyPgColumn, alias, type PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { notFound } from '../errors';
@@ -44,9 +44,9 @@ const SeatSchema = z.object({
 const IncumbentSchema = z.object({
   slug: SlugSchema,
   fullName: z.string(),
-  party: PartySchema.describe('Party of the current term, from congress-legislators'),
+  party: PartySchema.describe('Party of the term that is up, from congress-legislators'),
   termEnd: IsoDateSchema.describe(
-    'End of the current term: January 3 of the next year, or the election day for an appointed senator',
+    'End of the term that is up: January 3 of the next year, or the day an appointment ended at a special election. When it has passed, this person may no longer hold the seat.',
   ),
 });
 
@@ -145,9 +145,12 @@ async function loadExistingSeats(db: Db, cycle: number): Promise<Set<string>> {
  * A term with no scheduled end uses the constitutional length from its start (House 2
  * years, Senate 6), which only the development seed relies on: congress-legislators
  * always gives an end date. "Current" is evaluated at query time (the database's
- * `current_date`, or `ctx.today` when a caller pins it), so an appointed senator leaves
- * the list after the November date even if the winner is not yet sworn in. A finished cycle is
- * read as of the last day before the next Congress, so its races keep their incumbents.
+ * `current_date`, or `ctx.today` when a caller pins it), with two exceptions so that a race
+ * keeps its incumbent once it is over: a finished cycle is read as of the last day before the next
+ * Congress, and an appointed senator still counts after the special election ended the
+ * appointment. `replaced` drops that appointee when the same seat (state and class) passed to
+ * another appointee, so no election was held, or to a winner whose own term is on the list. An
+ * elected senator who leaves early never counts: that seat was not up.
  */
 async function loadIncumbents(
   db: Db,
@@ -156,7 +159,23 @@ async function loadIncumbents(
   today: string | undefined,
 ): Promise<Incumbent[]> {
   const day = today === undefined ? sql`current_date` : sql`${today}::date`;
-  const asOf = sql`least(${day}, ${seatUpOn(cycle)}::date - 1)`;
+  const [from, to] = [`${cycle}-11-01`, seatUpOn(cycle)];
+  const asOf = sql`least(${day}, ${to}::date - 1)`;
+  const next = alias(term, 'next_term');
+  const replaced = exists(
+    db
+      .select({ id: next.id })
+      .from(next)
+      .where(
+        and(
+          eq(next.officeId, term.officeId),
+          eq(next.senateClass, term.senateClass),
+          gte(next.startDate, term.endDate),
+          sql`${next.startDate} <= least(${day}, ${to}::date)`,
+          or(eq(next.how, 'appointment'), and(eq(next.endDate, to), lt(next.startDate, to))),
+        ),
+      ),
+  );
   const scheduledEnd = sql<string>`to_char(coalesce(${term.endDate}, (${term.startDate} + case when ${office.chamber} = 'house' then interval '2 years' else interval '6 years' end)::date), 'YYYY-MM-DD')`;
   const rows = await db
     .select({
@@ -167,6 +186,7 @@ async function loadIncumbents(
       state: office.state,
       district: office.district,
       scheduledEnd,
+      how: term.how,
     })
     .from(term)
     .innerJoin(office, eq(office.id, term.officeId))
@@ -175,7 +195,7 @@ async function loadIncumbents(
       and(
         eq(office.level, 'federal'),
         sql`${term.startDate} <= ${asOf}`,
-        sql`(${term.endDate} is null or ${term.endDate} > ${asOf})`,
+        sql`(${term.endDate} is null or ${term.endDate} > ${asOf} or (${term.how} = 'appointment' and ${term.endDate} >= ${from}::date and not ${replaced}))`,
         filter.chamber ? eq(office.chamber, filter.chamber) : undefined,
         filter.state ? eq(office.state, filter.state) : undefined,
         filter.district === undefined
@@ -183,14 +203,19 @@ async function loadIncumbents(
           : sql`${office.district} is not distinct from ${filter.district}`,
       ),
     );
-  const [from, to] = [`${cycle}-11-01`, seatUpOn(cycle)];
-  return rows
-    .filter((r) => r.scheduledEnd >= from && r.scheduledEnd <= to)
-    .map(({ scheduledEnd, ...r }) => ({ ...r, termEnd: scheduledEnd }))
-    .sort(
-      (a, b) =>
-        compareSeats(a, b) || a.fullName.localeCompare(b.fullName) || a.slug.localeCompare(b.slug),
-    );
+  return (
+    rows
+      .filter((r) => r.scheduledEnd >= from && r.scheduledEnd <= to)
+      // Any other Senate row that ends early is a departure or one side of a party switch.
+      .filter((r) => r.chamber === 'house' || r.scheduledEnd === to || r.how === 'appointment')
+      .map(({ scheduledEnd, how: _how, ...r }) => ({ ...r, termEnd: scheduledEnd }))
+      .sort(
+        (a, b) =>
+          compareSeats(a, b) ||
+          a.fullName.localeCompare(b.fullName) ||
+          a.slug.localeCompare(b.slug),
+      )
+  );
 }
 
 const filed = (r: { office: string; state: string; district: number | null }): FiledRow => r;
@@ -318,11 +343,11 @@ export const RacesListOutput = z.object({
         seatUp: z
           .boolean()
           .describe(
-            'A current member term for this seat ends on `seatsUpOn` or at the November election (congress-legislators)',
+            'A member term for this seat ends on `seatsUpOn` or at the November election (congress-legislators)',
           ),
         incumbents: z
           .array(IncumbentSchema)
-          .describe('Current members whose term ends on `seatsUpOn`; empty for an open seat'),
+          .describe('Members whose term is up (see `termEnd`); empty for an open seat'),
         registrations: z
           .int()
           .min(0)
@@ -594,7 +619,7 @@ export const RacesGetOutput = z.object({
   seatUp: z
     .boolean()
     .describe(
-      'A current member term for this seat ends on `seatsUpOn` or at the November election',
+      'A member term for this seat ends on `seatsUpOn` or at the November election',
     ),
   seatsUpOn: IsoDateSchema,
   incumbents: z.array(IncumbentSchema),

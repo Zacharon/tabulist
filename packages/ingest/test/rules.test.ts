@@ -286,6 +286,34 @@ describe('congress-legislators terms', () => {
     expect(record.partySplits).toBe(1);
   });
 
+  it('keeps how a term began, and null for a regular election', () => {
+    const term = { type: 'sen' as const, start: '2025-01-21', state: 'OH', party: 'Republican' };
+    const appointed = { ...term, how: 'appointment', class: 3 };
+    const record = toRecord({ ...base, terms: [appointed, term] });
+    expect(record.terms.map((t) => [t.how, t.senateClass])).toEqual([
+      ['appointment', 3],
+      [null, null],
+    ]);
+    // A party switch is not the end of the appointment.
+    const switched = toRecord({
+      ...base,
+      terms: [
+        {
+          ...appointed,
+          end: '2029-01-03',
+          party_affiliations: [
+            { start: '2025-01-21', end: '2026-11-20', party: 'Republican' },
+            { start: '2026-11-20', end: '2029-01-03', party: 'Independent' },
+          ],
+        },
+      ],
+    });
+    expect(switched.terms.map((t) => [t.end, t.how])).toEqual([
+      ['2026-11-20', null],
+      ['2029-01-03', 'appointment'],
+    ]);
+  });
+
   it('normalizes district encodings: at-large 0 stays 0, unknown -1 and Senate become null', () => {
     const record = toRecord({
       ...base,

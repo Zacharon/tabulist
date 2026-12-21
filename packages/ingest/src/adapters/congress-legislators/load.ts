@@ -110,6 +110,8 @@ export async function loadLegislators(
           party: t.party,
           startDate: t.start,
           endDate: t.end,
+          how: t.how,
+          senateClass: t.senateClass,
           ...provenance(ctx, `bioguide:${r.bioguide}:term:${t.start}`),
         })),
         (row) => `${row.personId}|${row.officeId}|${row.startDate}`,

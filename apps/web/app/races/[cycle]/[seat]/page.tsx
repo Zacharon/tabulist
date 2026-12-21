@@ -108,8 +108,8 @@ export default async function RacePage({
           {race.seatUp
             ? `Seat up in ${race.cycle}: ${
                 termEnds.length === 1
-                  ? `the member’s term ends ${formatDate(termEnds[0] ?? null)}.`
-                  : 'the members’ terms end on the dates listed below.'
+                  ? `term end ${formatDate(termEnds[0] ?? null)}.`
+                  : 'term end dates are listed below.'
               }`
             : `No sitting member’s term for this seat ends ${upDate} or at the ${race.cycle} election. These registrations list ${race.cycle} as their election year.`}
           <SourceMark notes={notes} n={termMark} />
@@ -126,12 +126,12 @@ export default async function RacePage({
             <ul className="flex flex-col gap-1">
               {race.incumbents.map((m) => (
                 <li key={m.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>Incumbent:</span>
+                  <span>Term up:</span>
                   <Link href={`/people/${m.slug}`} className="link font-semibold">
                     {m.fullName}
                   </Link>
                   <PartyChip party={m.party} full />
-                  <span className="text-sm text-ink-3">term ends {formatDate(m.termEnd)}</span>
+                  <span className="text-sm text-ink-3">term end {formatDate(m.termEnd)}</span>
                 </li>
               ))}
             </ul>
