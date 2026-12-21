@@ -1,5 +1,7 @@
 # Public site on Vercel
 
+> Retired 2026-12-20. The public site is on Cloudflare Pages: [DEPLOY_CLOUDFLARE_STATIC.md](DEPLOY_CLOUDFLARE_STATIC.md).
+
 The public site runs on the free Vercel Hobby plan with **no database server**. Each production
 build loads the real public records from the official sources, packs them into the deployment as
 one compressed PGlite database, and the server reads that copy in memory. Owner direction for a

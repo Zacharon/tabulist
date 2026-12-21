@@ -5,6 +5,7 @@
  */
 import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
+import type { PersonFile } from '../connector/lookup';
 import { exploreTable } from '../explore';
 
 // biome-ignore lint/suspicious/noExplicitAny: one dispatcher for several capability shapes.
@@ -22,6 +23,14 @@ function data(name: string): Promise<Any> {
     file.catch(() => files.delete(name));
   }
   return file;
+}
+
+/** Shared votes with everyone else. Members who cast none this Congress have no file. */
+async function agreementOf(slug: string): Promise<PersonFile['agreement']> {
+  const res = await fetch(`/data/v1/people/${slug}.json`);
+  if (res.status === 404) return {};
+  if (!res.ok) throw new Error(`Could not load votes for ${slug}`);
+  return ((await res.json()) as PersonFile).agreement;
 }
 
 // Loaded on first use: the directory and payment editions are megabytes each.
@@ -70,17 +79,13 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (name === 'people.compare') {
     const slugs: string[] = input.slugs;
     const people = slugs.map(member);
-    // Not `not_found`: the page would say a member who exists was not found.
-    if (people.some((p) => !p.isCurrent))
-      throw new Error('This static copy compares current members only');
-    const agreement = await data('agreement');
+    const agreement = await Promise.all(slugs.map(agreementOf));
     return {
       people,
       voteAgreement: slugs.flatMap((a, i) =>
         slugs.slice(i + 1).map((b) => {
-          const pair = agreement[[a, b].sort().join(' ')] ?? { sharedVotes: 0, agreed: 0 };
-          const rate = pair.sharedVotes > 0 ? pair.agreed / pair.sharedVotes : null;
-          return { a, b, ...pair, rate };
+          const [sharedVotes, agreed] = agreement[i]?.[b] ?? [0, 0];
+          return { a, b, sharedVotes, agreed, rate: sharedVotes > 0 ? agreed / sharedVotes : null };
         }),
       ),
     };

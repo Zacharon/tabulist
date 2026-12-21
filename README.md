@@ -6,9 +6,9 @@ The repository is `Zacharon/tabulist` (renamed 2026-12-14). Package names (`@civ
 
 ## Live site
 
-The hosted public beta is offline for now. The description below is how it behaves when it is up.
+The public beta is at **<https://tabulist-by-hatch.pages.dev>**. To use the same records from Claude, ChatGPT or a code editor, add `https://tabulist-by-hatch.pages.dev/mcp` as a connector; the [Connect page](https://tabulist-by-hatch.pages.dev/connect) has the steps.
 
-The site serves real public records: current members of Congress, their roll-call votes, FEC campaign money and outside spending, bills, district maps and official portraits. Each production build loads them from the official sources listed below and ships them inside the deployment; a banner on every page gives the date they were loaded, and every figure links to its source. It runs on the free Vercel plan with no database server. See [docs/DEPLOY_VERCEL.md](docs/DEPLOY_VERCEL.md) for how it is built and refreshed. A fictional-data demo build (`pnpm demo:build`) is still available for showing the site without real records.
+The site serves real public records: current members of Congress, their roll-call votes, FEC campaign money and outside spending, bills, district maps and official portraits. Each build loads them from the official sources listed below and saves every page as a file; a banner on every page gives the date they were loaded, and every figure links to its source. It runs on Cloudflare Pages with no database server. See [docs/DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md) for how it is built and what it leaves out. A fictional-data demo build (`pnpm demo:build`) is still available for showing the site without real records.
 
 ![Tabulist home page with the public-beta banner, on records loaded 2026-12-14](docs/images/site-home.png)
 
@@ -51,7 +51,7 @@ Built:
 
 Not built or not live:
 
-- **No hosted site on real data.** The only public deployment is the fictional demo above. Real data loads locally with `pnpm ingest all`. A production deployment on Render is prepared in [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) but not provisioned.
+- **No hosted database.** The public site is a dated copy of the records. Real data loads locally with `pnpm ingest all`. A deployment with a live database on Render is prepared in [docs/DEPLOY_RENDER.md](docs/DEPLOY_RENDER.md) but not provisioned.
 - **No third-party scorecards.** Interest-group ratings are not ingested until each publisher grants permission ([docs/DECISIONS.md](docs/DECISIONS.md) D2). The only score in real data is Voteview's DW-NOMINATE.
 - **No curated promises, platforms or frameworks yet.** The schema, validator and loader exist; no records have been approved, so real data has no alignment results.
 - **No state legislators.** Federal offices only.

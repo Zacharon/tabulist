@@ -56,3 +56,20 @@ export async function bundleClient(outdir: string): Promise<void> {
     ],
   });
 }
+
+/** The host's one script, bundled so the upload needs no build step. */
+export async function bundleWorker(
+  outfile: string,
+  variants: Record<string, string>,
+): Promise<void> {
+  await build({
+    entryPoints: [join(staticDir, 'worker.ts')],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    target: 'es2024',
+    define: { VARIANTS: JSON.stringify(variants) },
+    alias: { '@civic-ledger/core': join(staticDir, 'shims', 'core.ts') },
+  });
+}

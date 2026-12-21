@@ -20,15 +20,18 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createDb } from '@civic-ledger/db';
 import { raceHref } from '../../apps/web/src/lib/races';
+import { SITE_URL } from '../../apps/web/src/lib/site';
+import { agentCard } from '../../apps/web/static-copy/connector/a2a';
+import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import { variantKey } from '../../apps/web/static-copy/variant-key.js';
-import { dispatch } from '../../packages/core/src';
-import { peopleCompare } from '../../packages/core/src/capabilities/people';
+import { type CapabilityOutput, dispatch } from '../../packages/core/src';
 import { webDir } from '../site/bundle';
-import { bundleClient } from './client-bundle';
+import { bundleClient, bundleWorker } from './client-bundle';
+import { writeConnectorData } from './connector-data';
+import { llmsText, openApi } from './connector-docs';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
-const staticDir = join(webDir, 'static-copy');
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
 /** Cloudflare's limits for one Worker version's static assets (free plan). */
@@ -56,8 +59,8 @@ const handle = createDb({
   archive: join(webDir, 'bundle-db.tar.gz'),
 });
 const ctx = { db: handle.db };
-const rows = [];
-let scorecardColumns: unknown[] = [];
+const rows: CapabilityOutput<'explore.table'>['rows'] = [];
+let scorecardColumns: CapabilityOutput<'explore.table'>['scorecardColumns'] = [];
 for (let offset = 0; ; offset += 100) {
   const page = await dispatch(
     'explore.table',
@@ -75,24 +78,20 @@ for (const scope of ['current', 'all'] as const) {
 }
 write('_data/sources.json', JSON.stringify(await dispatch('sources.status', {}, ctx)));
 const current = rows.filter((r) => r.isCurrent).map((r) => r.slug);
-// Called directly: the public input allows four members, the handler computes every pair.
-const { voteAgreement } = await peopleCompare.handler(ctx, { slugs: current });
-write(
-  '_data/agreement.json',
-  JSON.stringify(
-    Object.fromEntries(
-      voteAgreement
-        .filter((p) => p.sharedVotes > 0)
-        .map((p) => [
-          [p.a, p.b].sort().join(' '),
-          { sharedVotes: p.sharedVotes, agreed: p.agreed },
-        ]),
-    ),
-  ),
-);
 const races = await dispatch('races.list', {}, ctx);
 const areas = await dispatch('policy.areas', {}, ctx);
 const frameworks = await dispatch('frameworks.list', {}, ctx);
+// STATIC_PROFILE_LIMIT trims former members for a quick local run.
+const limit = Number(process.env.STATIC_PROFILE_LIMIT ?? Number.POSITIVE_INFINITY);
+const catalogPath = join(dist, 'data', 'v1', 'catalog.json');
+// Written last, so it marks a finished set of records.
+const operations: Operation[] =
+  resume && existsSync(catalogPath)
+    ? JSON.parse(readFileSync(catalogPath, 'utf8'))
+    : await writeConnectorData({ ctx, rows, scorecardColumns, write, formerLimit: limit });
+write('.well-known/agent-card.json', JSON.stringify(agentCard(operations, SITE_URL)));
+write('api/v1/openapi.json', JSON.stringify(openApi(operations, SITE_URL)));
+write('llms.txt', llmsText(operations, SITE_URL));
 await handle.close();
 console.log(`Records: ${rows.length} members, ${current.length} current.`);
 
@@ -236,7 +235,10 @@ async function drain(run: (origin: string, item: string) => Promise<void>, items
 
 try {
   await Promise.all(origins.map(ready));
-  const fixed = ['/', '/methodology', '/sources', '/policy', '/races', '/frameworks'];
+  const fixed = [
+    ...['/', '/methodology', '/sources', '/policy', '/races', '/frameworks'],
+    '/connect',
+  ];
   for (const path of [...fixed, ...CLIENT_PAGES]) add(path);
   for (const area of areas.items) add(`/policy/${area.id}`);
   for (const f of frameworks.items) add(`/frameworks?f=${f.slug}`);
@@ -244,8 +246,6 @@ try {
   for (const state of new Set(races.items.map((i) => i.seat.state)))
     for (const chamber of ['', '&chamber=house', '&chamber=senate'])
       add(`/races?state=${state}${chamber}`);
-  // STATIC_PROFILE_LIMIT trims former members for a quick local run.
-  const limit = Number(process.env.STATIC_PROFILE_LIMIT ?? Number.POSITIVE_INFINITY);
   for (const [i, row] of rows.entries()) if (row.isCurrent || i < limit) add(`/people/${row.slug}`);
   for (const item of races.items) add(raceHref(races.cycle, item.seat.key));
   // Saved pages link further variants, so the queue grows while it drains.
@@ -261,7 +261,12 @@ try {
     [...assets],
   );
   const [origin = ''] = origins;
-  write('robots.txt', await (await render(new URL(`${origin}/robots.txt`))).text());
+  // Pages carry `noindex`, which a crawler must be allowed to read; assistants asked about a page
+  // may then open it. Filtered pages stay off limits: they use the request quota.
+  write(
+    'robots.txt',
+    ['User-agent: *', 'Allow: /', 'Allow: /api/', 'Disallow: /*?', ''].join('\n'),
+  );
   write('404.html', clean(await (await render(new URL(`${origin}/no-such-page`))).text(), '/404'));
 } finally {
   stop();
@@ -293,10 +298,28 @@ write(
     '  Cache-Control: public, max-age=31536000, immutable',
     '/people/*/portrait',
     '  Content-Type: image/jpeg',
+    // Any page or agent may read the records and the guides to them.
+    ...['/data/v1/*', '/.well-known/*', '/llms.txt', '/api/v1/openapi.json'].flatMap((path) => [
+      path,
+      '  Access-Control-Allow-Origin: *',
+      '  Cache-Control: public, max-age=3600',
+    ]),
     '',
   ].join('\n'),
 );
-writeFileSync(join(staticDir, 'variants.json'), `${JSON.stringify(variants)}\n`);
+await bundleWorker(join(dist, '_worker.js'), variants);
+// Everything not listed is a plain file, which costs no request quota.
+write(
+  '_routes.json',
+  JSON.stringify({
+    version: 1,
+    include: [
+      ...['/races', '/races/*', '/policy/*', '/frameworks'],
+      ...['/api/v1/*', '/mcp', '/a2a'],
+    ],
+    exclude: ['/api/v1/openapi.json'],
+  }),
+);
 
 const files: { path: string; bytes: number }[] = [];
 const walk = (dir: string) => {
