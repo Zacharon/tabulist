@@ -103,7 +103,7 @@ idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or ext
 
 `races.list` and `races.get` (DECISIONS A21 amendment, A86-A95) read the FEC candidate
 master. `races.list` input: `cycle` (default: latest cycle with registrations), `chamber`,
-`state`, `person` (seats that member is registered in or sitting in with the seat up);
+`state`, `person` (seats that member is registered in or holding the term that is up);
 output: `notice` (registration is not a ballot), per seat `seat {key, chamber, state, district}`, `seatUp`, `incumbents` (slug, name,
 party, `termEnd`), `registrations`, `activeCandidates` (FEC status C),
 `candidatesWithMoneyReports`, `unplaced` (registrations that belong to no seat, as filed: a district that does not exist, none filed where there are several, a Senate row where nobody sits), plus `totals` (including those without a report and `unplacedRegistrations`) and

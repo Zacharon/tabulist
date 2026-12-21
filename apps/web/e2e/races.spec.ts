@@ -78,9 +78,9 @@ test('a race page states the seat, the incumbent, the notice and every candidate
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('ZV Senate');
   await expect(page.locator('main')).toContainText('2026 Senate race');
   await expect(page.locator('[data-seat-up]')).toContainText(
-    'Seat up in 2026: the member’s term ends Jan 3, 2027.',
+    'Seat up in 2026: term end Jan 3, 2027.',
   );
-  await expect(page.locator('[data-incumbents]')).toContainText('Incumbent:');
+  await expect(page.locator('[data-incumbents]')).toContainText('Term up:');
   await expect(
     page.locator('[data-incumbents]').getByRole('link', { name: 'Blair Brindlemoor' }),
   ).toHaveAttribute('href', '/people/blair-brindlemoor');

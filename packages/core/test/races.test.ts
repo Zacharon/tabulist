@@ -111,7 +111,7 @@ describe('races.list@1', () => {
     // them: the senator is sitting in both cases and only the end date decides seatUp.
     const ctx = { ...db.ctx(), today: '2026-10-20' };
     await raw.execute(
-      sql`update term set end_date = '2026-11-03' where person_id = ${who} and end_date is null`,
+      sql`update term set end_date = '2026-11-03', how = 'appointment' where person_id = ${who} and end_date is null`,
     );
     try {
       const race = await dispatch('races.get', { seat: 'zw-senate' }, ctx);
@@ -127,11 +127,75 @@ describe('races.list@1', () => {
       expect(early.seatUp).toBe(false);
     } finally {
       await raw.execute(
-        sql`update term set end_date = null where person_id = ${who} and end_date in ('2026-11-03', '2026-10-25')`,
+        sql`update term set end_date = null, how = null where person_id = ${who} and end_date in ('2026-11-03', '2026-10-25')`,
       );
     }
     const back = await dispatch('races.get', { seat: 'zw-senate' }, db.ctx());
     expect(back.incumbents[0]?.termEnd).toBe('2027-01-03');
+  });
+
+  it('keeps an appointed senator’s seat up after the special election, and nobody else’s', async () => {
+    const { db: raw } = db.handle();
+    const slug = (s: string) => sql`(select id from person where slug = ${s})`;
+    const who = slug('jordan-juniperfield');
+    const race = (today: string) =>
+      dispatch('races.get', { seat: 'zw-senate' }, { ...db.ctx(), today });
+    await raw.execute(
+      sql`update term set end_date = '2026-11-20', how = 'appointment', senate_class = 3 where person_id = ${who} and end_date is null`,
+    );
+    try {
+      const before = await race('2026-10-20');
+      for (const today of ['2026-11-20', '2026-12-20', '2027-01-10']) {
+        const after = await race(today);
+        expect(after.seatUp, today).toBe(true);
+        expect(after.incumbents, today).toEqual(before.incumbents);
+      }
+      // Who follows: [class, start, end, how] and the incumbents the race then lists.
+      const follow = async (
+        cls: number,
+        start: string,
+        end: string,
+        how: string | null,
+        today = '2027-01-10',
+      ) => {
+        await raw.execute(
+          sql`insert into term (person_id, office_id, party, start_date, end_date, how, senate_class, source_id, source_key, ingest_run_id, retrieved_at)
+              select ${slug('cornelius-oakhurst')}, office_id, party, ${start}, ${end}, ${how}, ${cls}, source_id, 'test:next', ingest_run_id, retrieved_at
+              from term where person_id = ${who} and end_date = '2026-11-20'`,
+        );
+        const next = await race(today);
+        await raw.execute(sql`delete from term where source_key = 'test:next'`);
+        return [next.senateSeatsUp, next.incumbents.map((m) => m.slug)];
+      };
+      const [old, winner] = ['jordan-juniperfield', 'cornelius-oakhurst'];
+      // The winner serves the last weeks of the same term: one seat, held by the winner.
+      expect(await follow(3, '2026-11-20', '2027-01-03', 'special-election')).toEqual([
+        1,
+        [winner],
+      ]);
+      // The winner serves for years: the race keeps the senator who held the seat going into it.
+      expect(await follow(3, '2026-11-20', '2029-01-03', 'special-election')).toEqual([1, [old]]);
+      // That winner changes party in December, which splits the term into two rows.
+      expect(await follow(3, '2026-11-20', '2026-12-15', null)).toEqual([1, [old]]);
+      expect(await follow(3, '2026-11-20', '2026-12-15', null, '2026-12-14')).toEqual([1, [old]]);
+      // The state's other seat changes hands the same day: two seats.
+      expect(await follow(2, '2026-11-20', '2027-01-03', 'special-election')).toEqual([
+        2,
+        [winner, old],
+      ]);
+      // Another appointee follows: no election was held.
+      expect(await follow(3, '2027-01-03', '2029-01-03', 'appointment')).toEqual([0, []]);
+      // An elected senator who leaves early did not have the seat up.
+      await raw.execute(
+        sql`update term set how = null where person_id = ${who} and end_date = '2026-11-20'`,
+      );
+      expect((await race('2026-12-20')).seatUp).toBe(false);
+    } finally {
+      await raw.execute(sql`delete from term where source_key = 'test:next'`);
+      await raw.execute(
+        sql`update term set end_date = null, how = null, senate_class = null where person_id = ${who} and end_date = '2026-11-20'`,
+      );
+    }
   });
 
   it('keeps a finished cycle as it stood once the new Congress is seated', async () => {

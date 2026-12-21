@@ -65,10 +65,11 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
         <p className="eyebrow">{list.cycle} elections</p>
         <h1 className="page-title mt-3">{list.cycle} races</h1>
         <p className="lede mt-4">
-          Every Senate and House seat with a registered candidate or a sitting member whose term
-          ends on {formatDate(list.seatsUpOn)} (or at the November election, for an appointed
-          senator). Open a seat to see everyone registered with the FEC, the money each reported,
-          and the outside spending for and against.
+          Every Senate and House seat with a registered candidate or a term that is up: one ending
+          on {formatDate(list.seatsUpOn)}, or an appointment that lasts until a special election. An
+          appointee listed here may already have been replaced. Open a seat to see everyone
+          registered with the FEC, the money each reported, and the outside spending for and
+          against.
         </p>
       </header>
 
@@ -352,7 +353,7 @@ function SeatTable({
               {firstColumn}
             </th>
             <th scope="col" className="py-2 pr-4 font-semibold">
-              Sitting member (seat up)
+              Member whose term is up
             </th>
             <th scope="col" className="hidden py-2 pr-4 text-right font-semibold sm:table-cell">
               Registered
@@ -399,7 +400,7 @@ function SeatTable({
                     ))}
                   </ul>
                 ) : (
-                  <span className="nodata">No sitting member up</span>
+                  <span className="nodata">No term up</span>
                 )}
                 <span className="num mt-2 block border-t border-rule pt-1.5 text-xs text-ink-2 sm:hidden">
                   <span className="font-semibold">Whole seat: </span>

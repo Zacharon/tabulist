@@ -15,7 +15,8 @@ export const congressLegislatorsAdapter: SourceAdapter<LegislatorRecord> = {
     description:
       'Every member of Congress since 1789 with Bioguide, FEC, ICPSR and other ids and every term (chamber, state, district, party).',
   },
-  version: 'congress-legislators@1',
+  // @2: how a term began (appointment, special election) and the Senate class.
+  version: 'congress-legislators@2',
   dependsOn: [],
   scopes: ['all'],
   shrinkDatasets: [

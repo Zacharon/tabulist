@@ -16,6 +16,8 @@ const TermSchema = z.object({
   type: z.enum(['rep', 'sen']),
   start: DateString,
   end: DateString.optional(),
+  how: z.string().min(1).optional(),
+  class: z.int().min(1).max(3).optional(),
   state: z.string().regex(/^[A-Z]{2}$/),
   district: z.int().optional(),
   party: z.string().min(1).optional(),
@@ -50,6 +52,9 @@ export interface LegislatorTerm {
   party: string;
   start: string;
   end: string | null;
+  /** `appointment` or `special-election`; null for a regular election. */
+  how: string | null;
+  senateClass: number | null;
 }
 
 export interface LegislatorRecord {
@@ -108,14 +113,22 @@ export function toRecord(raw: z.infer<typeof LegislatorSchema>): LegislatorRecor
       chamber === 'senate' || term.district === undefined || term.district < 0
         ? null
         : term.district;
-    const base = { chamber, state: term.state, district };
+    const base = { chamber, state: term.state, district, senateClass: term.class ?? null };
+    const how = term.how ?? null;
     const segments = term.party_affiliations ?? [];
     if (segments.length > 1) {
       // A mid-term party switch: one term row per affiliation so votes resolve the party
       // the member held on the vote date.
       partySplits += segments.length - 1;
-      for (const seg of segments)
-        terms.push({ ...base, party: seg.party, start: seg.start, end: seg.end });
+      for (const [i, seg] of segments.entries())
+        terms.push({
+          ...base,
+          party: seg.party,
+          start: seg.start,
+          end: seg.end,
+          // Only the last row ends when the term does (races.ts reads an appointment's end).
+          how: i === segments.length - 1 ? how : null,
+        });
       continue;
     }
     if (!term.party) termsWithoutParty++;
@@ -124,6 +137,7 @@ export function toRecord(raw: z.infer<typeof LegislatorSchema>): LegislatorRecor
       party: term.party ?? segments[0]?.party ?? UNKNOWN_PARTY,
       start: term.start,
       end: term.end ?? null,
+      how,
     });
   }
 
