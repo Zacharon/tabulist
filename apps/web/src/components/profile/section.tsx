@@ -13,7 +13,11 @@ export function ProfileSection({
   children: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="rule-strong scroll-mt-6 pt-6">
+    <section
+      id={id}
+      aria-labelledby={`${id}-title`}
+      className="rule-strong scroll-mt-6 pt-6 transition-opacity duration-150 aria-busy:opacity-55"
+    >
       <h2 id={`${id}-title`} className="section-title">
         {title}
       </h2>

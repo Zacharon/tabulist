@@ -11,7 +11,7 @@ const staticDir = join(webDir, 'static-copy');
 export async function bundleClient(outdir: string): Promise<void> {
   const shim = (name: string) => join(staticDir, 'shims', name);
   await build({
-    entryPoints: [join(staticDir, 'client.tsx')],
+    entryPoints: ['client.tsx', 'profile-sections.tsx'].map((name) => join(staticDir, name)),
     outdir,
     bundle: true,
     splitting: true,
@@ -54,5 +54,22 @@ export async function bundleClient(outdir: string): Promise<void> {
         },
       },
     ],
+  });
+}
+
+/** The host's one script, bundled so the upload needs no build step. */
+export async function bundleWorker(
+  outfile: string,
+  variants: Record<string, string>,
+): Promise<void> {
+  await build({
+    entryPoints: [join(staticDir, 'worker.ts')],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    target: 'es2024',
+    define: { VARIANTS: JSON.stringify(variants) },
+    alias: { '@civic-ledger/core': join(staticDir, 'shims', 'core.ts') },
   });
 }

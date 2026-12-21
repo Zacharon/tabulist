@@ -7,7 +7,6 @@ import { Pagination } from '@/components/pagination';
 import { ScrollRegion } from '@/components/scroll-region';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { monthLabel } from '@/lib/attendance';
-import { STATIC_BUILD } from '@/lib/demo';
 import {
   formatDate,
   formatNumber,
@@ -92,32 +91,42 @@ export async function VotesSection({
         </div>
       ) : null}
 
-      <nav
-        hidden={STATIC_BUILD}
-        aria-label="Filter votes by policy area"
-        className={STATIC_BUILD ? 'hidden' : 'flex flex-wrap gap-x-6 border-b border-rule text-sm'}
-      >
-        <AreaLink href={href({ area: null })} current={activeArea === null}>
-          All areas
-        </AreaLink>
-        {areas.items
-          .filter((a) => a.rollcallCount > 0)
-          .map((a) => (
-            <AreaLink key={a.id} href={href({ area: a.id })} current={activeArea?.id === a.id}>
-              {a.name}
+      {votes.total > 0 || activeArea ? (
+        <>
+          <nav
+            aria-label="Filter votes by policy area"
+            className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
+          >
+            <AreaLink href={href({ area: null })} current={activeArea === null}>
+              All areas
             </AreaLink>
-          ))}
-      </nav>
+            {areas.items
+              .filter((a) => a.rollcallCount > 0)
+              .map((a) => (
+                <AreaLink key={a.id} href={href({ area: a.id })} current={activeArea?.id === a.id}>
+                  {a.name}
+                </AreaLink>
+              ))}
+          </nav>
 
-      <p className="mt-6 max-w-3xl text-sm text-ink-3">
-        “How each party voted” under a roll call counts its recorded positions by each member’s
-        party on the vote date, from their term records; the party lines add up to the “All parties”
-        line, the roll call’s total.
-      </p>
+          <p className="mt-6 max-w-3xl text-sm text-ink-3">
+            “How each party voted” under a roll call counts its recorded positions by each member’s
+            party on the vote date, from their term records; the party lines add up to the “All
+            parties” line, the roll call’s total.
+          </p>
+        </>
+      ) : null}
 
       {votes.items.length === 0 ? (
         <p className="mt-6 text-ink-2">
-          No roll calls {activeArea ? `on ${activeArea.name} bills ` : ''}for this member.
+          {votes.total > 0
+            ? `There are only ${formatNumber(votes.total)} votes here, so this page is empty. `
+            : `No roll calls ${activeArea ? `on ${activeArea.name} bills ` : ''}for this member.`}
+          {votes.total > 0 ? (
+            <Link href={href({})} className="link">
+              Go to the first page
+            </Link>
+          ) : null}
         </p>
       ) : (
         <ScrollRegion label="Roll calls" className="mt-6">
@@ -212,11 +221,7 @@ export async function VotesSection({
         </ScrollRegion>
       )}
 
-      {STATIC_BUILD && votes.total > PAGE_SIZE ? (
-        <p className="mt-4 text-sm text-ink-2">
-          This static copy shows the newest {PAGE_SIZE} of {formatNumber(votes.total)} votes.
-        </p>
-      ) : votes.total > PAGE_SIZE ? (
+      {votes.total > PAGE_SIZE ? (
         <div className="mt-4">
           <Pagination
             page={page}

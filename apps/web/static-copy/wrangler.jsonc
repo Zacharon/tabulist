@@ -1,15 +1,6 @@
-// Test copy only: a workers.dev address, no custom domain and no routes.
+// Cloudflare Pages, direct upload. Run wrangler from this folder; it reads no other path.
 {
-  "name": "tabulist-static-test",
-  "main": "worker.js",
-  "compatibility_date": "2026-12-01",
-  "workers_dev": true,
-  "preview_urls": false,
-  "assets": {
-    "directory": "../dist",
-    "binding": "ASSETS",
-    "not_found_handling": "404-page",
-    "html_handling": "drop-trailing-slash",
-    "run_worker_first": ["/races", "/races/*", "/policy/*", "/frameworks"]
-  }
+  "name": "tabulist-by-hatch",
+  "pages_build_output_dir": "../dist",
+  "compatibility_date": "2026-12-01"
 }

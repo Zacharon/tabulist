@@ -63,7 +63,17 @@ export function SiteFooter() {
             </li>
           </ul>
         </nav>
-        {STATIC_BUILD ? null : (
+        {STATIC_BUILD ? (
+          <div className="space-y-2">
+            <p className="font-semibold text-ink">Use Tabulist elsewhere</p>
+            <p>
+              Look up these records from Claude, ChatGPT or your own code.{' '}
+              <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/connect">
+                Connect your app
+              </Link>
+            </p>
+          </div>
+        ) : (
           <div className="space-y-2">
             <p className="font-semibold text-ink">For agents and developers</p>
             <p>

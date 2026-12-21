@@ -1,30 +1,34 @@
-# Static copy on Cloudflare
+# The public site on Cloudflare Pages
 
-A second way to publish the public snapshot: every page saved as a file and served by Cloudflare's
-static assets, with no server to render it. Page views of static files are free and unlimited, so
-crawler traffic does not use up a quota. **Only a test copy exists. The live site has not moved**,
-and moving it needs the owner's approval.
+The public snapshot, with every page saved as a file. Page views of static files are free and
+unlimited, so crawler traffic does not use up a quota. This is the main public copy, at
+<https://tabulist-by-hatch.pages.dev>. The Vercel deployment (docs/DEPLOY_VERCEL.md) is retired.
+Each upload needs the owner's approval.
 
 ## Build and deploy
 
 ```sh
 pnpm static:build   # snapshot build with full ingest, then the export to apps/web/dist
-npx wrangler@4.176.0 deploy -c apps/web/static-copy/wrangler.jsonc
+cd apps/web/static-copy
+npx wrangler@4.176.0 pages deploy --branch main
 ```
 
-The config deploys the Worker `tabulist-static-test` to its `workers.dev` address. It has no
-custom domain or route. Saved pages carry `noindex` and `/robots.txt` disallows crawling.
+`apps/web/static-copy/wrangler.jsonc` names the Pages project and the folder to upload. Saved pages
+carry `noindex`, so search engines leave them out; `/robots.txt` allows reading them, so an
+assistant can open a page someone asks about.
 
 For a local check, pack an already loaded database instead of ingesting again:
 
 ```sh
 NEXT_PUBLIC_CIVIC_LEDGER_STATIC=1 pnpm snapshot:build --static --from-db .pglite/live
 pnpm exec tsx scripts/static/build.ts
-npx wrangler@4.176.0 dev -c apps/web/static-copy/wrangler.jsonc
+cd apps/web/static-copy && npx wrangler@4.176.0 pages dev
 ```
 
 `STATIC_SERVERS` sets how many copies of the app render at once (default 2, about 1 GB of memory
-each). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only.
+each). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only. `STATIC_RESUME=1` keeps what
+an interrupted export already saved. `NEXT_PUBLIC_SITE_URL` changes the address printed on the
+Connect page and in the agent card.
 
 ## How it works
 
@@ -32,13 +36,37 @@ each). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only.
 |---|---|
 | Home, profiles, races, policy areas, frameworks, sources, methodology | HTML saved from the running snapshot build, with the framework scripts removed |
 | Explore, Compare, State and local, PACs and parties, Campaign payments | The same page components, run in the browser (`apps/web/static-copy/client.tsx`) |
-| Filtered Races, Policy and Frameworks addresses | One saved file each; a small Worker (`static-copy/worker.js`) maps the query string to it |
+| Filtered Races, Policy and Frameworks addresses | One saved file each; `static-copy/worker.ts` maps the query string to it |
+| `/api/v1/*`, `/mcp`, `/a2a` | `static-copy/connector`, from the files in `/data/v1/` |
+| `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
 | Portraits | Saved files |
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
+| Profile votes by policy area and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
-The Worker runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, which count against
-the free plan's 100,000 requests a day. Everything else is a plain file. The export fails if the
-result passes the free plan's 20,000 files or 25 MiB per file.
+Code runs only for `/races`, `/races/*`, `/policy/*`, `/frameworks`, `/api/v1/*`, `/mcp` and `/a2a`.
+Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
+account shares. Everything else is a plain file. The export fails if the result passes the free
+plan's 20,000 files or 25 MiB per file.
+
+## API, MCP and A2A
+
+`scripts/static/connector-data.ts` saves real capability outputs to `/data/v1/`, and
+`static-copy/connector/lookup.ts` answers from them. The three endpoints are thin adapters over that
+one lookup, and `apps/web/test/static-connector.test.ts` compares its answers with the database's.
+The free plan allows about 10 ms of CPU per request, so an answer reads a few small files.
+
+- **MCP** (`/mcp`): Streamable HTTP without sessions. It speaks the 2026-07-28 revision and the
+  earlier ones that open with `initialize`. `/connect` has the steps for each app.
+- **A2A** (`/a2a`): version 1.0 over JSON-RPC. No language model answers it: a data part names a
+  skill and its input, and a text part is matched against members' names.
+- **JSON** (`/api/v1/<operation>`): the same names and shapes as the live API.
+
+Operations with nothing to read are left out: frameworks, street addresses, district shapes,
+payments and portraits, and promises while none are on file. `directory.list` needs a state and
+leaves out filing indexes and past elections. `explore.table` covers current members. Lists return
+fewer rows by default than the live API, and `directory.list` leaves out `states` and
+`filingCounts`. Asking for votes, scores or money of a former member with none on file, or for an
+election cycle with no totals, returns `not_found` with a reason instead of an empty answer.
 
 ## What the static copy leaves out
 
@@ -47,16 +75,20 @@ result passes the free plan's 20,000 files or 25 MiB per file.
 | Federal contribution search (Campaign payments, "FEC") | Notice with a link to FEC.gov; state payments work |
 | Street address lookup | Not shown; the state and district filters work |
 | State officeholder photos | Not shown; the page says so |
-| Profile votes: policy filter and older pages | Newest 20 votes, with the total |
-| Profile money: earlier election cycles | Newest cycle |
 | Building or editing a framework, and filtering its members | Not shown |
-| Comparing former members | Current members only |
-| `/api/v1` and the MCP server | Not available, and the pages do not mention them |
 
 Restoring any of these needs a server or a data service.
 
 ## Refreshing the data
 
-Run the two commands again. Who counts as a current member is fixed when the copy is built, so
-rebuild after a new Congress is seated (January 3). Nothing rebuilds it on a schedule yet, and
-`.github/workflows/refresh-site.yml` still targets Vercel.
+Run the commands above again, or let `.github/workflows/refresh-site.yml` do it every day at 10:17
+UTC. It builds from the official sources on a GitHub runner, uploads to Cloudflare Pages and checks
+the live pages, API and MCP server. A failed build uploads nothing. It is off until the owner:
+
+1. Creates a Cloudflare API token with one permission, Account > Cloudflare Pages > Edit.
+2. Adds the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the variable
+   `CIVIC_SNAPSHOT_REFRESH` = `true`.
+
+Who counts as a current member is fixed when the copy is built. The copy online keeps showing the
+last Congress after January 3 until a new one is uploaded, and the export refuses an older archive
+that would show almost nobody in office.

@@ -47,11 +47,7 @@ export async function MoneySection({ slug, cycle }: { slug: string; cycle: numbe
       }
     >
       {money.availableCycles.length > 1 ? (
-        <nav
-          hidden={STATIC_BUILD}
-          aria-label="Election cycle"
-          className={STATIC_BUILD ? 'hidden' : '-mt-2 mb-6 flex flex-wrap gap-2 text-sm'}
-        >
+        <nav aria-label="Election cycle" className="-mt-2 mb-6 flex flex-wrap gap-2 text-sm">
           {money.availableCycles.map((c) => (
             <Link
               key={c}

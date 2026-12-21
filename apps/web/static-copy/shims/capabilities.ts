@@ -5,6 +5,7 @@
  */
 import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
+import { answer, type Load, type PersonFile } from '../connector/lookup';
 import { exploreTable } from '../explore';
 
 // biome-ignore lint/suspicious/noExplicitAny: one dispatcher for several capability shapes.
@@ -22,6 +23,31 @@ function data(name: string): Promise<Any> {
     file.catch(() => files.delete(name));
   }
   return file;
+}
+
+/** The public records, which the API, MCP and A2A endpoints also answer from. */
+export const record: Load = (path) => {
+  let file = records.get(path);
+  if (!file) {
+    file = fetch(`/data/v1/${path}`).then((res) => {
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`Could not load ${path}`);
+      return res.text();
+    });
+    records.set(path, file);
+    file.catch(() => records.delete(path));
+  }
+  return file;
+};
+const records = new Map<string, Promise<string | null>>();
+const FROM_RECORDS: CapabilityName[] = [
+  ...(['policy.areas', 'votes.list', 'votes.attendance', 'money.summary'] as const),
+];
+
+/** Shared votes with everyone else. Members who cast none this Congress have no file. */
+async function agreementOf(slug: string): Promise<PersonFile['agreement']> {
+  const text = await record(`people/${slug}.json`);
+  return text === null ? {} : (JSON.parse(text) as PersonFile).agreement;
 }
 
 // Loaded on first use: the directory and payment editions are megabytes each.
@@ -49,6 +75,7 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
     if (!parsed.success) throw new CapabilityError('invalid_input', 'Invalid filters');
     return capability.handler({}, parsed.data);
   }
+  if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
   if (name === 'sources.status') return data('sources');
   if (name === 'explore.facets') return data(`facets-${input.scope ?? 'current'}`);
   const { rows, scorecardColumns } = await data('members');
@@ -70,17 +97,13 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (name === 'people.compare') {
     const slugs: string[] = input.slugs;
     const people = slugs.map(member);
-    // Not `not_found`: the page would say a member who exists was not found.
-    if (people.some((p) => !p.isCurrent))
-      throw new Error('This static copy compares current members only');
-    const agreement = await data('agreement');
+    const agreement = await Promise.all(slugs.map(agreementOf));
     return {
       people,
       voteAgreement: slugs.flatMap((a, i) =>
         slugs.slice(i + 1).map((b) => {
-          const pair = agreement[[a, b].sort().join(' ')] ?? { sharedVotes: 0, agreed: 0 };
-          const rate = pair.sharedVotes > 0 ? pair.agreed / pair.sharedVotes : null;
-          return { a, b, ...pair, rate };
+          const [sharedVotes, agreed] = agreement[i]?.[b] ?? [0, 0];
+          return { a, b, sharedVotes, agreed, rate: sharedVotes > 0 ? agreed / sharedVotes : null };
         }),
       ),
     };
