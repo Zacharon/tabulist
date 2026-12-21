@@ -91,11 +91,7 @@ export function MetricCell({ column, row }: { column: ColumnDef; row: ExploreRow
 
 type CentsField = 'totalReceiptsCents' | 'outsideSupportCents' | 'outsideOpposeCents';
 type ShareField =
-  | 'pacShare'
-  | 'smallDollarShare'
-  | 'industryCodingCoverage'
-  | 'missedVoteRate'
-  | 'promiseKeptRate';
+  'pacShare' | 'smallDollarShare' | 'industryCodingCoverage' | 'missedVoteRate' | 'promiseKeptRate';
 
 function centsField(id: string): CentsField {
   if (id === 'outsideFor') return 'outsideSupportCents';
