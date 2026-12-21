@@ -10,13 +10,7 @@ export type ChamberBlock = Composition['chambers'][number];
  * every other party stay neutral; other parties are told apart by pattern, not hue.
  */
 export type SeatTone =
-  | 'democratic'
-  | 'republican'
-  | 'independent'
-  | 'other-1'
-  | 'other-2'
-  | 'other-3'
-  | 'vacant';
+  'democratic' | 'republican' | 'independent' | 'other-1' | 'other-2' | 'other-3' | 'vacant';
 
 const OTHER_PATTERNS = ['other-1', 'other-2', 'other-3'] as const;
 

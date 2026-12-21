@@ -19,13 +19,7 @@ export const COLUMN_GROUPS = [
 export type ColumnGroupId = (typeof COLUMN_GROUPS)[number]['id'];
 
 export type CellKind =
-  | 'cents'
-  | 'share'
-  | 'signed'
-  | 'years'
-  | 'count'
-  | 'industries'
-  | 'scorecard';
+  'cents' | 'share' | 'signed' | 'years' | 'count' | 'industries' | 'scorecard';
 
 export interface ColumnDef {
   id: string;

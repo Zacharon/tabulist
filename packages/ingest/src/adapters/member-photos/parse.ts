@@ -39,12 +39,7 @@ export interface PortraitRecord {
 }
 
 export type RejectReason =
-  | 'bad_name'
-  | 'missing_1x'
-  | 'too_large'
-  | 'not_jpeg'
-  | 'wrong_size'
-  | 'unreadable';
+  'bad_name' | 'missing_1x' | 'too_large' | 'not_jpeg' | 'wrong_size' | 'unreadable';
 
 /** A person whose files were present but unusable. Nothing about them is stored. */
 export interface RejectedRecord {

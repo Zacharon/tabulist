@@ -13,11 +13,11 @@
   },
   "dependencies": {
     "@civic-ledger/core": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@civic-ledger/db": "workspace:*",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   }
 }

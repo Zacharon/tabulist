@@ -75,8 +75,7 @@ function presentedDigest(header: string | null): Buffer | null {
 }
 
 export type SiteAccessDecision =
-  | { kind: 'pass'; responseHeaders: Headers }
-  | { kind: 'block'; response: Response };
+  { kind: 'pass'; responseHeaders: Headers } | { kind: 'block'; response: Response };
 
 /**
  * Decides one request. Pure apart from hashing, so tests use plain `Request` objects. The
