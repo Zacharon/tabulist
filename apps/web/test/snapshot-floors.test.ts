@@ -22,6 +22,13 @@ describe('snapshot publish gate', () => {
     ]);
   });
 
+  it('refuses a roster whose terms have all ended', () => {
+    // The day after a Congress ends, before the source lists the new terms.
+    expect(checkSnapshot({ ...atFloor, current_member: 33 }, allSucceeded)).toEqual([
+      'current_member: 33 rows, fewer than 400',
+    ]);
+  });
+
   it('refuses a table under its floor or not counted', () => {
     const { term: _term, ...withoutTerm } = atFloor;
     const problems = checkSnapshot({ ...withoutTerm, person: 12 }, allSucceeded);

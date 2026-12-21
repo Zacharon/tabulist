@@ -58,12 +58,15 @@ Both builds:
 
 1. Refuses database URLs and removes any earlier archive.
 2. Runs `pnpm ingest all --migrate` into a fresh PGlite directory (`.pglite/bundle-build`).
-   `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin the congress and FEC cycle; without them the ingest
-   uses the current calendar year's (120th Congress and 2028 cycle from 2027-01-01). Around the
-   2027-01-03 changeover, set `SNAPSHOT_CONGRESS=119` if the new congress has no votes yet.
+   `scripts/snapshot/scope.ts` picks the Congress and FEC cycle. A new Congress (the 120th opens
+   2027-01-03) is loaded once Voteview lists a roll call from each chamber; until then the build
+   keeps the last one. The new cycle is loaded from May 1, after the first quarterly reports.
+   `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin either.
 3. Refuses to publish unless every source's latest run succeeded and each core table meets its
    floor (`scripts/snapshot/floors.ts`). A fresh database has no earlier load for the ingest
    shrink guard to compare with, so the floors catch an obviously truncated upstream file.
+   One floor counts members in office: every term ends with its Congress, so a build made on
+   January 3 before congress-legislators lists the new terms is refused and the last copy stays.
 4. Deletes the 450x550 portraits (about 80 MiB; pages use the 225x275 file without them), runs
    `VACUUM FULL`, and checkpoints.
 5. Copies the directory without the WAL segments that are no longer needed (PGlite keeps every

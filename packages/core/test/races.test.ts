@@ -134,6 +134,31 @@ describe('races.list@1', () => {
     expect(back.incumbents[0]?.termEnd).toBe('2027-01-03');
   });
 
+  it('keeps a finished cycle as it stood once the new Congress is seated', async () => {
+    const { db: raw } = db.handle();
+    const who = sql`(select id from person where slug = 'jordan-juniperfield')`;
+    // Real terms end on January 3; the seed leaves this one open.
+    await raw.execute(
+      sql`update term set end_date = '2027-01-03' where person_id = ${who} and end_date is null`,
+    );
+    try {
+      const on = (today: string) => ({ ...db.ctx(), today });
+      const before = await dispatch('races.get', { seat: 'zw-senate' }, on('2026-12-20'));
+      expect(before.seatUp).toBe(true);
+      expect(before.incumbents).toMatchObject([{ slug: 'jordan-juniperfield' }]);
+      const after = await dispatch('races.get', { seat: 'zw-senate' }, on('2027-01-10'));
+      expect(after.seatUp).toBe(true);
+      expect(after.incumbents).toEqual(before.incumbents);
+      expect((await dispatch('races.list', {}, on('2027-01-10'))).totals).toEqual(
+        (await dispatch('races.list', {}, on('2026-12-20'))).totals,
+      );
+    } finally {
+      await raw.execute(
+        sql`update term set end_date = null where person_id = ${who} and end_date = '2027-01-03'`,
+      );
+    }
+  });
+
   it('carries the provenance of each source behind the counts', async () => {
     const { sources } = await dispatch('races.list', {}, db.ctx());
     expect(sources.candidates?.sourceKey).toMatch(/^cn:/);

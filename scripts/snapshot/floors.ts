@@ -9,6 +9,9 @@ export const SNAPSHOT_FLOORS: Readonly<Record<string, number>> = {
   // 12,771 people and 45,568 terms: every member of Congress since 1789.
   person: 10_000,
   term: 40_000,
+  // 538 members in office. Every term ends when a Congress does, so a build made before the
+  // source lists the new terms would show nearly nobody in office.
+  current_member: 400,
   // 1,680 roll calls and 405,604 positions late in the 119th Congress. A new congress starts
   // with none, so these only require that some votes loaded.
   rollcall: 1,

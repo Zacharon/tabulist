@@ -26,26 +26,23 @@ import {
   writeBundle,
 } from '../site/bundle';
 import { checkSnapshot, SNAPSHOT_FLOORS } from './floors';
+import { hasVotesInBothChambers, snapshotScope } from './scope';
 
 refuseDatabaseUrls('snapshot');
 clearBundle();
 
-// The ingest defaults to the congress and FEC cycle of the current calendar year. Around a
-// changeover (the 120th Congress opens 2027-01-03) the host can pin either one, for example
-// SNAPSHOT_CONGRESS=119, until the new congress has votes and bills to show.
-const scope: string[] = [];
-for (const [name, flag] of [
-  ['SNAPSHOT_CONGRESS', '--congress'],
-  ['SNAPSHOT_CYCLE', '--cycle'],
-] as const) {
+// Without a pin, scope.ts keeps the last Congress until the new one has votes. The host can pin
+// either value.
+function pin(name: string): number | undefined {
   const value = process.env[name]?.trim();
-  if (!value) continue;
+  if (!value) return undefined;
   if (!/^\d+$/.test(value)) {
     console.error(`Refusing the snapshot build: ${name} must be a whole number, got "${value}".`);
     process.exit(1);
   }
-  scope.push(flag, value);
+  return Number(value);
 }
+const pinned = { congress: pin('SNAPSHOT_CONGRESS'), cycle: pin('SNAPSHOT_CYCLE') };
 
 // `--from-db <dir>` packs a copy of a database an operator already loaded with
 // `pnpm ingest all` (for a local check) instead of running the ingest; the same checks apply.
@@ -59,6 +56,14 @@ if (fromDb) {
   cpSync(resolve(fromDb), buildDir, { recursive: true });
   console.log(`Packing a copy of ${fromDb}; no ingest runs.`);
 } else {
+  const byDate = await snapshotScope(
+    new Date().toISOString().slice(0, 10),
+    async (congress) => pinned.congress !== undefined || hasVotesInBothChambers(congress),
+  );
+  const congress = pinned.congress ?? byDate.congress;
+  const cycle = pinned.cycle ?? byDate.cycle;
+  console.log(`Loading Congress ${congress} and election cycle ${cycle}.`);
+  const scope = ['--congress', String(congress), '--cycle', String(cycle)];
   const tsx = createRequire(join(root, 'package.json')).resolve('tsx/cli');
   const ingest = spawnSync(
     process.execPath,
@@ -108,7 +113,11 @@ async function countTables(
 ): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
   for (const table of Object.keys(SNAPSHOT_FLOORS)) {
-    const [row] = await query(`select count(*)::int as n from ${table}`);
+    const rows =
+      table === 'current_member'
+        ? 'person_card where term_start <= current_date and (term_end is null or term_end > current_date)'
+        : table;
+    const [row] = await query(`select count(*)::int as n from ${rows}`);
     counts[table] = Number(row?.n ?? 0);
   }
   return counts;
