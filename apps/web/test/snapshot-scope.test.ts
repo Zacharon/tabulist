@@ -11,22 +11,27 @@ describe('snapshot scope', () => {
       expect(await snapshotScope(day, always), day).toEqual({ congress: 119, cycle: 2026 });
   });
 
-  it('keeps the 119th Congress while the 120th has no votes', async () => {
+  it('builds nothing while the 120th Congress has no votes, so the last copy stays up', async () => {
     for (const day of ['2027-01-03', '2027-01-20'])
-      expect(await snapshotScope(day, never), day).toEqual({ congress: 119, cycle: 2026 });
+      expect(await snapshotScope(day, never), day).toBeNull();
   });
 
   it('moves to the 120th Congress once it has votes', async () => {
     const asked: number[] = [];
     const votes = async (congress: number) => asked.push(congress) > 0;
-    expect((await snapshotScope('2027-01-20', votes)).congress).toBe(120);
+    expect((await snapshotScope('2027-01-20', votes))?.congress).toBe(120);
     expect(asked).toEqual([120]);
   });
 
+  it('never goes back to the 119th in the second year of the 120th', async () => {
+    for (const day of ['2028-01-01', '2028-01-02', '2028-01-03', '2029-01-02'])
+      expect(await snapshotScope(day, never), day).toEqual({ congress: 120, cycle: 2028 });
+  });
+
   it('keeps the finished cycle until campaigns have reported on the new one', async () => {
-    expect((await snapshotScope('2027-04-30', always)).cycle).toBe(2026);
-    expect((await snapshotScope('2027-05-01', always)).cycle).toBe(2028);
-    expect((await snapshotScope('2028-02-01', always)).cycle).toBe(2028);
+    expect((await snapshotScope('2027-04-30', always))?.cycle).toBe(2026);
+    expect((await snapshotScope('2027-05-01', always))?.cycle).toBe(2028);
+    expect((await snapshotScope('2028-02-01', always))?.cycle).toBe(2028);
   });
 });
 
@@ -45,6 +50,21 @@ describe('votes in a new Congress', () => {
 
   it('reads a file that is not there yet as no votes', async () => {
     expect(await hasVotesInBothChambers(120, from(404, 'Not Found'))).toBe(false);
+  });
+
+  it('counts only real rows, quoted or not', async () => {
+    const senate = '120,"Senate",1,2027-01-12\n';
+    const text = '120,House,,2027-01-03,"see\n120,House,\n"\n';
+    expect(await hasVotesInBothChambers(120, from(200, `${header}${text}${senate}`))).toBe(false);
+    expect(
+      await hasVotesInBothChambers(120, from(200, `${header}120,"House",1,2027-01-03\n${senate}`)),
+    ).toBe(true);
+  });
+
+  it('stops the build when the file is something else, such as an error page', async () => {
+    await expect(hasVotesInBothChambers(120, from(200, '<html>Busy</html>'))).rejects.toThrow(
+      'not a roll-call file',
+    );
   });
 
   it('stops the build when Voteview cannot be read, rather than guess', async () => {

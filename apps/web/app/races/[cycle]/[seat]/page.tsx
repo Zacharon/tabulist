@@ -108,8 +108,8 @@ export default async function RacePage({
           {race.seatUp
             ? `Seat up in ${race.cycle}: ${
                 termEnds.length === 1
-                  ? `a sitting member’s term ends ${formatDate(termEnds[0] ?? null)}.`
-                  : 'sitting members’ terms end on the dates listed below.'
+                  ? `the member’s term ends ${formatDate(termEnds[0] ?? null)}.`
+                  : 'the members’ terms end on the dates listed below.'
               }`
             : `No sitting member’s term for this seat ends ${upDate} or at the ${race.cycle} election. These registrations list ${race.cycle} as their election year.`}
           <SourceMark notes={notes} n={termMark} />
@@ -126,7 +126,7 @@ export default async function RacePage({
             <ul className="flex flex-col gap-1">
               {race.incumbents.map((m) => (
                 <li key={m.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span>{race.incumbents.length > 1 ? 'Sitting member:' : 'Incumbent:'}</span>
+                  <span>Incumbent:</span>
                   <Link href={`/people/${m.slug}`} className="link font-semibold">
                     {m.fullName}
                   </Link>
@@ -233,7 +233,7 @@ export default async function RacePage({
           </>
         ) : (
           <p className="mt-6 text-ink-2" data-no-registrations>
-            Nobody has registered with the FEC for this seat yet.
+            No FEC registration on file for this seat in {race.cycle}.
           </p>
         )}
       </section>

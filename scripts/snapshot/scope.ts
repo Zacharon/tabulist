@@ -13,25 +13,29 @@ export interface SnapshotScope {
 /** Quarterly reports for January to March are due April 15 and reach the FEC files after that. */
 const FIRST_REPORTS = '05-01';
 
-/** `today` is an ISO date. `hasVotes` is asked only about a Congress in its first year. */
+/**
+ * `today` is an ISO date. Null means a new Congress is seated but has no votes yet (`hasVotes` is
+ * asked only in its first year): nothing should be published, because a build would pair the new
+ * members with the last Congress's votes. The copy already online keeps showing the last Congress.
+ */
 export async function snapshotScope(
   today: string,
   hasVotes: (congress: number) => Promise<boolean>,
-): Promise<SnapshotScope> {
+): Promise<SnapshotScope | null> {
   const year = Number(today.slice(0, 4));
   const opened = today.slice(5) < '01-03' ? year - 1 : year;
   const seated = Math.floor((opened - 1789) / 2) + 1;
   const firstYear = 1787 + 2 * seated;
-  const ready = opened !== firstYear || (await hasVotes(seated));
+  if (year === firstYear && !(await hasVotes(seated))) return null;
   return {
-    congress: ready ? seated : seated - 1,
+    congress: seated,
     cycle: today >= `${firstYear}-${FIRST_REPORTS}` ? firstYear + 1 : firstYear - 1,
   };
 }
 
 /**
  * True once Voteview lists a roll call from each chamber: a snapshot with only one would show the
- * other's members without votes. Throws when Voteview cannot be read, rather than guess.
+ * other's members without votes. Throws when the file cannot be read, rather than guess.
  */
 export async function hasVotesInBothChambers(
   congress: number,
@@ -42,5 +46,10 @@ export async function hasVotesInBothChambers(
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`Voteview answered ${response.status} for ${url}`);
   const text = await response.text();
-  return ['House', 'Senate'].every((chamber) => text.includes(`\n${congress},${chamber},`));
+  if (!/^\uFEFF?"?congress"?,"?chamber"?,"?rollnumber"?,/.test(text)) {
+    throw new Error(`Voteview answered with something that is not a roll-call file for ${url}`);
+  }
+  return ['House', 'Senate'].every((chamber) =>
+    new RegExp(`^"?${congress}"?,"?${chamber}"?,"?\\d`, 'm').test(text),
+  );
 }

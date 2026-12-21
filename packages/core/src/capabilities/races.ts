@@ -138,16 +138,15 @@ async function loadExistingSeats(db: Db, cycle: number): Promise<Set<string>> {
 }
 
 /**
- * Current members whose seat is up in `cycle`: their term (today inside it) ends from
+ * Members whose seat is up in `cycle`: their term (today inside it) ends from
  * November 1 of the cycle through January 3 of the next year. That is January 3 for every
  * regular term, and the November election day for an appointed senator whose term runs
  * until a special election (congress-legislators lists Ohio and Florida's that way in 2026).
  * A term with no scheduled end uses the constitutional length from its start (House 2
  * years, Senate 6), which only the development seed relies on: congress-legislators
- * always gives an end date. "Current" is evaluated at query time (the database's
- * `current_date`, or `ctx.today` when a caller pins it), so an appointed senator leaves
- * the list after the November date even if the winner is not yet sworn in. A finished cycle is
- * read as of the last day before the next Congress, so its races keep their incumbents.
+ * always gives an end date. Today is the database's `current_date`, or `ctx.today` when a
+ * caller pins it. A term that ended inside that window still counts: the seat was up, so its race
+ * keeps its incumbent after voting day and after the next Congress is seated.
  */
 async function loadIncumbents(
   db: Db,
@@ -156,7 +155,7 @@ async function loadIncumbents(
   today: string | undefined,
 ): Promise<Incumbent[]> {
   const day = today === undefined ? sql`current_date` : sql`${today}::date`;
-  const asOf = sql`least(${day}, ${seatUpOn(cycle)}::date - 1)`;
+  const [from, to] = [`${cycle}-11-01`, seatUpOn(cycle)];
   const scheduledEnd = sql<string>`to_char(coalesce(${term.endDate}, (${term.startDate} + case when ${office.chamber} = 'house' then interval '2 years' else interval '6 years' end)::date), 'YYYY-MM-DD')`;
   const rows = await db
     .select({
@@ -174,8 +173,8 @@ async function loadIncumbents(
     .where(
       and(
         eq(office.level, 'federal'),
-        sql`${term.startDate} <= ${asOf}`,
-        sql`(${term.endDate} is null or ${term.endDate} > ${asOf})`,
+        sql`${term.startDate} <= least(${day}, ${to}::date - 1)`,
+        sql`(${term.endDate} is null or ${term.endDate} > least(${day}, ${from}::date - 1))`,
         filter.chamber ? eq(office.chamber, filter.chamber) : undefined,
         filter.state ? eq(office.state, filter.state) : undefined,
         filter.district === undefined
@@ -183,7 +182,6 @@ async function loadIncumbents(
           : sql`${office.district} is not distinct from ${filter.district}`,
       ),
     );
-  const [from, to] = [`${cycle}-11-01`, seatUpOn(cycle)];
   return rows
     .filter((r) => r.scheduledEnd >= from && r.scheduledEnd <= to)
     .map(({ scheduledEnd, ...r }) => ({ ...r, termEnd: scheduledEnd }))

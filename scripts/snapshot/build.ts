@@ -31,8 +31,8 @@ import { hasVotesInBothChambers, snapshotScope } from './scope';
 refuseDatabaseUrls('snapshot');
 clearBundle();
 
-// Without a pin, scope.ts keeps the last Congress until the new one has votes. The host can pin
-// either value.
+// Without a pin, scope.ts builds nothing until a new Congress has votes. The host can pin either
+// value.
 function pin(name: string): number | undefined {
   const value = process.env[name]?.trim();
   if (!value) return undefined;
@@ -60,6 +60,12 @@ if (fromDb) {
     new Date().toISOString().slice(0, 10),
     async (congress) => pinned.congress !== undefined || hasVotesInBothChambers(congress),
   );
+  if (!byDate) {
+    console.error(
+      'Refusing the snapshot build: the new Congress has no votes in both chambers yet. The copy online keeps showing the last Congress. Set SNAPSHOT_CONGRESS to build anyway.',
+    );
+    process.exit(1);
+  }
   const congress = pinned.congress ?? byDate.congress;
   const cycle = pinned.cycle ?? byDate.cycle;
   console.log(`Loading Congress ${congress} and election cycle ${cycle}.`);

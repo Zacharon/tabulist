@@ -60,8 +60,8 @@ Both builds:
 2. Runs `pnpm ingest all --migrate` into a fresh PGlite directory (`.pglite/bundle-build`).
    `scripts/snapshot/scope.ts` picks the Congress and FEC cycle. A new Congress (the 120th opens
    2027-01-03) is loaded once Voteview lists a roll call from each chamber; until then the build
-   keeps the last one. The new cycle is loaded from May 1, after the first quarterly reports.
-   `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin either.
+   stops, so the copy online keeps showing the last one. The new cycle is loaded from May 1, after the first quarterly reports.
+   `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin either and build anyway.
 3. Refuses to publish unless every source's latest run succeeded and each core table meets its
    floor (`scripts/snapshot/floors.ts`). A fresh database has no earlier load for the ingest
    shrink guard to compare with, so the floors catch an obviously truncated upstream file.
