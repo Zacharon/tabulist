@@ -100,7 +100,7 @@ export default async function HomePage() {
                       maxLength={100}
                       autoComplete="off"
                       placeholder="Enter a name"
-                      className="field h-12 w-full pl-11 text-lg"
+                      className="field h-12 w-full pr-2 pl-10 text-base min-[400px]:pl-11 min-[400px]:text-lg"
                     />
                   </div>
                   <button type="submit" className="btn btn-primary h-12 px-5 text-base">

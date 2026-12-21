@@ -176,7 +176,11 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
             </p>
           ) : null}
           <div className="mt-6 flex flex-wrap gap-2">
-            <Link href={compareAction.href} className="btn btn-primary" data-compare-action>
+            <Link
+              href={compareAction.href}
+              className="btn btn-primary max-w-full px-2.5 text-center whitespace-normal min-[360px]:px-4"
+              data-compare-action
+            >
               {compareAction.label}
             </Link>
             <Link

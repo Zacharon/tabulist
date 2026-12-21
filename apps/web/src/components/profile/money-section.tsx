@@ -73,7 +73,7 @@ export async function MoneySection({ slug, cycle }: { slug: string; cycle: numbe
           See individual committee contributions to this campaign
         </Link>
       )}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4 sm:gap-x-8">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-5 min-[400px]:gap-x-6 sm:grid-cols-4 sm:gap-x-8">
         <div data-stat="raised" data-value={JSON.stringify(totals.totalReceiptsCents)}>
           <dt className="text-sm text-ink-2">Raised</dt>
           <dd className="rule-total mt-1 inline-block pb-0.5 text-lg font-semibold whitespace-nowrap min-[400px]:text-xl sm:text-2xl">
@@ -156,7 +156,7 @@ function Stat({ label, cents }: { label: string; cents: number | null }) {
   return (
     <div data-stat={label} data-value={JSON.stringify(cents)}>
       <dt className="text-sm text-ink-2">{label}</dt>
-      <dd className="num mt-1 text-xl sm:text-2xl">
+      <dd className="num mt-1 text-base min-[400px]:text-xl sm:text-2xl">
         {value ?? <span className="text-base text-ink-3">No data</span>}
       </dd>
     </div>
