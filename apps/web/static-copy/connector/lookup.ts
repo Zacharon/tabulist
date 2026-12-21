@@ -49,6 +49,7 @@ export const COMMITTEE_SORTS = [
   'toCommittees',
   'independent',
 ] as const;
+export const LOCAL_SORTS = ['received', 'spent'] as const;
 const LOCAL_PAGE = 25;
 
 /** Former members without records share files, so they do not use up the file allowance. */
@@ -98,27 +99,60 @@ async function record(load: Load, slug: string): Promise<PersonFile> {
   );
 }
 
-async function searchPeople(load: Load, input: Input) {
-  // One line per person, already in the capability's order: current first, then by name.
-  const text = (await load('people-index.txt')) ?? '';
-  const needle = input.q?.toLowerCase();
+/** A list file: a line of cells per row, a blank line, then each row's JSON on its own line. */
+export function packList(rows: { cells: (string | null | undefined)[]; item: unknown }[]): string {
+  const bodies = rows.map((row) => JSON.stringify(row.item));
+  let at = 0;
+  const index = rows.map(({ cells }, i) => {
+    const line = [...cells.map((c) => (c ?? '').replace(/\s+/g, ' ')), at].join('\t');
+    at += (bodies[i] as string).length + 1;
+    return line;
+  });
+  return `${index.join('\n')}\n\n${bodies.join('\n')}\n`;
+}
+
+const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+const CELL = '[^\\t\\n]*';
+
+/**
+ * A page of the rows whose first cell holds every word and whose next cells have the given values.
+ * One pattern runs over the index: splitting a file into lines takes several times the CPU.
+ */
+export function searchList(
+  file: string | null,
+  words: string[],
+  cells: (string | string[] | undefined)[],
+  { offset, limit }: { offset: number; limit: number },
+) {
+  const text = file ?? '';
+  const split = Math.max(0, text.indexOf('\n\n'));
+  const index = text.slice(0, split);
+  const holds = words.map((word) => `(?=${CELL}${escapeRegExp(word)})`).join('');
+  const rest = cells.map((want) =>
+    want === undefined ? CELL : `(?:${[want].flat().map(escapeRegExp).join('|')})`,
+  );
+  const row = new RegExp(`^${holds}${[CELL, ...rest].join('\\t')}\\t(?=\\d+$)`, 'gm');
   const items = [];
   let total = 0;
-  for (const line of text.split('\n')) {
-    if (!line) continue;
-    if (input.scope === 'current' && line[0] !== '1') break;
-    const [, name = '', state, chamber, party, body = ''] = line.split('\t', 6);
-    if (
-      (needle && !name.includes(needle)) ||
-      (input.state && state !== input.state) ||
-      (input.chamber && chamber !== input.chamber) ||
-      (input.party && party !== input.party)
-    )
-      continue;
-    if (total >= input.offset && items.length < input.limit) items.push(JSON.parse(body));
+  while (row.test(index)) {
+    if (total >= offset && items.length < limit) {
+      const start = split + 2 + Number.parseInt(index.slice(row.lastIndex, row.lastIndex + 12), 10);
+      items.push(JSON.parse(text.slice(start, text.indexOf('\n', start))));
+    }
     total++;
   }
-  return { items, total, limit: input.limit, offset: input.offset };
+  return { items, total };
+}
+
+async function searchPeople(load: Load, input: Input) {
+  // In the capability's order: current first, then by name.
+  const found = searchList(
+    await load('people-index.txt'),
+    input.q ? [input.q.toLowerCase()] : [],
+    [input.scope === 'current' ? '1' : undefined, input.state, input.chamber, input.party],
+    input,
+  );
+  return { ...found, limit: input.limit, offset: input.offset };
 }
 
 async function compare(load: Load, slugs: string[]) {
@@ -223,74 +257,52 @@ async function race(load: Load, { seat, sort }: Input) {
   };
 }
 
+/** Lists that sort by an amount have a file in that order, without the rows that lack it. */
+const sorted = (name: string, sort?: string) => `${name}${sort ? `-${sort}` : ''}.txt`;
+
 async function local(load: Load, input: Input) {
+  const { state, kind, place, district, year, level, sort, offset } = input;
   const [text, about] = await Promise.all([
-    load(`local/${input.state}-${input.kind}.txt`),
+    load(sorted(`local/${state}-${kind}`, sort)),
     json<{ retrieved: string; portals: { state: string }[] }>(load, 'local.json'),
   ]);
-  const words = normalize(input.q ?? '')
-    .split(/\s+/)
-    .filter(Boolean);
-  const place = input.place && normalize(input.place);
-  const rows = [];
-  for (const line of (text ?? '').split('\n')) {
-    const tab = line.indexOf('\t');
-    if (tab < 0) continue;
-    const search = line.slice(0, tab);
-    // The words first: parsing is the expensive part.
-    if (!words.every((w) => search.includes(w)) || (place && !search.includes(place))) continue;
-    const row = JSON.parse(line.slice(tab + 1));
-    if (
-      (!place || normalize(row.place) === place) &&
-      (!input.district || row.office.endsWith(` · District ${input.district}`)) &&
-      (!input.year || row.year === input.year) &&
-      (!input.sort || row[input.sort] != null) &&
-      (!input.level ||
-        input.level === row.level ||
-        (row.level === 'City and county' && ['City', 'County'].includes(input.level)))
-    )
-      rows.push(row);
-  }
-  if (input.sort) rows.sort((a, b) => Number(b[input.sort]) - Number(a[input.sort]));
-  const end = input.offset + LOCAL_PAGE;
+  const { items, total } = searchList(
+    text,
+    normalize(input.q ?? '')
+      .split(/\s+/)
+      .filter(Boolean),
+    [
+      place && normalize(place),
+      district,
+      year,
+      ['City', 'County'].includes(level) ? [level, 'City and county'] : level,
+    ],
+    { offset, limit: LOCAL_PAGE },
+  );
+  const end = offset + LOCAL_PAGE;
   return {
-    filingPortals: about.portals.filter((p) => p.state === input.state),
+    filingPortals: about.portals.filter((p) => p.state === state),
     retrieved: about.retrieved,
-    total: rows.length,
-    items: rows.slice(input.offset, end),
-    next: end < rows.length ? end : null,
+    total,
+    items,
+    next: end < total ? end : null,
   };
 }
 
 async function committees(load: Load, input: Input) {
   const { q, state, sort, offset } = input;
-  const words: string[] = q?.toUpperCase().split(/\s+/).filter(Boolean) ?? [];
-  const about = await json<Record<string, unknown>>(load, 'committees.json');
-  const text = (await load('committees.txt')) ?? '';
-  const matches: [amount: number, line: string][] = [];
-  const column = 3 + COMMITTEE_SORTS.indexOf(sort);
-  for (const line of text.split('\n')) {
-    if (!line || !words.every((w) => line.includes(w))) continue;
-    const cells = line.split('\t', 8);
-    const [id = '', where, name = ''] = cells;
-    if (
-      (state && where !== state) ||
-      !words.every((w) => id.includes(w) || name.includes(w)) ||
-      (sort !== 'name' && cells[column] === '')
-    )
-      continue;
-    matches.push([sort === 'name' ? 0 : Number(cells[column]), line]);
-  }
-  if (sort !== 'name') matches.sort((a, b) => b[0] - a[0]);
+  const [text, about] = await Promise.all([
+    load(sorted('committees', sort === 'name' ? undefined : sort)),
+    json<Record<string, unknown>>(load, 'committees.json'),
+  ]);
+  const { items, total } = searchList(
+    text,
+    q?.toUpperCase().split(/\s+/).filter(Boolean) ?? [],
+    [state],
+    { offset, limit: LOCAL_PAGE },
+  );
   const end = offset + LOCAL_PAGE;
-  return {
-    ...about,
-    total: matches.length,
-    next: end < matches.length ? end : null,
-    items: matches
-      .slice(offset, end)
-      .map(([, line]) => JSON.parse(line.slice(line.lastIndexOf('\t') + 1))),
-  };
+  return { ...about, total, next: end < total ? end : null, items };
 }
 
 /** Capability name to its answer. A capability missing here is not offered. */

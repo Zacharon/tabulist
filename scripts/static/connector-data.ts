@@ -11,9 +11,11 @@ import {
   ANSWERED,
   COMMITTEE_SORTS,
   LOCAL_KINDS,
+  LOCAL_SORTS,
   normalize,
   type PersonFile,
   POSITION_CODES,
+  packList,
   type RacesFile,
   shardOf,
   type VotesIndex,
@@ -114,8 +116,6 @@ export function catalog(names: string[]): Operation[] {
 }
 
 /** Tabs and line breaks separate the fields of the `.txt` files. */
-const cell = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ');
-
 async function everyPage<T>(
   read: (offset: number) => Promise<{ items: T[]; total: number }>,
 ): Promise<T[]> {
@@ -144,6 +144,20 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     data.write(`data/v1/${path}`, typeof value === 'string' ? value : JSON.stringify(value));
   const read = <N extends CapabilityName>(name: N, input: CapabilityInput<N>) =>
     dispatch(name, input, ctx);
+  /** A list in its usual order, and once per amount, largest first, without the rows that lack it. */
+  const writeSorted = <K extends string>(
+    name: string,
+    rows: { item: { [key in K]?: string | null }; cells: (string | null | undefined)[] }[],
+    sorts: readonly K[],
+  ) => {
+    write(`${name}.txt`, packList(rows));
+    for (const sort of sorts) {
+      const known = rows.filter((r) => r.item[sort] != null);
+      if (known.length === 0) continue;
+      known.sort((a, b) => Number(b.item[sort]) - Number(a.item[sort]));
+      write(`${name}-${sort}.txt`, packList(known));
+    }
+  };
 
   // Votes: one line per roll call, then one character per roll call for each member.
   const items = await everyPage((offset) => read('votes.list', { limit: 100, offset }));
@@ -238,18 +252,12 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   );
   write(
     'people-index.txt',
-    index
-      .map((p) =>
-        [
-          p.isCurrent ? '1' : '0',
-          cell(p.fullName.toLowerCase()),
-          cell(p.state),
-          cell(p.chamber),
-          cell(p.party),
-          JSON.stringify(p),
-        ].join('\t'),
-      )
-      .join('\n'),
+    packList(
+      index.map((p) => ({
+        cells: [p.fullName.toLowerCase(), p.isCurrent ? '1' : '0', p.state, p.chamber, p.party],
+        item: p,
+      })),
+    ),
   );
   write('members.json', { rows: rows.filter((r) => r.isCurrent), scorecardColumns });
 
@@ -276,7 +284,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     for (const kind of LOCAL_KINDS) {
       const found = await everyPage((offset) => read('directory.list', { state, kind, offset }));
       if (found.length === 0) continue;
-      const lines = found.map((row) => {
+      const saved = found.map((row) => {
         const search = normalize(
           [
             row.name,
@@ -291,27 +299,25 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
         );
         // This site does not serve the saved photos, so point at the publisher's own.
         const photo = row.photo && { ...row.photo, url: row.photo.sourceUrl };
-        return `${cell(search)}\t${JSON.stringify({ ...row, photo })}`;
+        const district = row.office.split(' · District ').slice(1).at(-1);
+        return {
+          cells: [search, normalize(row.place), district, row.year, row.level],
+          item: { ...row, photo },
+        };
       });
-      write(`local/${state}-${kind}.txt`, lines.join('\n'));
+      writeSorted(`local/${state}-${kind}`, saved, LOCAL_SORTS);
     }
 
   const { states, retrieved, cycle } = await read('committees.list', {});
   write('committees.json', { states, retrieved, cycle });
   const committees = await everyPage((offset) => read('committees.list', { offset }));
-  write(
-    'committees.txt',
-    committees
-      .map((c) =>
-        [
-          c.id,
-          cell(c.state),
-          cell(c.name.toUpperCase()),
-          ...COMMITTEE_SORTS.map((sort) => c[sort] ?? ''),
-          JSON.stringify(c),
-        ].join('\t'),
-      )
-      .join('\n'),
+  writeSorted(
+    'committees',
+    committees.map((item) => ({
+      cells: [`${item.id} ${item.name.toUpperCase()}`, item.state],
+      item,
+    })),
+    COMMITTEE_SORTS,
   );
 
   write('chamber.json', await read('chamber.composition', {}));

@@ -15,7 +15,7 @@ import {
   run,
   type Site,
 } from './catalog';
-import { normalize } from './lookup';
+import { normalize, searchList } from './lookup';
 
 const VERSION = '1.0';
 
@@ -61,16 +61,14 @@ async function fromText(site: Site, all: Operation[], text: string) {
   const search = all.find((o) => o.tool === 'people_search');
   if (!search) throw new Error('people_search is not in the catalog');
   const words = new Set(normalize(text).match(/[\p{L}'-]+/gu) ?? []);
-  const index = (await site.load('people-index.txt')) ?? '';
-  const found: unknown[] = [];
-  for (const line of index.split('\n')) {
-    // Former members only match an exact search, or common names would drown the answer.
-    if (line[0] !== '1') break;
-    const [, name = '', , , , body = ''] = line.split('\t', 6);
-    const parts = normalize(name).split(' ');
+  const index = await site.load('people-index.txt');
+  // Former members only match an exact search, or common names would drown the answer.
+  const { items } = searchList(index, [], ['1', ...Array(3)], { offset: 0, limit: 1000 });
+  const found = items.filter(({ fullName }) => {
+    const parts = normalize(fullName).split(' ');
     const last = parts.findLast((p) => !/^(jr|sr|i{1,3}|iv|v)\.?,?$/.test(p))?.replace(',', '');
-    if (last && words.has(last) && words.has(parts[0] ?? '')) found.push(JSON.parse(body));
-  }
+    return last && words.has(last) && words.has(parts[0] ?? '');
+  });
   if (found.length > 0) return { items: found };
   return run(site, search, { q: text.trim().slice(0, 100) || 'a', limit: 10 });
 }

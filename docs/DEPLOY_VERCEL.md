@@ -120,16 +120,8 @@ project; both builds refuse the first two.
 
 ## Daily refresh
 
-The data is as fresh as the last build. `.github/workflows/refresh-site.yml` asks Vercel for a
-production build every day at 10:17 UTC through a Deploy Hook. It is off until the owner:
-
-1. In the Vercel project: Settings, Git, Deploy Hooks: create a hook named `daily-refresh` for
-   branch `main`, and copy its URL.
-2. In GitHub (`Zacharon/tabulist`): Settings, Secrets and variables, Actions: add the secret
-   `VERCEL_DEPLOY_HOOK_URL` with that URL, and the variable `CIVIC_SNAPSHOT_REFRESH` = `true`.
-
-The workflow runs on a GitHub-hosted runner (free for a public repository) and only sends the
-POST. `workflow_dispatch` runs it by hand.
+The Vercel deploy hook is gone: `.github/workflows/refresh-site.yml` now rebuilds the Cloudflare copy
+(docs/DEPLOY_CLOUDFLARE_STATIC.md).
 
 ## Deploy and check
 

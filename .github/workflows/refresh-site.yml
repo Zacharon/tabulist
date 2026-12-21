@@ -1,27 +1,54 @@
-name: Refresh the public snapshot
-# The public site (docs/DEPLOY_VERCEL.md) loads its records when it is built. This asks Vercel
-# for a fresh production build once a day; a build whose ingest fails or falls under the
-# snapshot floors fails, and Vercel keeps serving the previous deployment.
-# Owner setup: create a Deploy Hook for `main` in the Vercel project, store its URL as the
-# repository secret VERCEL_DEPLOY_HOOK_URL, and set the variable CIVIC_SNAPSHOT_REFRESH=true.
+name: Refresh the public site
+# Rebuilds the public site (docs/DEPLOY_CLOUDFLARE_STATIC.md) from the official sources and uploads
+# it to Cloudflare Pages. A source that fails, a table under its floor, a broken link or a file over
+# Cloudflare's limits stops the run, and the previous copy stays up.
+# Owner setup: the repository secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and
+# CLOUDFLARE_ACCOUNT_ID, then the variable CIVIC_SNAPSHOT_REFRESH=true. Off until that is set.
 on:
   workflow_dispatch:
   schedule:
     - cron: '17 10 * * *'
-permissions: {}
+permissions:
+  contents: read
 concurrency:
   group: civic-ledger-snapshot-refresh
   cancel-in-progress: false
 jobs:
   refresh:
-    if: vars.CIVIC_SNAPSHOT_REFRESH == 'true'
+    if: vars.CIVIC_SNAPSHOT_REFRESH == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 180
+    env:
+      SITE: https://tabulist-by-hatch.pages.dev
     steps:
-      - name: Trigger a production build
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm static:build
+      # The only step that sees the Cloudflare credentials.
+      - name: Upload to Cloudflare Pages
+        working-directory: apps/web/static-copy
         env:
-          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK_URL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.176.0 pages deploy --branch main
+      - name: Check the live site
         run: |
-          if [ -z "$HOOK" ]; then echo "VERCEL_DEPLOY_HOOK_URL is not set." >&2; exit 1; fi
-          curl --fail --silent --show-error --max-time 30 --request POST "$HOOK" > /dev/null
-          echo "Production build requested."
+          set -euo pipefail
+          # Each answer is read in full first: a pipe into `grep -q` can fail curl under pipefail.
+          expect() {
+            local text="$1" body; shift
+            body="$(curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors "$@")"
+            [[ "$body" == *"$text"* ]] || { echo "Missing $text from ${*: -1}" >&2; exit 1; }
+          }
+          expect Tabulist "$SITE/"
+          expect '"items"' "$SITE/api/v1/people.search?q=smith&limit=1"
+          expect '"tools"' -H 'content-type: application/json' \
+            -H 'accept: application/json, text/event-stream' \
+            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$SITE/mcp"

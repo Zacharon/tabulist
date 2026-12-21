@@ -80,6 +80,13 @@ Restoring any of these needs a server or a data service.
 
 ## Refreshing the data
 
-Run the two commands again. Who counts as a current member is fixed when the copy is built, so
-rebuild after a new Congress is seated (January 3). Nothing rebuilds it on a schedule yet, and
-`.github/workflows/refresh-site.yml` still targets Vercel.
+Run the commands above again, or let `.github/workflows/refresh-site.yml` do it every day at 10:17
+UTC. It builds from the official sources on a GitHub runner, uploads to Cloudflare Pages and checks
+the live pages, API and MCP server. A failed build uploads nothing. It is off until the owner:
+
+1. Creates a Cloudflare API token with one permission, Account > Cloudflare Pages > Edit.
+2. Adds the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the variable
+   `CIVIC_SNAPSHOT_REFRESH` = `true`.
+
+Who counts as a current member is fixed when the copy is built, so a copy must be built after a new
+Congress is seated (January 3).
