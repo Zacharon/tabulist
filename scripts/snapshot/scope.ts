@@ -3,7 +3,9 @@
  * calendar alone is wrong around a changeover: a Congress opens on January 3 with no votes, and
  * the election cycle that opens with it has almost no money until campaigns first report.
  */
+import { Readable } from 'node:stream';
 import { rollcallsUrl } from '../../packages/ingest/src/adapters/voteview';
+import { headerCsvRows } from '../../packages/ingest/src/parse/csv';
 
 export interface SnapshotScope {
   congress: number;
@@ -12,6 +14,20 @@ export interface SnapshotScope {
 
 /** Quarterly reports for January to March are due April 15 and reach the FEC files after that. */
 const FIRST_REPORTS = '05-01';
+
+/** The Congress in office on an ISO date; each opens on January 3 of an odd year. */
+function seatedCongress(today: string): number {
+  const year = Number(today.slice(0, 4));
+  const opened = today.slice(5) < '01-03' ? year - 1 : year;
+  return Math.floor((opened - 1789) / 2) + 1;
+}
+
+/** Why a loaded database must not be published: its votes belong to another Congress. */
+export function voteScopeProblem(latestVotes: number | null, today: string): string | null {
+  const seated = seatedCongress(today);
+  if (latestVotes === seated) return null;
+  return `votes are from Congress ${latestVotes ?? '(none)'}, but the members in office are the ${seated}th's`;
+}
 
 /**
  * `today` is an ISO date. Null means a new Congress is seated but has no votes yet (`hasVotes` is
@@ -22,11 +38,9 @@ export async function snapshotScope(
   today: string,
   hasVotes: (congress: number) => Promise<boolean>,
 ): Promise<SnapshotScope | null> {
-  const year = Number(today.slice(0, 4));
-  const opened = today.slice(5) < '01-03' ? year - 1 : year;
-  const seated = Math.floor((opened - 1789) / 2) + 1;
+  const seated = seatedCongress(today);
   const firstYear = 1787 + 2 * seated;
-  if (year === firstYear && !(await hasVotes(seated))) return null;
+  if (today.startsWith(`${firstYear}-`) && !(await hasVotes(seated))) return null;
   return {
     congress: seated,
     cycle: today >= `${firstYear}-${FIRST_REPORTS}` ? firstYear + 1 : firstYear - 1,
@@ -49,7 +63,9 @@ export async function hasVotesInBothChambers(
   if (!/^\uFEFF?"?congress"?,"?chamber"?,"?rollnumber"?,/.test(text)) {
     throw new Error(`Voteview answered with something that is not a roll-call file for ${url}`);
   }
-  return ['House', 'Senate'].every((chamber) =>
-    new RegExp(`^"?${congress}"?,"?${chamber}"?,"?\\d`, 'm').test(text),
-  );
+  const chambers = new Set<string | undefined>();
+  for await (const row of headerCsvRows(Readable.from([Buffer.from(text)]), ['rollnumber'])) {
+    if (row.congress === String(congress) && row.rollnumber) chambers.add(row.chamber);
+  }
+  return chambers.has('House') && chambers.has('Senate');
 }

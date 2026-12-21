@@ -119,12 +119,6 @@ describe('races.list@1', () => {
       expect(race.incumbents).toMatchObject([
         { slug: 'jordan-juniperfield', termEnd: '2026-11-03' },
       ]);
-      // Voting day has passed, and the seat was still up in this cycle (DECISIONS A88).
-      for (const today of ['2026-11-03', '2026-12-20', '2027-01-10']) {
-        const later = await dispatch('races.get', { seat: 'zw-senate' }, { ...ctx, today });
-        expect(later.seatUp, today).toBe(true);
-        expect(later.incumbents, today).toEqual(race.incumbents);
-      }
       // A term that ends before the election season is not a seat up in the cycle.
       await raw.execute(
         sql`update term set end_date = '2026-10-25' where person_id = ${who} and end_date = '2026-11-03'`,

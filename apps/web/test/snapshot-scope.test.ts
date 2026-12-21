@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { hasVotesInBothChambers, snapshotScope } from '../../../scripts/snapshot/scope';
+import {
+  hasVotesInBothChambers,
+  snapshotScope,
+  voteScopeProblem,
+} from '../../../scripts/snapshot/scope';
 
 const never = async () => false;
 const always = async () => true;
@@ -35,6 +39,16 @@ describe('snapshot scope', () => {
   });
 });
 
+describe('votes and roster in one database', () => {
+  it('refuses votes from a Congress that is no longer seated', () => {
+    expect(voteScopeProblem(119, '2027-01-02')).toBeNull();
+    // The build ran past midnight, or packs a database with new members and old votes.
+    expect(voteScopeProblem(119, '2027-01-03')).toMatch(/votes are from Congress 119.*120/);
+    expect(voteScopeProblem(120, '2027-01-20')).toBeNull();
+    expect(voteScopeProblem(null, '2027-01-20')).toMatch(/none/);
+  });
+});
+
 describe('votes in a new Congress', () => {
   const header = 'congress,chamber,rollnumber,date\n';
   const from = (status: number, body: string) =>
@@ -54,7 +68,7 @@ describe('votes in a new Congress', () => {
 
   it('counts only real rows, quoted or not', async () => {
     const senate = '120,"Senate",1,2027-01-12\n';
-    const text = '120,House,,2027-01-03,"see\n120,House,\n"\n';
+    const text = '120,House,,"2027-01-03\n120,House,7,x"\n';
     expect(await hasVotesInBothChambers(120, from(200, `${header}${text}${senate}`))).toBe(false);
     expect(
       await hasVotesInBothChambers(120, from(200, `${header}120,"House",1,2027-01-03\n${senate}`)),

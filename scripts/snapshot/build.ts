@@ -26,7 +26,7 @@ import {
   writeBundle,
 } from '../site/bundle';
 import { checkSnapshot, SNAPSHOT_FLOORS } from './floors';
-import { hasVotesInBothChambers, snapshotScope } from './scope';
+import { hasVotesInBothChambers, snapshotScope, voteScopeProblem } from './scope';
 
 refuseDatabaseUrls('snapshot');
 clearBundle();
@@ -91,6 +91,15 @@ try {
   );
   console.table(counts);
   const problems = checkSnapshot(counts, runs.rows);
+  // Asked again after the load, which can run past midnight, and for `--from-db`.
+  const votes = await handle.client.query<{ latest: number | null }>(
+    'select max(congress) as latest from rollcall',
+  );
+  const mismatch = voteScopeProblem(
+    votes.rows[0]?.latest ?? null,
+    new Date().toISOString().slice(0, 10),
+  );
+  if (mismatch && pinned.congress === undefined) problems.push(mismatch);
   if (problems.length > 0) {
     console.error(`Refusing the snapshot build:\n- ${problems.join('\n- ')}`);
     process.exit(1);
