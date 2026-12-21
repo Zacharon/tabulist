@@ -42,6 +42,51 @@ for (const width of [320, 390, 720, 768, 1024, 1440]) {
   });
 }
 
+test.describe('smallest phone', () => {
+  test.use({ viewport: { width: 320, height: 720 } });
+
+  test('large amounts and the Compare button stay inside their column', async ({ page }) => {
+    await page.goto('/people/avery-ashvale');
+    const past = await page.evaluate(() => {
+      const action = document.querySelector('[data-compare-action]') as HTMLElement;
+      action.textContent = 'Add to comparison (2 of 4)';
+      const cells = [...document.querySelectorAll<HTMLElement>('#money dl dd.num')];
+      // The seed's amounts are small; the largest Senate campaigns report nine digits.
+      for (const cell of cells) cell.textContent = '$119,865,831';
+      return [action, ...cells].map((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const right = Math.max(
+          el.getBoundingClientRect().right,
+          text.getBoundingClientRect().right,
+        );
+        return right - (el.parentElement as HTMLElement).getBoundingClientRect().right;
+      });
+    });
+    expect(past).toHaveLength(4);
+    expect(Math.max(...past)).toBeLessThanOrEqual(0.5);
+  });
+
+  test('the home search shows its whole hint', async ({ page }) => {
+    await page.goto('/');
+    const spare = await page.locator('#home-search').evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const hint = document.createElement('span');
+      hint.textContent = input.placeholder;
+      hint.style.fontFamily = style.fontFamily;
+      hint.style.fontSize = style.fontSize;
+      hint.style.whiteSpace = 'nowrap';
+      hint.style.position = 'absolute';
+      document.body.append(hint);
+      // A search field keeps about one em for its clear button.
+      const used = [style.paddingLeft, style.paddingRight, style.fontSize].map(parseFloat);
+      const room = input.offsetWidth - 2 - used.reduce((a, b) => a + b, 0);
+      return room - hint.getBoundingClientRect().width;
+    });
+    expect(spare).toBeGreaterThanOrEqual(0);
+  });
+});
+
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
