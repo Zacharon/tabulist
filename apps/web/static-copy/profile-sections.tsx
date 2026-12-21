@@ -39,8 +39,9 @@ const VIEWS: Record<
 };
 
 const roots = new Map<string, Root>();
-/** What each section shows; the saved page is the view without parameters. */
-const shown = new Map<string, string>();
+/** The view last asked for and the one on screen; the saved page is the view without parameters. */
+const wantedBy = new Map<string, string>();
+const drawn = new Map<string, string>();
 
 function mount(id: string, section: HTMLElement): Root {
   const host = document.createElement('div');
@@ -54,10 +55,10 @@ async function show(id: string) {
   const { params, view } = VIEWS[id] as (typeof VIEWS)[string];
   const query = new URLSearchParams(window.location.search);
   const wanted = params.map((name) => query.get(name) ?? '').join('|');
-  const before = shown.get(id) ?? params.map(() => '').join('|');
+  const saved = params.map(() => '').join('|');
   const section = document.getElementById(id);
-  if (wanted === before || !section) return;
-  shown.set(id, wanted);
+  if (wanted === (wantedBy.get(id) ?? saved) || !section) return;
+  wantedBy.set(id, wanted);
   section.setAttribute('aria-busy', 'true');
   section.querySelector('[data-load-error]')?.remove();
   const focused = section.contains(document.activeElement)
@@ -66,7 +67,8 @@ async function show(id: string) {
   try {
     const tree = await view(query);
     // A later choice may have finished first.
-    if (shown.get(id) !== wanted) return;
+    if (wantedBy.get(id) !== wanted) return;
+    drawn.set(id, wanted);
     (roots.get(id) ?? mount(id, section)).render(tree);
     // The first redraw replaces the saved links, so keyboard focus moves to the new copy.
     if (focused)
@@ -78,8 +80,8 @@ async function show(id: string) {
       );
   } catch (error) {
     console.error(error);
-    if (shown.get(id) !== wanted) return;
-    shown.set(id, before);
+    if (wantedBy.get(id) !== wanted) return;
+    wantedBy.set(id, drawn.get(id) ?? saved);
     const note = document.createElement('p');
     note.dataset.loadError = '';
     note.setAttribute('role', 'alert');
@@ -87,7 +89,8 @@ async function show(id: string) {
     note.textContent = 'This view could not be loaded. The records below are unchanged.';
     section.querySelector('h2')?.after(note);
   } finally {
-    document.getElementById(id)?.removeAttribute('aria-busy');
+    if (wantedBy.get(id) === (drawn.get(id) ?? saved))
+      document.getElementById(id)?.removeAttribute('aria-busy');
   }
 }
 

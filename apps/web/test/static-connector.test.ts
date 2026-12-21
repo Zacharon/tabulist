@@ -80,6 +80,7 @@ describe('static connector: the API answers like the database', () => {
       { scope: 'current', chamber: 'senate', limit: 50 },
       { party: 'Republican', limit: 50 },
       { q: 'no such person', limit: 10 },
+      { q: '  A ', limit: 5 },
     ])
       await same('people.search', input);
   });
@@ -141,6 +142,8 @@ describe('static connector: the API answers like the database', () => {
       { state: 'MN', kind: 'Officeholder', place: 'minneapolis' },
       { state: 'UT', kind: 'Election', q: 'senate' },
       { state: 'PA', kind: 'Officeholder', district: '8' },
+      { state: 'WA', kind: 'Officeholder', district: '', place: ' Seattle ' },
+      { state: 'WA', kind: 'Officeholder', q: 's se sea seattle council' },
     ]) {
       const label = JSON.stringify(input);
       const body = await (await get('directory.list', input)).json();
@@ -165,6 +168,8 @@ describe('static connector: the API answers like the database', () => {
       ['people.compare', { slugs: [current[0]] }, 400],
       ['people.compare', { slugs: [current[0], current[0]] }, 400],
       ['races.get', { seat: 'zz-99' }, 404],
+      ['races.list', { person: 'nobody-here-x000000' }, 404],
+      ['people.search', { q: '   ' }, 400],
       ['votes.list', { policyArea: 'constructor' }, 404],
       ['explore.table', { filters: { district: 1 } }, 400],
       ['directory.list', {}, 400],

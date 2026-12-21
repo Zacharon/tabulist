@@ -91,28 +91,32 @@ export async function VotesSection({
         </div>
       ) : null}
 
-      <nav
-        aria-label="Filter votes by policy area"
-        data-in-place
-        className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
-      >
-        <AreaLink href={href({ area: null })} current={activeArea === null}>
-          All areas
-        </AreaLink>
-        {areas.items
-          .filter((a) => a.rollcallCount > 0)
-          .map((a) => (
-            <AreaLink key={a.id} href={href({ area: a.id })} current={activeArea?.id === a.id}>
-              {a.name}
+      {votes.total > 0 || activeArea ? (
+        <>
+          <nav
+            aria-label="Filter votes by policy area"
+            data-in-place
+            className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
+          >
+            <AreaLink href={href({ area: null })} current={activeArea === null}>
+              All areas
             </AreaLink>
-          ))}
-      </nav>
+            {areas.items
+              .filter((a) => a.rollcallCount > 0)
+              .map((a) => (
+                <AreaLink key={a.id} href={href({ area: a.id })} current={activeArea?.id === a.id}>
+                  {a.name}
+                </AreaLink>
+              ))}
+          </nav>
 
-      <p className="mt-6 max-w-3xl text-sm text-ink-3">
-        “How each party voted” under a roll call counts its recorded positions by each member’s
-        party on the vote date, from their term records; the party lines add up to the “All parties”
-        line, the roll call’s total.
-      </p>
+          <p className="mt-6 max-w-3xl text-sm text-ink-3">
+            “How each party voted” under a roll call counts its recorded positions by each member’s
+            party on the vote date, from their term records; the party lines add up to the “All
+            parties” line, the roll call’s total.
+          </p>
+        </>
+      ) : null}
 
       {votes.items.length === 0 ? (
         <p className="mt-6 text-ink-2">

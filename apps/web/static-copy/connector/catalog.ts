@@ -42,7 +42,13 @@ export async function run(site: Site, operation: Operation, input: unknown): Pro
     validator = z.fromJSONSchema(operation.input as z.core.JSONSchema.JSONSchema);
     validators.set(operation, validator);
   }
-  const parsed = validator.safeParse(input);
+  // JSON Schema cannot say that text is trimmed, which the capabilities do before their limits.
+  const trimmed = isObject(input)
+    ? Object.fromEntries(
+        Object.entries(input).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v]),
+      )
+    : input;
+  const parsed = validator.safeParse(trimmed);
   if (!parsed.success) throw invalidInput(parsed.error);
   return answer(site.load, operation.name, parsed.data);
 }

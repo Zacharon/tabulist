@@ -127,7 +127,11 @@ export function searchList(
   const text = file ?? '';
   const split = Math.max(0, text.indexOf('\n\n'));
   const index = text.slice(0, split);
-  const holds = words.map((word) => `(?=${CELL}${escapeRegExp(word)})`).join('');
+  // A word inside another adds nothing, and the longest rules a row out soonest.
+  const needed = [...new Set(words)]
+    .sort((a, b) => b.length - a.length)
+    .filter((word, i, all) => !all.slice(0, i).some((longer) => longer.includes(word)));
+  const holds = needed.map((word) => `(?=${CELL}${escapeRegExp(word)})`).join('');
   const rest = cells.map((want) =>
     want === undefined ? CELL : `(?:${[want].flat().map(escapeRegExp).join('|')})`,
   );
@@ -211,6 +215,13 @@ async function votes(load: Load, input: Input) {
 
 async function races(load: Load, input: Input) {
   const { list, people } = await json<RacesFile>(load, 'races.json');
+  // Most members are in no race this cycle; a slug nobody has is an error.
+  if (
+    input.person &&
+    !Object.hasOwn(people, input.person) &&
+    !(await fullRecord(load, input.person))
+  )
+    await formerProfile(load, input.person);
   const mine = input.person ? new Set(people[input.person] ?? []) : null;
   const here = (seat: { chamber: string; state: string }) =>
     (!input.chamber || seat.chamber === input.chamber) &&
@@ -273,7 +284,7 @@ async function local(load: Load, input: Input) {
       .filter(Boolean),
     [
       place && normalize(place),
-      district,
+      district || undefined,
       year,
       ['City', 'County'].includes(level) ? [level, 'City and county'] : level,
     ],

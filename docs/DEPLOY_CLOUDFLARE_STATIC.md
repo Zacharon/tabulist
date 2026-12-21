@@ -64,7 +64,9 @@ The free plan allows about 10 ms of CPU per request, so an answer reads a few sm
 Operations with nothing to read are left out: frameworks, street addresses, district shapes,
 payments and portraits, and promises while none are on file. `directory.list` needs a state and
 leaves out filing indexes and past elections. `explore.table` covers current members. Lists return
-fewer rows by default than the live API.
+fewer rows by default than the live API, and `directory.list` leaves out `states` and
+`filingCounts`. Asking for votes, scores or money of a former member with none on file, or for an
+election cycle with no totals, returns `not_found` with a reason instead of an empty answer.
 
 ## What the static copy leaves out
 
