@@ -25,8 +25,8 @@ import {
   root,
   writeBundle,
 } from '../site/bundle';
-import { checkSnapshot, SNAPSHOT_FLOORS } from './floors';
-import { hasVotesInBothChambers, snapshotScope, voteScopeProblem } from './scope';
+import { checkSnapshot, countTables, SNAPSHOT_FLOORS } from './floors';
+import { hasVotesInBothChambers, seatedCongress, snapshotScope } from './scope';
 
 refuseDatabaseUrls('snapshot');
 clearBundle();
@@ -82,24 +82,20 @@ if (fromDb) {
   }
 }
 
+// Asked after the load, which can run past midnight, and for `--from-db`.
+const inOffice = pinned.congress ?? seatedCongress(new Date().toISOString().slice(0, 10));
 const handle = createDb({ kind: 'pglite', dataDir: buildDir });
 if (handle.kind !== 'pglite') throw new Error('The snapshot bundle is a PGlite database.');
 try {
-  const counts = await countTables((sql) => handle.client.query(sql).then((r) => r.rows));
+  const counts = await countTables(
+    (sql) => handle.client.query<Record<string, unknown>>(sql).then((r) => r.rows),
+    inOffice,
+  );
   const runs = await handle.client.query<{ source: string; status: string }>(
     'select distinct on (source_id) source_id as source, status from ingest_run order by source_id, id desc',
   );
   console.table(counts);
   const problems = checkSnapshot(counts, runs.rows);
-  // Asked again after the load, which can run past midnight, and for `--from-db`.
-  const votes = await handle.client.query<{ latest: number | null }>(
-    'select max(congress) as latest from rollcall',
-  );
-  const mismatch = voteScopeProblem(
-    votes.rows[0]?.latest ?? null,
-    new Date().toISOString().slice(0, 10),
-  );
-  if (mismatch && pinned.congress === undefined) problems.push(mismatch);
   if (problems.length > 0) {
     console.error(`Refusing the snapshot build:\n- ${problems.join('\n- ')}`);
     process.exit(1);
@@ -114,7 +110,7 @@ try {
 }
 
 await writeBundle('snapshot', async (query) => {
-  const problems = checkSnapshot(await countTables(query), [], SNAPSHOT_FLOORS, false);
+  const problems = checkSnapshot(await countTables(query, inOffice), [], SNAPSHOT_FLOORS, false);
   if (problems.length > 0) throw new Error(`The packed snapshot lost rows: ${problems.join('; ')}`);
 });
 nextBuild({
@@ -122,18 +118,3 @@ nextBuild({
   NEXT_PUBLIC_CIVIC_LEDGER_SNAPSHOT_AT: new Date().toISOString(),
   NEXT_PUBLIC_CIVIC_LEDGER_DEMO: '',
 });
-
-async function countTables(
-  query: (sql: string) => Promise<Record<string, unknown>[]>,
-): Promise<Record<string, number>> {
-  const counts: Record<string, number> = {};
-  for (const table of Object.keys(SNAPSHOT_FLOORS)) {
-    const rows =
-      table === 'current_member'
-        ? 'person_card where term_start <= current_date and (term_end is null or term_end > current_date)'
-        : table;
-    const [row] = await query(`select count(*)::int as n from ${rows}`);
-    counts[table] = Number(row?.n ?? 0);
-  }
-  return counts;
-}

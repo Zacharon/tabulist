@@ -62,7 +62,8 @@ Both builds:
    2027-01-03) is loaded once Voteview lists a roll call from each chamber; until then the build
    stops, so the copy online keeps showing the last one. The new cycle is loaded from May 1, after the first quarterly reports.
    `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin either; pinning the Congress builds without
-   that check. The votes loaded must be the seated Congress's, `--from-db` included.
+   that check. The floors count both chambers' votes in the seated (or pinned) Congress, for
+   `--from-db` too.
 3. Refuses to publish unless every source's latest run succeeded and each core table meets its
    floor (`scripts/snapshot/floors.ts`). A fresh database has no earlier load for the ingest
    shrink guard to compare with, so the floors catch an obviously truncated upstream file.

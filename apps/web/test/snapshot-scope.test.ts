@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  hasVotesInBothChambers,
-  snapshotScope,
-  voteScopeProblem,
-} from '../../../scripts/snapshot/scope';
+import { hasVotesInBothChambers, snapshotScope } from '../../../scripts/snapshot/scope';
 
 const never = async () => false;
 const always = async () => true;
@@ -36,16 +32,6 @@ describe('snapshot scope', () => {
     expect((await snapshotScope('2027-04-30', always))?.cycle).toBe(2026);
     expect((await snapshotScope('2027-05-01', always))?.cycle).toBe(2028);
     expect((await snapshotScope('2028-02-01', always))?.cycle).toBe(2028);
-  });
-});
-
-describe('votes and roster in one database', () => {
-  it('refuses votes from a Congress that is no longer seated', () => {
-    expect(voteScopeProblem(119, '2027-01-02')).toBeNull();
-    // The build ran past midnight, or packs a database with new members and old votes.
-    expect(voteScopeProblem(119, '2027-01-03')).toMatch(/votes are from Congress 119.*120/);
-    expect(voteScopeProblem(120, '2027-01-20')).toBeNull();
-    expect(voteScopeProblem(null, '2027-01-20')).toMatch(/none/);
   });
 });
 

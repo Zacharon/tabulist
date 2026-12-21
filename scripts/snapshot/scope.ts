@@ -16,17 +16,10 @@ export interface SnapshotScope {
 const FIRST_REPORTS = '05-01';
 
 /** The Congress in office on an ISO date; each opens on January 3 of an odd year. */
-function seatedCongress(today: string): number {
+export function seatedCongress(today: string): number {
   const year = Number(today.slice(0, 4));
   const opened = today.slice(5) < '01-03' ? year - 1 : year;
   return Math.floor((opened - 1789) / 2) + 1;
-}
-
-/** Why a loaded database must not be published: its votes belong to another Congress. */
-export function voteScopeProblem(latestVotes: number | null, today: string): string | null {
-  const seated = seatedCongress(today);
-  if (latestVotes === seated) return null;
-  return `votes are from Congress ${latestVotes ?? '(none)'}, but the members in office are the ${seated}th's`;
 }
 
 /**
@@ -60,7 +53,8 @@ export async function hasVotesInBothChambers(
   if (response.status === 404) return false;
   if (!response.ok) throw new Error(`Voteview answered ${response.status} for ${url}`);
   const text = await response.text();
-  if (!/^\uFEFF?"?congress"?,"?chamber"?,"?rollnumber"?,/.test(text)) {
+  const header = text.slice(0, text.indexOf('\n'));
+  if (!['congress', 'chamber', 'rollnumber'].every((column) => header.includes(column))) {
     throw new Error(`Voteview answered with something that is not a roll-call file for ${url}`);
   }
   const chambers = new Set<string | undefined>();
