@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { STATIC_BUILD } from '@/lib/demo';
-import { SITE_URL } from '@/lib/site';
+import { PUBLIC_API, SITE_URL } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Use Tabulist in your AI app',
@@ -20,7 +20,7 @@ const EDITOR_CONFIG = JSON.stringify(
 
 /** Only the static copy hosts the endpoints this page describes (static-copy/connector). */
 export default function ConnectPage() {
-  if (!STATIC_BUILD) notFound();
+  if (!STATIC_BUILD || !PUBLIC_API) notFound();
   return (
     <div className="page-frame pt-8 sm:pt-10 [&>*]:max-w-5xl">
       <header className="max-w-3xl">

@@ -20,6 +20,8 @@ jobs:
     timeout-minutes: 180
     env:
       SITE: https://tabulist-by-hatch.pages.dev
+      # Set the variable to 1 to open /api/v1, /mcp and /a2a. The build and the check below read it.
+      NEXT_PUBLIC_TABULIST_API: ${{ vars.TABULIST_API }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -48,6 +50,11 @@ jobs:
             [[ "$body" == *"$text"* ]] || { echo "Missing $text from ${*: -1}" >&2; exit 1; }
           }
           expect Tabulist "$SITE/"
+          if [[ "$NEXT_PUBLIC_TABULIST_API" != 1 ]]; then
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "$SITE/mcp")"
+            [[ "$code" == 404 ]] || { echo "/mcp answered $code while the API is closed" >&2; exit 1; }
+            exit 0
+          fi
           expect '"items"' "$SITE/api/v1/people.search?q=smith&limit=1"
           expect '"tools"' -H 'content-type: application/json' \
             -H 'accept: application/json, text/event-stream' \

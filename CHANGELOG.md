@@ -12,9 +12,10 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - The public site is a static copy of the snapshot on Cloudflare Pages (`pnpm static:build`,
   [DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md)), so page views use no quota.
   `refresh-site.yml` can rebuild and upload it daily once the owner adds a Cloudflare token.
-- A public API, a hosted MCP server and an A2A agent on that site (`/api/v1`, `/mcp`, `/a2a`),
+- A public API, a hosted MCP server and an A2A agent for that site (`/api/v1`, `/mcp`, `/a2a`),
   answered from saved records with no account or key. `/connect` has the steps for Claude, ChatGPT
-  and other apps; `/llms.txt` and `/api/v1/openapi.json` describe the rest.
+  and other apps; `/llms.txt` and `/api/v1/openapi.json` describe the rest. All of it is closed
+  until the owner opens it with `NEXT_PUBLIC_TABULIST_API=1`.
 - Tab icons and link previews.
 - The snapshot build collects database statistics, which makes member profiles render far faster.
 

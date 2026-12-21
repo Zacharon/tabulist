@@ -6,7 +6,7 @@ The repository is `Zacharon/tabulist` (renamed 2026-12-14). Package names (`@civ
 
 ## Live site
 
-The public beta is at **<https://tabulist-by-hatch.pages.dev>**. To use the same records from Claude, ChatGPT or a code editor, add `https://tabulist-by-hatch.pages.dev/mcp` as a connector; the [Connect page](https://tabulist-by-hatch.pages.dev/connect) has the steps.
+The public beta is at **<https://tabulist-by-hatch.pages.dev>**. Its public API and MCP connector are built but not open yet.
 
 The site serves real public records: current members of Congress, their roll-call votes, FEC campaign money and outside spending, bills, district maps and official portraits. Each build loads them from the official sources listed below and saves every page as a file; a banner on every page gives the date they were loaded, and every figure links to its source. It runs on Cloudflare Pages with no database server. See [docs/DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md) for how it is built and what it leaves out. A fictional-data demo build (`pnpm demo:build`) is still available for showing the site without real records.
 

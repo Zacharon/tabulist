@@ -1,7 +1,8 @@
 /**
  * The only code that runs on the host. Static files cannot vary by query string, so this maps
  * the filtered Races, Policy and Frameworks addresses to the page the build saved for each, and
- * says so when it saved none. It also answers the API, MCP and A2A addresses (./connector).
+ * says so when it saved none. When the build opens them, it also answers the API, MCP and A2A
+ * addresses (./connector).
  */
 import { connector } from './connector/index';
 import type { Load } from './connector/lookup';
@@ -22,6 +23,8 @@ declare class HTMLRewriter {
 /** Filtered address to saved page, filled in by the build (scripts/static/client-bundle.ts). */
 declare const VARIANTS: Record<string, string>;
 const variants = VARIANTS;
+/** Whether this build answers the API, MCP and A2A addresses (src/lib/site.ts). */
+declare const PUBLIC_API: boolean;
 
 /**
  * Large files kept decoded between requests. Reading one takes most of the 10 ms of CPU the free
@@ -63,8 +66,10 @@ const loader = (env: Env, origin: string): Load => {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    const answered = await connector(request, loader(env, url.origin));
-    if (answered) return answered;
+    if (PUBLIC_API) {
+      const answered = await connector(request, loader(env, url.origin));
+      if (answered) return answered;
+    }
 
     const key = variantKey(url);
     if (!key.includes('?') || !['GET', 'HEAD'].includes(request.method))

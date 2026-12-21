@@ -20,7 +20,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createDb } from '@civic-ledger/db';
 import { raceHref } from '../../apps/web/src/lib/races';
-import { SITE_URL } from '../../apps/web/src/lib/site';
+import { PUBLIC_API, SITE_URL } from '../../apps/web/src/lib/site';
 import { agentCard } from '../../apps/web/static-copy/connector/a2a';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import { variantKey } from '../../apps/web/static-copy/variant-key.js';
@@ -94,9 +94,12 @@ const operations: Operation[] =
   resume && existsSync(catalogPath)
     ? JSON.parse(readFileSync(catalogPath, 'utf8'))
     : await writeConnectorData({ ctx, rows, scorecardColumns, write, formerLimit: limit });
-write('.well-known/agent-card.json', JSON.stringify(agentCard(operations, SITE_URL)));
-write('api/v1/openapi.json', JSON.stringify(openApi(operations, SITE_URL)));
-write('llms.txt', llmsText(operations, SITE_URL));
+// The guides describe the endpoints, so they are published only with them.
+if (PUBLIC_API) {
+  write('.well-known/agent-card.json', JSON.stringify(agentCard(operations, SITE_URL)));
+  write('api/v1/openapi.json', JSON.stringify(openApi(operations, SITE_URL)));
+  write('llms.txt', llmsText(operations, SITE_URL));
+}
 await handle.close();
 console.log(`Records: ${rows.length} members, ${current.length} current.`);
 
@@ -242,7 +245,7 @@ try {
   await Promise.all(origins.map(ready));
   const fixed = [
     ...['/', '/methodology', '/sources', '/policy', '/races', '/frameworks'],
-    '/connect',
+    ...(PUBLIC_API ? ['/connect'] : []),
   ];
   for (const path of [...fixed, ...CLIENT_PAGES]) add(path);
   for (const area of areas.items) add(`/policy/${area.id}`);
@@ -305,7 +308,10 @@ write(
     '/people/*/portrait',
     '  Content-Type: image/jpeg',
     // Any page or agent may read the records and the guides to them.
-    ...['/data/v1/*', '/.well-known/*', '/llms.txt', '/api/v1/openapi.json'].flatMap((path) => [
+    ...[
+      '/data/v1/*',
+      ...(PUBLIC_API ? ['/.well-known/*', '/llms.txt', '/api/v1/openapi.json'] : []),
+    ].flatMap((path) => [
       path,
       '  Access-Control-Allow-Origin: *',
       '  Cache-Control: public, max-age=3600',
@@ -313,7 +319,7 @@ write(
     '',
   ].join('\n'),
 );
-await bundleWorker(join(dist, '_worker.js'), variants);
+await bundleWorker(join(dist, '_worker.js'), variants, PUBLIC_API);
 // Everything not listed is a plain file, which costs no request quota.
 write(
   '_routes.json',
@@ -321,9 +327,9 @@ write(
     version: 1,
     include: [
       ...['/races', '/races/*', '/policy/*', '/frameworks'],
-      ...['/api/v1/*', '/mcp', '/a2a'],
+      ...(PUBLIC_API ? ['/api/v1/*', '/mcp', '/a2a'] : []),
     ],
-    exclude: ['/api/v1/openapi.json'],
+    exclude: PUBLIC_API ? ['/api/v1/openapi.json'] : [],
   }),
 );
 

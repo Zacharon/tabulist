@@ -42,6 +42,7 @@ describe('static worker: files between requests', () => {
     hold = undefined;
     vi.resetModules();
     vi.stubGlobal('VARIANTS', {});
+    vi.stubGlobal('PUBLIC_API', true);
     const { default: worker } = await import('../static-copy/worker');
     get = (path) => worker.fetch(new Request(`${ORIGIN}${path}`), env);
   });
@@ -73,5 +74,12 @@ describe('static worker: files between requests', () => {
       new Promise((resolve) => setTimeout(resolve, 1_000, 'stuck')),
     ]);
     expect(second).toBe(200);
+  });
+
+  it('answers no API, MCP or A2A address while the owner keeps them closed', async () => {
+    vi.stubGlobal('PUBLIC_API', false);
+    for (const path of ['/api/v1/policy.areas', '/mcp', '/a2a'])
+      expect((await get(path)).status).toBe(404);
+    expect(read).not.toContain('catalog.json');
   });
 });
