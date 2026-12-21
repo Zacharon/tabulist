@@ -1,7 +1,6 @@
 import type { CapabilityOutput } from '@civic-ledger/core';
 import Link from 'next/link';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
-import { STATIC_BUILD } from '@/lib/demo';
 import { formatDate, safeHref } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
 import { read } from '@/server/capabilities';
@@ -105,7 +104,7 @@ export async function PlatformSection({ slug, platform }: { slug: string; platfo
                         </span>
                       </li>
                     ))}
-                    {!STATIC_BUILD && votes.total > votes.items.length ? (
+                    {votes.total > votes.items.length ? (
                       <li>
                         <Link
                           className="link"

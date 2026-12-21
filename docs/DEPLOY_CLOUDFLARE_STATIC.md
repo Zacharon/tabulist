@@ -41,6 +41,7 @@ Connect page and in the agent card.
 | `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
 | Portraits | Saved files |
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
+| Profile votes by policy area and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
 Code runs only for `/races`, `/races/*`, `/policy/*`, `/frameworks`, `/api/v1/*`, `/mcp` and `/a2a`.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
@@ -72,8 +73,6 @@ fewer rows by default than the live API.
 | Federal contribution search (Campaign payments, "FEC") | Notice with a link to FEC.gov; state payments work |
 | Street address lookup | Not shown; the state and district filters work |
 | State officeholder photos | Not shown; the page says so |
-| Profile votes: policy filter and older pages | Newest 20 votes, with the total |
-| Profile money: earlier election cycles | Newest cycle |
 | Building or editing a framework, and filtering its members | Not shown |
 
 Restoring any of these needs a server or a data service.

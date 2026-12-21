@@ -11,7 +11,7 @@ const staticDir = join(webDir, 'static-copy');
 export async function bundleClient(outdir: string): Promise<void> {
   const shim = (name: string) => join(staticDir, 'shims', name);
   await build({
-    entryPoints: [join(staticDir, 'client.tsx')],
+    entryPoints: ['client.tsx', 'profile-sections.tsx'].map((name) => join(staticDir, name)),
     outdir,
     bundle: true,
     splitting: true,

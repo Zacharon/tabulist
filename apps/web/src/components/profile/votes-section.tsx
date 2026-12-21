@@ -7,7 +7,6 @@ import { Pagination } from '@/components/pagination';
 import { ScrollRegion } from '@/components/scroll-region';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { monthLabel } from '@/lib/attendance';
-import { STATIC_BUILD } from '@/lib/demo';
 import {
   formatDate,
   formatNumber,
@@ -93,9 +92,9 @@ export async function VotesSection({
       ) : null}
 
       <nav
-        hidden={STATIC_BUILD}
         aria-label="Filter votes by policy area"
-        className={STATIC_BUILD ? 'hidden' : 'flex flex-wrap gap-x-6 border-b border-rule text-sm'}
+        data-in-place
+        className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
       >
         <AreaLink href={href({ area: null })} current={activeArea === null}>
           All areas
@@ -212,11 +211,7 @@ export async function VotesSection({
         </ScrollRegion>
       )}
 
-      {STATIC_BUILD && votes.total > PAGE_SIZE ? (
-        <p className="mt-4 text-sm text-ink-2">
-          This static copy shows the newest {PAGE_SIZE} of {formatNumber(votes.total)} votes.
-        </p>
-      ) : votes.total > PAGE_SIZE ? (
+      {votes.total > PAGE_SIZE ? (
         <div className="mt-4">
           <Pagination
             page={page}
