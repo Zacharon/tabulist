@@ -111,7 +111,7 @@ export default async function RacePage({
                   ? `term end ${formatDate(termEnds[0] ?? null)}.`
                   : 'term end dates are listed below.'
               }`
-            : `No sitting member’s term for this seat ends ${upDate} or at the ${race.cycle} election. These registrations list ${race.cycle} as their election year.`}
+            : `No term for this seat ends ${upDate} or at the ${race.cycle} election. These registrations list ${race.cycle} as their election year.`}
           <SourceMark notes={notes} n={termMark} />
         </p>
         {race.senateSeatsUp !== null && race.senateSeatsUp > 1 ? (

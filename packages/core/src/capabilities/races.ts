@@ -306,7 +306,7 @@ export const RacesListInput = z.strictObject({
   chamber: ChamberSchema.optional(),
   state: StateCodeSchema.optional(),
   person: SlugSchema.optional().describe(
-    'Only seats this member is in: registered there (matched FEC id) or sitting there with the seat up',
+    'Only seats this member is in: registered there (matched FEC id) or holding the term that is up',
   ),
 });
 
@@ -385,7 +385,7 @@ export const racesList = defineCapability({
   version: 1,
   kind: 'read',
   audience: 'public',
-  summary: `Seats in an election cycle with FEC registration counts and the sitting member, by state and chamber. Ordered by seat, never by money. ${REGISTRATION_NOTICE}`,
+  summary: `Seats in an election cycle with FEC registration counts and the member whose term is up, by state and chamber. Ordered by seat, never by money. ${REGISTRATION_NOTICE}`,
   input: RacesListInput,
   output: RacesListOutput,
   async handler({ db, today }, input) {
@@ -626,7 +626,7 @@ export const RacesGetOutput = z.object({
     .min(0)
     .nullable()
     .describe(
-      'Senate only: sitting senators of the state whose term ends on `seatsUpOn`. Two means a regular and a special election share this key and candidates cannot be told apart.',
+      'Senate only: how many of the state’s two seats are up in the cycle. Two means a regular and a special election share this key and candidates cannot be told apart.',
     ),
   sort: z.enum(RACE_SORTS),
   counts: z.object({
