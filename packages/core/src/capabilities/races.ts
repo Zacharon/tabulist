@@ -618,9 +618,7 @@ export const RacesGetOutput = z.object({
   seat: SeatSchema,
   seatUp: z
     .boolean()
-    .describe(
-      'A member term for this seat ends on `seatsUpOn` or at the November election',
-    ),
+    .describe('A member term for this seat ends on `seatsUpOn` or at the November election'),
   seatsUpOn: IsoDateSchema,
   incumbents: z.array(IncumbentSchema),
   senateSeatsUp: z
