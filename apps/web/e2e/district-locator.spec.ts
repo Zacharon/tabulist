@@ -131,13 +131,36 @@ test('uses neutral tokens: state in surface-sunk, district in ink-2, never party
 test('nothing animates, and size is fixed before paint (no layout shift)', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(HOUSE, { waitUntil: 'domcontentloaded' });
-  const svg = page.locator('figure.district-locator svg');
-  const early = await svg.boundingBox();
+  // The map sits below sections that stream in, so its place on the page moves as they
+  // arrive. Its size, and its place in its own figure, must not.
+  const measure = () =>
+    page.locator('figure.district-locator').evaluate((figure) => {
+      const outer = figure.getBoundingClientRect();
+      const inner = figure.querySelector('svg')?.getBoundingClientRect();
+      return inner
+        ? { left: inner.left, top: inner.top - outer.top, width: inner.width, height: inner.height }
+        : null;
+    });
+  const early = await measure();
   await page.waitForLoadState('networkidle');
-  const late = await svg.boundingBox();
+  const late = await measure();
+  expect(early).not.toBeNull();
   expect(early).toEqual(late);
   expect(late?.width).toBe(240);
   expect(late?.height).toBe(180);
+  // What a reader at the top of the page sees move while those sections arrive.
+  const shift = await page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        let total = 0;
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries())
+            total += (entry as unknown as { value: number }).value;
+        }).observe({ type: 'layout-shift', buffered: true });
+        setTimeout(() => resolve(total), 300);
+      }),
+  );
+  expect(shift).toBeLessThan(0.1);
   const motion = await page.evaluate(() =>
     [...document.querySelectorAll('figure.district-locator, figure.district-locator *')].map(
       (el) => {
