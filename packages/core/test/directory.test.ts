@@ -20,6 +20,19 @@ describe('directory.list • December public edition', () => {
     expect(last.items.every((row) => row.received != null)).toBe(true);
     expect(last.items.some((row) => Number(row.received) === 0)).toBe(true);
   });
+  it("answers for one state with that state's records and still lists every state", async () => {
+    const all = await find({ kind: 'Officeholder' });
+    const totals = await Promise.all(
+      all.states.map(async (state) => {
+        const page = await find({ kind: 'Officeholder', state });
+        expect(page.states).toEqual(all.states);
+        expect(page.items.every((row) => row.state === state)).toBe(true);
+        return page.total;
+      }),
+    );
+    expect(totals.reduce((sum, n) => sum + n, 0)).toBe(all.total);
+    expect(await find({ state: 'ZZ' })).toMatchObject({ total: 0, items: [], states: all.states });
+  });
   it('keeps city and county roles separate and a combined office unique', async () => {
     const denver = { q: 'Denver', state: 'CO', kind: 'Officeholder' };
     const combined = await find({ ...denver, level: 'City and county' });

@@ -333,7 +333,7 @@ function load() {
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
-  return rows.map((row) => ({
+  const all = rows.map((row) => ({
     row,
     search: normalize(
       [
@@ -348,6 +348,9 @@ function load() {
       ].join(' '),
     ),
   }));
+  // Grouped once: a page holds 25 records, so scanning every state for each page is most of the work.
+  const byState = Map.groupBy(all, ({ row }) => row.state);
+  return { all, byState, states: [...byState.keys()].sort() };
 }
 let cache: ReturnType<typeof load> | undefined;
 
@@ -413,7 +416,8 @@ export const directoryList = defineCapability({
   async handler(_ctx, input) {
     const demo = process.env.NEXT_PUBLIC_CIVIC_LEDGER_DEMO === '1';
     if (!demo) cache ??= load();
-    const rows = demo ? [] : (cache ?? []);
+    const data = demo ? undefined : cache;
+    const rows = (input.state ? data?.byState.get(input.state) : data?.all) ?? [];
     const words = normalize(input.q ?? '')
       .trim()
       .split(/\s+/);
@@ -424,7 +428,6 @@ export const directoryList = defineCapability({
         (input.kind
           ? row.kind === input.kind
           : row.kind !== 'Historical' || input.year === '2022' || input.year === '2024') &&
-        (!input.state || row.state === input.state) &&
         (!input.year || row.year === input.year) &&
         (!input.sort || row[input.sort] != null) &&
         (!input.level ||
@@ -446,7 +449,7 @@ export const directoryList = defineCapability({
           ),
       retrieved: edition.retrieved,
       total: matches.length,
-      states: [...new Set(rows.map((r) => r.row.state))].sort(),
+      states: data?.states ?? [],
       items: matches.slice(input.offset, end).map(({ row }) => ({
         ...row,
         url: sourceUrl(row),
