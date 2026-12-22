@@ -80,7 +80,9 @@ export async function loadHouseWinners(
       ),
     )
     .leftJoin(person, eq(person.id, personIdentifier.personId))
-    .where(eq(memberElect.congress, congress));
+    .where(eq(memberElect.congress, congress))
+    // The first row is the one the result cites, so every database must agree on it.
+    .orderBy(memberElect.state, memberElect.district);
   const first = rows[0];
   if (!first) return { winners: new Map(), result: null };
 

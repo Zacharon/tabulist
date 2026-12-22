@@ -59,6 +59,16 @@ describe('House winners', () => {
     expect(after.houseResult).toEqual(before.houseResult);
   });
 
+  it('cites the same record whatever order the database reads the rows in', async () => {
+    const before = await list();
+    const { db: raw } = db.handle();
+    // An updated row moves to the end of the table, and with fresh statistics Postgres reads the
+    // table itself instead of an index that happens to be sorted.
+    await raw.execute(sql`update member_elect set state = state where state = 'ZV'`);
+    await raw.execute(sql`analyze`);
+    expect((await list()).houseResult).toEqual(before.houseResult);
+  });
+
   it('leaves delegates out of the count of voting seats', async () => {
     const { db: raw } = db.handle();
     await raw.execute(sql`update member_elect set state = 'GU' where state = 'ZV'`);
