@@ -463,7 +463,9 @@ function StateResultText({
 }
 
 function ClerkLine({ result, begun }: { result: HouseResult; begun: boolean }) {
-  const clerk = DEMO_BUILD ? null : safeHref(result.sourceUrl);
+  // The demo's winners are invented, so the Clerk is never named as their source.
+  if (DEMO_BUILD) return null;
+  const clerk = safeHref(result.sourceUrl);
   return (
     <p className="mt-4 text-sm text-ink-3">
       From the{' '}
