@@ -104,8 +104,11 @@ export async function MoneySection({ slug, cycle }: { slug: string; cycle: numbe
       </div>
 
       {topCommittees.length > 0 ? (
-        <div className="mt-12">
-          <h3 className="font-semibold">Largest contributing committees</h3>
+        <details className="disclosure mt-8">
+          <summary>
+            The {topCommittees.length === 1 ? 'committee' : `${topCommittees.length} committees`}{' '}
+            that gave the most
+          </summary>
           <ScrollRegion label="Largest contributing committees" className="mt-3">
             <table className="w-full text-sm sm:min-w-[32rem]">
               <thead>
@@ -141,7 +144,7 @@ export async function MoneySection({ slug, cycle }: { slug: string; cycle: numbe
               </tbody>
             </table>
           </ScrollRegion>
-        </div>
+        </details>
       ) : null}
 
       <OutsideSpending outside={outsideSpending} notes={notes} />

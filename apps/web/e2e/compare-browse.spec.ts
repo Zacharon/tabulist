@@ -64,7 +64,10 @@ test('add members to a comparison by browsing the table, without typing', async 
   await expect(page.getByRole('link', { name: 'pick from the table' })).toHaveCount(0);
   await page.getByRole('link', { name: new RegExp(`^${b}$`) }).click();
   await expect(page.getByRole('link', { name: 'Back to comparison' })).toBeVisible();
-  await page.getByRole('link', { name: 'Find in table' }).click();
+  // A full comparison has nothing left to pick, so the profile offers no way back to the table.
+  const chosen = await page.locator('[data-compare]').getAttribute('data-compare');
+  await expect(page.getByRole('link', { name: 'Pick another from the table' })).toHaveCount(0);
+  await page.goto(`/explore?compare=${chosen}`);
   await expect(banner).toContainText('The comparison is full');
   await page.getByRole('link', { name: 'Stop comparing' }).click();
   await expect(page).not.toHaveURL(/compare=/);

@@ -46,6 +46,7 @@ The [state and local directory](DIRECTORY.md) is a separate dated publication.
 | `votes.shared@1` | read | State page → How often the two senators voted alike, share card, CSV | `GET /api/v1/votes.shared`, MCP `votes_shared` |
 | `states.get@1` | read | State and district pages (who represents a place) | `GET /api/v1/states.get`, MCP `states_get` |
 | `states.pairs@1` | read | Home (the leading finding and the state squares) | `GET /api/v1/states.pairs`, MCP `states_pairs` |
+| `votes.record@1` | read | Profile → the leading finding and "Votes against most of their party" | `GET /api/v1/votes.record`, MCP `votes_record` |
 | `votes.attendance@1` | read | Profile → Votes → Attendance by month (strip and table) | `GET /api/v1/votes.attendance`, MCP `votes_attendance` |
 | `chamber.composition@1` | read | Home → Who serves now (House and Senate seat chart) | `GET /api/v1/chamber.composition`, MCP `chamber_composition` |
 | `scores.list@1` | read | Profile → Scores | `GET /api/v1/scores.list`, MCP `scores_list` |
@@ -101,6 +102,15 @@ these capabilities, so the page, `/api/v1` and MCP return the same values.
 
 All three are anonymous public reads with strict schemas, no writes, no approval step and no
 idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or external effect).
+
+### The member finding (2026-12-21)
+
+`votes.record` takes a member slug and returns, for each yes or no vote in one Congress, the
+side most of their party took in the same chamber, and `compared` and `withParty` totals. It
+uses the same vote-date party as `votes.list` `byParty`. Ties within the party are left out.
+An independent is not compared with a party; the profile then leads with the number of votes
+cast. The API leaves the wording to the page, so nothing calls a member loyal or disloyal.
+Anonymous public read, strict schema, no writes.
 
 ### Races (2026-10-20)
 

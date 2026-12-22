@@ -184,12 +184,12 @@ test.describe('phone (390px)', () => {
       client: document.documentElement.clientWidth,
     }));
     expect(scroll).toBeLessThanOrEqual(client);
-    // Identity first, then the source records with the map, then the section nav.
+    // Identity first, then the section nav; the map comes with the source records at the end.
     const top = async (selector: string) =>
       (await page.locator(selector).first().boundingBox())?.y ?? Number.NaN;
-    expect(await top('h1')).toBeLessThan(await top('figure.district-locator'));
-    expect(await top('figure.district-locator')).toBeLessThan(
-      await top('nav[aria-label="On this page"]'),
+    expect(await top('h1')).toBeLessThan(await top('nav[aria-label="On this page"]'));
+    expect(await top('nav[aria-label="On this page"]')).toBeLessThan(
+      await top('figure.district-locator'),
     );
   });
 });

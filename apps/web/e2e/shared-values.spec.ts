@@ -104,7 +104,7 @@ async function checkProfile(page: Page, slug: string): Promise<Json> {
       tally: { yea: number; nay: number };
       rollcall: Json;
     }>;
-  }>('votes.list', { slug, limit: 20, offset: 0 });
+  }>('votes.list', { slug, limit: 10, offset: 0 });
 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     new RegExp(`^${profile.person.fullName}`),
@@ -284,14 +284,6 @@ test('actual ingest publication survives web, MCP and Postgres process restarts 
   const glance = await agreed<CapabilityOutput<'people.glance'>>('people.glance', { slug });
   expect(glance.facts.say.promises).toBe(loaded.promises.summary.total);
   expect(glance.facts.say.promisesKept).toBe(loaded.promises.summary.kept);
-  await page.goto(`${stack.baseUrl}/people/${slug}`);
-  for (const paragraph of glance.paragraphs) {
-    for (const sentence of paragraph.sentences) {
-      await expect(
-        page.locator(`#glance [data-sentence="${sentence.id}"] [data-sentence-text]`),
-      ).toHaveText(sentence.text);
-    }
-  }
   expect(loaded.promises.summary.total).toBe(previous.summary.total + 2);
   const publishedRows = await checkExplore(page);
   const publishedCard = publishedRows.find((row) => row.slug === slug);

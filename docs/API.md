@@ -39,6 +39,7 @@ in `packages/core/src/capabilities`):
 | `votes.shared` | input `a`, `b` (member slugs), optional `chamber`, `congress`; output `sharedVotes`, `agreed`, `rate`, `definition`, `votes[]` | Counts only roll calls where both voted yea or nay; `rate` is `null` when there are none |
 | `states.get` | input `state`; output `senators[]`, `representatives[]`, `hasSenators`, `atLarge` | Members serving now. Places without senators say so with `hasSenators: false` |
 | `states.pairs` | output `items[]` `{state, sharedVotes, agreed, rate}`, `definition` | Every state in state order, never ranked; `sharedVotes` is 0 when a state has fewer than two senators |
+| `votes.record` | input `slug`, optional `congress`; output `compared`, `withParty`, `definition`, `votes[]` with `partyTally` and `same` | `same` is `null` when the member's party had no majority on that vote; those votes are not in `compared` |
 | `votes.attendance` | input `slug`, optional `congress`; output `months[]`, `totals`, `throughMonth` | Month-by-month eligible, missed (not voting) and present for one Congress; `status` keeps "no votes held" and "not yet serving" apart from zero misses; totals equal the Explore `votesEligible` / `missedVoteRate` |
 | `chamber.composition` | empty input; output `chambers[]` `{chamber, seats, members, voting[], nonVoting, vacancies}`, `asOf`, `provenance` | Current composition by party in the documented order; delegates counted apart from the 435; `vacancies` is `null` for a partial roster |
 | `races.list` | input `cycle` (even year), `chamber`, `state`, `person`; output `notice`, `items[]` `{seat, seatUp, incumbents, registrations, activeCandidates, candidatesWithMoneyReports}`, `unplaced[]` (registrations with no seat, as filed), `totals`, `sources` | Seats ordered by state, Senate first, then district; never by money. Counts are FEC registrations (`cn`) for the cycle; a money report is a row in the FEC all-candidates summary. Example: `/api/v1/races.list?input={"state":"GA","chamber":"senate"}` |
@@ -53,7 +54,7 @@ machine-readable contract is generated from the zod schemas at
 
 | Capability | Method | Cache class |
 |---|---|---|
-| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `votes.shared`, `states.get`, `states.pairs`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
+| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `votes.shared`, `votes.record`, `states.get`, `states.pairs`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
 | `policy.areas`, `frameworks.list`, `explainers.list`, `districts.shape` | GET | reference: `s-maxage=3600, stale-while-revalidate=86400` |
 | `sources.status` | GET | status: `s-maxage=60, stale-while-revalidate=300` |
 | `people.portrait` | GET | binary: see below (`ETag` = sha256; `immutable` only with a matching `v`) |

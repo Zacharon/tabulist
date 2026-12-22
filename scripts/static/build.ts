@@ -78,6 +78,7 @@ for (const scope of ['current', 'all'] as const) {
   const facets = await dispatch('explore.facets', { scope }, ctx);
   write(`_data/facets-${scope}.json`, JSON.stringify(facets));
 }
+write('_data/senate-pairs.json', JSON.stringify(await dispatch('states.pairs', {}, ctx)));
 write('_data/sources.json', JSON.stringify(await dispatch('sources.status', {}, ctx)));
 const current = rows.filter((r) => r.isCurrent).map((r) => r.slug);
 // Every term ends with its Congress (next on January 3, 2027), so an older archive exported after
@@ -171,11 +172,13 @@ function clean(html: string, path: string): string {
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<link\b(?=[^>]*\bas="script")[^>]*>/g, '')
     .replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g, '');
-  // A comparison carried in the address has to reach the profile's compare button.
-  if (path.startsWith('/people/'))
-    return out.replace('</head>', '<script defer src="/_static/profile.js"></script></head>');
-  if (/ data-(finder|share)[= ]/.test(out))
-    return out.replace('</head>', '<script type="module" src="/_static/page.js"></script></head>');
+  const tags = [
+    // A comparison carried in the address has to reach the profile's compare button.
+    path.startsWith('/people/') && '<script defer src="/_static/profile.js"></script>',
+    / data-(finder|share)[= ]/.test(out) &&
+      '<script type="module" src="/_static/page.js"></script>',
+  ].filter(Boolean);
+  if (tags.length) return out.replace('</head>', `${tags.join('')}</head>`);
   if (!CLIENT_PAGES.includes(path)) return out;
   return out.replace(
     '</head>',

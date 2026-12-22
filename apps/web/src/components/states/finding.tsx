@@ -55,11 +55,16 @@ export function Finding({ record, shared, sources, children }: Props) {
         {names.join(' and ')}, {congress ? `${ordinal(congress)} Congress` : 'latest votes'}. That
         is {formatShare(rate)} of the votes both of them cast.
         <SourceMark notes={notes} n={marks[0] ?? null} />
-        {sharedVotes < ENOUGH_VOTES &&
-          ` Only ${formatNumber(sharedVotes)} so far, too few to say much.`}
+        {sharedVotes < ENOUGH_VOTES && ` Only ${formatNumber(sharedVotes)}, too few to say much.`}
       </p>
       {children}
-      <VoteMarks votes={shared.votes} label={sentence} />
+      <VoteMarks
+        marks={shared.votes.map((v) => ({ hit: v.same, date: v.rollcall.voteDate }))}
+        hit="Voted the same way"
+        miss="Voted differently"
+        chamber="Senate"
+        label={sentence}
+      />
       <div className="finding-actions">
         <ShareButton path={`/state/${code}`} title={sentence} />
         <a className="link" href={`/state/${code}/card.png`} download={`tabulist-${code}.png`}>

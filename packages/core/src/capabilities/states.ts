@@ -1,17 +1,19 @@
 import {
   bill,
   type Db,
+  ingestRun,
   person,
   personCard,
   rollcall,
   rollcallBill,
   votePosition,
 } from '@civic-ledger/db';
-import { and, asc, eq, inArray, max, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { CapabilityError, notFound } from '../errors';
+import { voteTimeTerm } from '../frameworks/membership';
 import { HOUSE_SEATS, SINGLE_SEAT_STATES } from '../races/placement';
 import {
   ChamberSchema,
@@ -32,6 +34,13 @@ import { NON_VOTING_JURISDICTIONS } from './chamber';
 import { isCurrentMember, PersonCardRowSchema, selectCards } from './person-card';
 
 const RECORDED = ['yea', 'nay'] as const;
+
+/** Title of the bill the outer roll call acted on, if any. */
+const billTitleOf = sql<string | null>`(
+                select ${bill.title} from ${rollcallBill}
+                join ${bill} on ${bill.id} = ${rollcallBill.billId}
+                where ${rollcallBill.rollcallId} = ${rollcall.id}
+                order by ${bill.id} limit 1)`;
 
 /** What "voted the same way" means, in one place, for every surface that states it. */
 export const AGREEMENT_DEFINITION =
@@ -194,11 +203,7 @@ export const votesShared = defineCapability({
               nay: rollcall.nayCount,
               a: a.position,
               b: b.position,
-              billTitle: sql<string | null>`(
-                select ${bill.title} from ${rollcallBill}
-                join ${bill} on ${bill.id} = ${rollcallBill.billId}
-                where ${rollcallBill.rollcallId} = ${rollcall.id}
-                order by ${bill.id} limit 1)`,
+              billTitle: billTitleOf,
               ...provenanceFields(rollcall),
             })
             .from(a)
@@ -244,6 +249,243 @@ export const votesShared = defineCapability({
     };
   },
 });
+
+// votes.record@1 -------------------------------------------------------------
+
+/** What "most of their party" means, in one place, for every surface that states it. */
+export const PARTY_LINE_DEFINITION =
+  'Counts every roll call where the member voted yes or no and their party had a majority one way. "Most of their party" is the side more members of the same party in the same chamber took, using each member\u2019s party on the day of the vote. Ties within the party, and votes where the member was absent or voted "present", are left out.';
+
+export const VotesRecordInput = z.strictObject({
+  slug: SlugSchema,
+  congress: CongressSchema.optional().describe('Default: the latest Congress they voted in'),
+});
+
+export const VotesRecordOutput = z.object({
+  person: PersonRefSchema,
+  congress: CongressSchema.nullable().describe('null when no vote is on file'),
+  chamber: ChamberSchema.nullable().describe("The chamber of the member's latest vote"),
+  party: PartySchema.nullable().describe('Party on the day of the latest vote'),
+  compared: z.int().min(0).describe('Yes or no votes where the party had a majority one way'),
+  withParty: z.int().min(0),
+  rate: ShareSchema.nullable().describe('withParty / compared'),
+  definition: z.string(),
+  votes: z
+    .array(
+      z.object({
+        rollcall: RollcallRefSchema,
+        title: z.string().nullable().describe('The bill title, else the description on record'),
+        finalPassage: z
+          .boolean()
+          .describe('The roll call decided whether a bill or resolution passed'),
+        position: VotePositionSchema,
+        party: PartySchema.nullable(),
+        partyTally: z.object({ yea: z.int(), nay: z.int() }).nullable(),
+        same: z.boolean().nullable().describe('null when there is no party majority to compare'),
+        tally: z.object({ yea: z.int().nullable(), nay: z.int().nullable() }),
+        officialUrl: z.url().nullable().describe("The chamber's own page for this roll call"),
+        provenance: ProvenanceSchema,
+      }),
+    )
+    .describe('Every roll call where the member voted yes or no, oldest first'),
+});
+
+export const votesRecord = defineCapability({
+  name: 'votes.record',
+  version: 1,
+  kind: 'read',
+  audience: 'public',
+  summary:
+    'Every yes or no vote one member cast in a Congress, and whether most of their party agreed.',
+  input: VotesRecordInput,
+  output: VotesRecordOutput,
+  async handler({ db }, input) {
+    const { id: personId, ...who } = await refFor(db, input.slug);
+    const cast = and(eq(votePosition.personId, personId), inArray(votePosition.position, RECORDED));
+    const [latest] = await db
+      .select({ congress: rollcall.congress, chamber: rollcall.chamber })
+      .from(votePosition)
+      .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+      .where(and(cast, input.congress ? eq(rollcall.congress, input.congress) : undefined))
+      .orderBy(desc(rollcall.voteDate), desc(rollcall.id))
+      .limit(1);
+    const empty = { person: who, definition: PARTY_LINE_DEFINITION };
+    if (!latest)
+      return {
+        ...empty,
+        congress: null,
+        chamber: null,
+        party: null,
+        compared: 0,
+        withParty: 0,
+        rate: null,
+        votes: [],
+      };
+    const [rows, split] = await Promise.all([
+      db
+        .select({
+          id: rollcall.id,
+          congress: rollcall.congress,
+          chamber: rollcall.chamber,
+          number: rollcall.number,
+          session: rollcall.session,
+          clerkNumber: rollcall.clerkNumber,
+          voteDate: rollcall.voteDate,
+          question: rollcall.question,
+          result: rollcall.result,
+          description: rollcall.description,
+          yea: rollcall.yeaCount,
+          nay: rollcall.nayCount,
+          position: votePosition.position,
+          billTitle: billTitleOf,
+          finalPassage: sql<boolean>`exists (
+            select 1 from ${rollcallBill}
+            where ${rollcallBill.rollcallId} = ${rollcall.id} and ${rollcallBill.isFinalPassage})`,
+          ...provenanceFields(rollcall),
+        })
+        .from(votePosition)
+        .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+        .where(
+          and(cast, eq(rollcall.congress, latest.congress), eq(rollcall.chamber, latest.chamber)),
+        )
+        .orderBy(asc(rollcall.voteDate), asc(rollcall.number), asc(rollcall.id)),
+      partySplits(db, latest.congress, latest.chamber),
+    ]);
+    const votes = rows.map((row) => {
+      const { id, description, billTitle, yea, nay, position, finalPassage, provenance, ...ref } =
+        withProvenance(row);
+      const party = split.partyOn.get(`${personId}|${ref.voteDate}`) ?? null;
+      const partyTally = (party && split.tallies.get(`${id}|${party}`)) || null;
+      const majority =
+        !partyTally || partyTally.yea === partyTally.nay
+          ? null
+          : partyTally.yea > partyTally.nay
+            ? 'yea'
+            : 'nay';
+      return {
+        rollcall: ref,
+        title: billTitle ?? description,
+        finalPassage,
+        position,
+        party,
+        partyTally,
+        // A party of one always agrees with itself, so there is nothing to compare.
+        same:
+          majority === null || !partyTally || partyTally.yea + partyTally.nay < PARTY_MIN
+            ? null
+            : position === majority,
+        tally: { yea, nay },
+        officialUrl: officialRollcallUrl(ref),
+        provenance,
+      };
+    });
+    const compared = votes.filter((v) => v.same !== null).length;
+    const withParty = votes.filter((v) => v.same).length;
+    return {
+      ...empty,
+      congress: latest.congress,
+      chamber: latest.chamber,
+      party: votes.at(-1)?.party ?? null,
+      compared,
+      withParty,
+      rate: compared > 0 ? withParty / compared : null,
+      votes,
+    };
+  },
+});
+
+/** Fewer votes than this from one party is not "most of their party". */
+const PARTY_MIN = 5;
+
+interface PartySplits {
+  /** `personId|voteDate` -> party that day. */
+  partyOn: Map<string, string>;
+  /** `rollcallId|party` -> that party's yes and no votes. */
+  tallies: Map<string, { yea: number; nay: number }>;
+}
+
+/** Same for every member of a chamber, so it is worked out once per data load. */
+const splitCache = new WeakMap<object, Map<string, Promise<PartySplits>>>();
+
+async function partySplits(
+  db: Db,
+  congress: number,
+  chamber: 'house' | 'senate',
+): Promise<PartySplits> {
+  // A load in progress can change votes until it finishes, so both ends are in the key.
+  const [load] = await db
+    .select({ latest: max(ingestRun.id), finished: max(ingestRun.finishedAt) })
+    .from(ingestRun);
+  const key = `${congress}.${chamber}.${load?.latest ?? 0}.${load?.finished?.getTime() ?? 0}`;
+  const cached = splitCache.get(db) ?? new Map<string, Promise<PartySplits>>();
+  splitCache.set(db, cached);
+  const known = cached.get(key);
+  if (known) return known;
+  // Loads only move forward: an older entry can never be asked for again.
+  for (const old of cached.keys())
+    if (old.startsWith(`${congress}.${chamber}.`)) cached.delete(old);
+  const pending = loadPartySplits(db, congress, chamber);
+  cached.set(key, pending);
+  pending.catch(() => cached.delete(key));
+  return pending;
+}
+
+async function loadPartySplits(
+  db: Db,
+  congress: number,
+  chamber: 'house' | 'senate',
+): Promise<PartySplits> {
+  const scope = and(eq(rollcall.congress, congress), eq(rollcall.chamber, chamber));
+  // A member's party cannot change within a day, so it is resolved once per member and day.
+  const day = db.$with('member_day').as(
+    db
+      .select({
+        personId: votePosition.personId,
+        rollcallId: sql<number>`min(${rollcall.id})`.as('day_rollcall_id'),
+      })
+      .from(votePosition)
+      .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+      .where(scope)
+      .groupBy(votePosition.personId, rollcall.voteDate),
+  );
+  const vt = voteTimeTerm(db, day.personId);
+  const [days, counts] = await Promise.all([
+    db
+      .with(day)
+      .select({ personId: day.personId, voteDate: rollcall.voteDate, party: vt.party })
+      .from(day)
+      .innerJoin(rollcall, eq(rollcall.id, day.rollcallId))
+      .innerJoinLateral(vt, sql`true`),
+    db
+      .select({
+        rollcallId: rollcall.id,
+        voteDate: rollcall.voteDate,
+        yea: sql<
+          number[]
+        >`array_agg(${votePosition.personId}) filter (where ${votePosition.position} = 'yea')`,
+        nay: sql<
+          number[]
+        >`array_agg(${votePosition.personId}) filter (where ${votePosition.position} = 'nay')`,
+      })
+      .from(votePosition)
+      .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+      .where(scope)
+      .groupBy(rollcall.id),
+  ]);
+  const partyOn = new Map(days.map((d) => [`${d.personId}|${d.voteDate}`, d.party]));
+  const tallies: PartySplits['tallies'] = new Map();
+  for (const row of counts)
+    for (const side of ['yea', 'nay'] as const)
+      for (const voter of row[side] ?? []) {
+        const party = partyOn.get(`${voter}|${row.voteDate}`);
+        if (!party) continue;
+        const key = `${row.rollcallId}|${party}`;
+        const tally = tallies.get(key) ?? { yea: 0, nay: 0 };
+        tally[side] += 1;
+        tallies.set(key, tally);
+      }
+  return { partyOn, tallies };
+}
 
 // states.pairs@1 -------------------------------------------------------
 

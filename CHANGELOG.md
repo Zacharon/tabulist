@@ -14,6 +14,8 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   Census Bureau only.
 - State and district pages, each led by how often the state's two senators voted alike, with every
   vote behind the number, a CSV and a share card.
+- Member pages open with how often the member voted against most of their party, with those votes
+  listed. Record ids and academic scores moved to the end of the page.
 - The public site is a static copy of the snapshot on Cloudflare Pages (`pnpm static:build`,
   [DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md)), so page views use no quota.
   `refresh-site.yml` can rebuild and upload it daily once the owner adds a Cloudflare token.

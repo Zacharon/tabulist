@@ -39,7 +39,7 @@ test('search, explore, profile, compare and evaluate a framework', async ({ page
   const firstName = await table.locator('tbody tr th a').first().innerText();
   await table.getByRole('link', { name: firstName }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(firstName);
-  for (const section of ['Money', 'Votes', 'Scores', 'Promises', 'Platform and record', 'Career']) {
+  for (const section of ['Votes', 'Money', /^Promises/, 'Career', 'Scores', 'Source records']) {
     await expect(page.getByRole('heading', { level: 2, name: section, exact: true })).toBeVisible();
   }
   // Every score is attributed with the publisher's self-described orientation.

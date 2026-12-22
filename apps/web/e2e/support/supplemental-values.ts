@@ -241,7 +241,7 @@ export async function checkSupplementalProfile(
     }
   }
 
-  const platforms = page.locator('#platform [data-platform]');
+  const platforms = page.locator('#platform[data-platform], #platform [data-platform]');
   if (profile.platform.length === 0) {
     expect(await raw(platforms)).toEqual([]);
     await text(platforms, 'No stated platform positions have been curated');
@@ -323,12 +323,12 @@ export async function checkSupplementalProfile(
     await text(page.locator('#money [data-industry-coverage]'), formatShare(coding.coverage));
     await text(page.locator('#money [data-industry-gross]'), formatCents(coding.grossCents));
     const ranked = money.industries.toSorted((a, b) => b.grossCents - a.grossCents);
-    const bars = ranked.slice(0, 10).map((i) => [i.industry.id, i.grossCents]);
-    if (ranked.length > 10)
-      bars.push(['other-coded', ranked.slice(10).reduce((n, i) => n + i.grossCents, 0)]);
+    const bars = ranked.slice(0, 6).map((i) => [i.industry.id, i.grossCents]);
+    if (ranked.length > 6)
+      bars.push(['other-coded', ranked.slice(6).reduce((n, i) => n + i.grossCents, 0)]);
     if (coding.uncodedGrossCents > 0) bars.push(['not-coded', coding.uncodedGrossCents]);
     expect(await keyed(industries.locator('[data-bar]'), 'data-bar')).toEqual(bars);
-    for (const i of ranked.slice(0, 10)) {
+    for (const i of ranked.slice(0, 6)) {
       const bar = industries.locator(`[data-bar="${i.industry.id}"]`);
       await text(bar, i.industry.name);
       await text(bar, formatCents(i.grossCents));

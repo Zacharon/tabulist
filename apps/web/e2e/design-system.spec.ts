@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 /**
  * Swiss × Editorial restyle guards (DESIGN.md): every route reflows without page-level
  * horizontal scrolling, search stays usable on phones, vote meters and legends agree,
- * vote colors come from the vote tokens, and source records sit near the top of a record.
+ * vote colors come from the vote tokens, and source records close a record.
  */
 const ROUTES = [
   '/',
@@ -83,15 +83,19 @@ test.describe('phone', () => {
     await expect(page.getByRole('link', { name: 'Avery Ashvale' }).first()).toBeVisible();
   });
 
-  test('profile reads identity, then source records, then sections', async ({ page }) => {
+  test('profile reads identity, then the way around, then the finding; source records close it', async ({
+    page,
+  }) => {
     await page.goto('/people/avery-ashvale');
     const top = async (selector: string) =>
       (await page.locator(selector).first().boundingBox())?.y ?? Number.NaN;
     const h1 = await top('h1');
-    const evidence = await top('#evidence-title');
+    const evidence = await top('#records');
     const sections = await top('nav[aria-label="On this page"]');
-    expect(h1).toBeLessThan(evidence);
-    expect(evidence).toBeLessThan(sections);
+    const votes = await top('#votes');
+    expect(h1).toBeLessThan(sections);
+    expect(sections).toBeLessThan(votes);
+    expect(votes).toBeLessThan(evidence);
   });
 });
 
@@ -159,19 +163,19 @@ test('vote fills use the vote tokens, not party colors', async ({ page }) => {
   }
 });
 
-test('every summary label and Jump to link on a member record lands on a rendered section', async ({
+test('every summary label and section link on a member record lands on a rendered section', async ({
   page,
 }) => {
   await page.goto('/people/avery-ashvale');
   const links = page.locator(
-    'dl [data-fact] dt a[href^="#"], nav[aria-label="Jump to a section"] a[href^="#"]',
+    'dl.member-facts a[href^="#"], nav[aria-label="On this page"] a[href^="#"]',
   );
   const hrefs = await links.evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''));
   expect(hrefs.length).toBeGreaterThan(7);
   for (const href of new Set(hrefs)) {
     await expect(page.locator(href), href).toHaveCount(1);
   }
-  await page.locator('nav[aria-label="Jump to a section"] a[href="#votes"]').click();
+  await page.locator('nav[aria-label="On this page"] a[href="#votes"]').click();
   await expect(page).toHaveURL(/#votes$/);
   await expect(page.locator('#votes')).toBeInViewport();
 });
