@@ -26,6 +26,8 @@ export const SNAPSHOT_FLOORS: Readonly<Record<string, number>> = {
   // 483 Census shapes; 539 people with portraits (1,078 files, 539 after the 450x550 trim).
   district_map: 400,
   person_portrait: 400,
+  // 440 House winners for the 120th Congress, from the committed curated file.
+  member_elect: 400,
 };
 
 const VOTES = 'vote_position v join rollcall r on r.id = v.rollcall_id where r.chamber =';

@@ -223,3 +223,15 @@ Measured while building `packages/ingest`; the rules adopted are in DECISIONS A1
   119th Congress districts to 2020 ZIP Code Tabulation Areas. `scripts/zip-districts.ts` turns it into
   `apps/web/public/zip-districts.txt`. Post office box ZIPs have no area and are missing, so the box asks
   for the street address instead. Make the file again when the 120th Congress version is published.
+
+## 10. Clerk of the House, unofficial list of members-elect (who won each House seat) — U.S. government work, public domain
+
+- **File**: `https://clerk.house.gov/xml/lists/unofficial-120-member-elect-data.xml`, no key. The list used
+  here is dated 2026-12-17.
+- **Kept**: seat, Bioguide id, name, party and election date. Offices, phone numbers and home towns are
+  left out, and the XML itself is never committed.
+- **Limits**: the Clerk calls the list unofficial, and every page that uses it says so. It covers the House
+  only. Puerto Rico is left out because its resident commissioner serves four years and was not up. The
+  list writes American Samoa as `AQ`; the script changes that to `AS`.
+- **Update**: run `pnpm exec tsx scripts/members-elect.ts <list.xml> <congress>` on a newer list, then open
+  a PR. The snapshot build refuses fewer than 400 winners.

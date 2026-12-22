@@ -5,7 +5,7 @@ import { type CuratedRecord, listCuratedFiles, parseCurated } from './parse';
 
 /**
  * Git-reviewed curated YAML (data/curated/**): policy-area vocabulary, industry map,
- * frameworks, promises, platforms. Depends on the sources whose rows it references, so a
+ * frameworks, promises, platforms, House winners. Depends on the sources whose rows it references, so a
  * reload of committees, bills or people re-applies it even if the YAML is unchanged.
  */
 export const curatedAdapter: SourceAdapter<CuratedRecord> = {
@@ -16,9 +16,9 @@ export const curatedAdapter: SourceAdapter<CuratedRecord> = {
     license: 'Project data, reviewed in git; every claim links to a public source.',
     licenseUrl: null,
     description:
-      'Human-reviewed YAML: Congress.gov policy areas, the PAC industry map (with coverage), frameworks, promises and platforms.',
+      'Human-reviewed YAML: Congress.gov policy areas, the PAC industry map (with coverage), frameworks, promises, platforms and the Clerk of the House list of members-elect.',
   },
-  version: 'curated@1',
+  version: 'curated@2',
   dependsOn: ['congress-legislators', 'voteview', 'fec-bulk', 'govinfo-billstatus'],
   scopes: ['all'],
   guardShrink: false,

@@ -130,6 +130,15 @@ Seats are never ranked by money; candidates are alphabetical unless the caller a
 are anonymous public reads with strict schemas and no writes. The web race pages use the
 same two capabilities with the same inputs.
 
+**House winners (2026-12-21, DECISIONS A111).** Both return `winner` per seat: `fullName`,
+`party`, `electedOn`, `slug` (only when the person already has a member page) and
+`alreadyInHouse`. `races.list` adds `houseResult`: `congress`, `publishedOn`, `sourceUrl`,
+`votingSeats`, `winnersListed`, `byParty`, `notInHouseNow` and `provenance`. `houseResult` is
+`null` when no list is loaded for that election. The source is the Clerk of the House's
+unofficial list of members-elect, so it covers the House only. A Senate seat, or a House seat
+missing from the list, has `winner: null`; the pages say "not listed", never "lost" or "no
+winner".
+
 `frameworks.evaluate` is stateless: the framework spec travels in the request
 (or URL for the UI), so no stored user data exists.
 

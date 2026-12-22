@@ -109,7 +109,7 @@ export async function expectComparison(page: Page, slugs: string[], comparison: 
   const found = await cells(page, 'tbody td[data-slug][data-column]');
   expectCellsMatch(found, comparison.people);
   const pairs = await page
-    .locator('li[data-pair]')
+    .locator('[data-pair]')
     .evaluateAll((lis) =>
       lis.map((li) => [
         li.getAttribute('data-pair'),

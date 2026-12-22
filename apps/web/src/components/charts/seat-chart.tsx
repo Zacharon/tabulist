@@ -42,6 +42,26 @@ export function SeatChart({
   );
 }
 
+/** The House as elected: the same squares and party order as the current House. */
+export function ResultChart({ groups, label }: { groups: SeatGroup[]; label: string }) {
+  return (
+    <figure className="min-w-0" data-result-chart={JSON.stringify(groups.map((g) => g.count))}>
+      <div
+        role="img"
+        aria-label={label}
+        className="seat-grid"
+        style={{ '--cols': SEAT_COLUMNS.house } as CSSProperties}
+      >
+        {seatTones(groups).map((s, i) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: squares are positional
+          <span key={i} className={`seat seat-${s.tone}`} />
+        ))}
+      </div>
+      <Legend groups={groups} />
+    </figure>
+  );
+}
+
 function Chamber({
   block,
   notes,

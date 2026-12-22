@@ -1,11 +1,21 @@
 import type { CapabilityOutput } from '@civic-ledger/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { ResultChart } from '@/components/charts/seat-chart';
 import { PartyChip } from '@/components/party-chip';
 import { ScrollRegion } from '@/components/scroll-region';
-import { SourceList, SourceNotes } from '@/components/sources';
+import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { DEMO_BUILD } from '@/lib/demo';
 import { formatDate, formatNumber, safeHref } from '@/lib/format';
+import {
+  type HouseResult,
+  newcomerLabel,
+  newcomerSentence,
+  resultGroups,
+  resultSentences,
+  stateLine,
+  stateSentences,
+} from '@/lib/house-result';
 import { REGISTRATION_NOTICE, raceHref, sortedStates, stateName } from '@/lib/races';
 import { STATE_NAMES } from '@/lib/states';
 import { read } from '@/server/capabilities';
@@ -14,7 +24,7 @@ import { sourceInfos } from '@/server/sources';
 export const metadata: Metadata = {
   title: 'Races',
   description:
-    'Every House and Senate seat in the election cycle, with the candidates registered with the FEC and the money reported, each linked to its source.',
+    'Who won each House seat, and for every House and Senate race the candidates registered with the FEC and the money they reported, each linked to its source.',
 };
 
 const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
@@ -35,10 +45,14 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
   const chamber = chamberParam === 'senate' || chamberParam === 'house' ? chamberParam : undefined;
   const filtered = Boolean(state || chamber);
 
-  const [list, sources] = await Promise.all([
+  const [list, composition, sources] = await Promise.all([
     read('races.list', { state, chamber }),
+    read('chamber.composition', {}),
     sourceInfos(),
   ]);
+  const result = list.houseResult;
+  /** The new Congress has been sworn in, so "today" no longer means the House before it. */
+  const begun = composition.asOf >= list.seatsUpOn;
   const senate = list.items.filter((i) => i.seat.chamber === 'senate');
   const house = list.items.filter((i) => i.seat.chamber === 'house');
   const houseByState = Map.groupBy(house, (i) => i.seat.state);
@@ -46,6 +60,7 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
   const fullHouse = state !== undefined;
 
   const notes = new SourceNotes('races', sources);
+  const resultMark = result ? notes.cite(result.provenance) : null;
   notes.cite(list.sources.candidates);
   notes.cite(list.sources.moneyReports);
   notes.cite(list.sources.outsideSpending);
@@ -61,25 +76,50 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
 
   return (
     <div className="page-frame pt-8 sm:pt-10">
-      <header className="max-w-3xl">
-        <p className="eyebrow">{list.cycle} elections</p>
-        <h1 className="page-title mt-3">{list.cycle} races</h1>
-        <p className="lede mt-4">
-          Every Senate and House seat with a registered candidate or a term that is up: one ending
-          on {formatDate(list.seatsUpOn)}, or an appointment that lasts until a special election. An
-          appointee listed here may already have been replaced. Open a seat to see everyone
-          registered with the FEC, the money each reported, and the outside spending for and
-          against.
-        </p>
-      </header>
-
-      <p
-        role="note"
-        className="mt-6 max-w-3xl border-l-2 border-ink bg-surface-sunk px-4 py-3 text-sm"
-        data-registration-notice
+      <header
+        className={
+          result && !filtered
+            ? 'grid items-center gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]'
+            : 'max-w-3xl'
+        }
       >
-        {REGISTRATION_NOTICE}
-      </p>
+        <div>
+          <h1 className="page-title">
+            {state
+              ? `${list.cycle} races in ${stateName(state)}`
+              : result
+                ? `Who won the ${list.cycle} ${chamber === 'senate' ? 'races' : 'House races'}`
+                : `${list.cycle} races`}
+          </h1>
+          {result && !state && chamber !== 'senate' ? (
+            <ResultText result={result} begun={begun} mark={resultMark} notes={notes} />
+          ) : null}
+          {!result ? (
+            <p className="lede mt-4">
+              Every Senate and House seat with a registered candidate or a term that is up. Open a
+              seat to see who registered with the FEC and the money each reported.
+            </p>
+          ) : null}
+          {result && state && chamber !== 'senate' && house.length > 0 ? (
+            <StateResultText
+              state={stateName(state)}
+              items={house}
+              result={result}
+              begun={begun}
+              mark={resultMark}
+              notes={notes}
+            />
+          ) : null}
+        </div>
+        {result && !filtered ? (
+          <ResultChart
+            groups={resultGroups(result)}
+            label={`The House as elected in ${list.cycle}: ${resultGroups(result)
+              .map((g) => `${g.count} ${g.label}`)
+              .join(', ')}.`}
+          />
+        ) : null}
+      </header>
 
       <form
         method="get"
@@ -127,31 +167,6 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
         </div>
       </form>
 
-      <dl
-        className="mt-8 grid grid-cols-2 gap-x-6 border-t border-rule sm:grid-cols-5"
-        data-races-totals={JSON.stringify([
-          list.totals.seats,
-          list.totals.registrations,
-          list.totals.activeCandidates,
-          list.totals.candidatesWithMoneyReports,
-          list.totals.candidatesWithoutMoneyReports,
-        ])}
-      >
-        <Total label="Seats" value={list.totals.seats} />
-        <Total label="FEC registrations" value={list.totals.registrations} />
-        <Total label="Active (FEC status C)" value={list.totals.activeCandidates} />
-        <Total label="With a money report" value={list.totals.candidatesWithMoneyReports} />
-        <Total label="Without a money report" value={list.totals.candidatesWithoutMoneyReports} />
-      </dl>
-      <p className="mt-2 text-xs text-ink-3">
-        {formatNumber(list.totals.seatsWithoutRegistrations)} of these seats have no registered
-        candidate yet.
-        {list.totals.unplacedRegistrations > 0
-          ? ` A further ${formatNumber(list.totals.unplacedRegistrations)} registrations match no seat (a district that does not exist, or none filed); they are listed on each state’s page.`
-          : ''}
-        {fecDate ? ` FEC files downloaded ${fecDate}.` : ''}
-      </p>
-
       {list.items.length === 0 && list.unplaced.length === 0 ? (
         <p className="mt-10 text-ink-2">
           No races match these filters.{' '}
@@ -161,35 +176,23 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
         </p>
       ) : null}
 
-      {chamber !== 'house' && senate.length > 0 ? (
-        <section id="senate" aria-labelledby="senate-title" className="rule-strong mt-12 pt-4">
-          <h2 id="senate-title" className="section-title">
-            Senate
-          </h2>
-          <p className="mt-1 text-sm text-ink-2">
-            {formatNumber(senate.length)} {senate.length === 1 ? 'state' : 'states'}. A state with
-            no Senate seat up in {list.cycle} appears only if someone registered there.
-          </p>
-          <SeatTable
-            label={`${list.cycle} Senate races by state`}
-            cycle={list.cycle}
-            items={senate}
-            firstColumn="State"
-          />
-        </section>
-      ) : null}
-
       {chamber !== 'senate' && house.length > 0 ? (
         <section id="house" aria-labelledby="house-title" className="rule-strong mt-12 pt-4">
           <h2 id="house-title" className="section-title">
             House
           </h2>
           <p className="mt-1 text-sm text-ink-2">
-            {formatNumber(house.length)} seats in {formatNumber(houseByState.size)}{' '}
+            {formatNumber(house.length)} {house.length === 1 ? 'seat' : 'seats'} in{' '}
+            {formatNumber(houseByState.size)}{' '}
             {houseByState.size === 1 ? 'state or territory' : 'states and territories'}.{' '}
+            {result && !state && house.length > result.votingSeats
+              ? `The ${formatNumber(house.length - result.votingSeats)} beyond ${formatNumber(result.votingSeats)} are for D.C. and the territories, whose members do not vote on the floor. `
+              : ''}
             {fullHouse
               ? 'An at-large seat is the state’s only House seat.'
-              : 'Choose a state to see each district.'}
+              : result
+                ? 'Choose a state to see who won each district.'
+                : 'Choose a state to see each district.'}
           </p>
           {fullHouse ? (
             <div className="mt-6 space-y-10">
@@ -208,38 +211,79 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
                       cycle={list.cycle}
                       items={items}
                       firstColumn="District"
+                      won={result ? { begun } : null}
                     />
                   </div>
                 );
               })}
             </div>
           ) : (
-            <ul
-              className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3"
-              aria-label={`${list.cycle} House races by state`}
-            >
-              {sortedStates(houseByState.keys()).map((code) => {
-                const items = houseByState.get(code) ?? [];
-                const registrations = items.reduce((n, i) => n + i.registrations, 0);
-                return (
-                  <li
-                    key={code}
-                    data-state-summary={code}
-                    data-value={JSON.stringify([items.length, registrations])}
-                    className="flex items-baseline justify-between gap-3 border-b border-rule py-2"
-                  >
-                    <Link href={`/races?state=${code}`} className="link">
-                      {stateName(code)}
-                    </Link>
-                    <span className="num text-sm text-ink-2">
-                      {formatNumber(items.length)} {items.length === 1 ? 'seat' : 'seats'},{' '}
-                      {formatNumber(registrations)} registered
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+            <>
+              {result ? (
+                <p className="mt-1 text-sm text-ink-2">
+                  “New” counts winners who{' '}
+                  {begun ? 'were not in the last House' : 'are not in the House today'}.
+                </p>
+              ) : null}
+              <ul
+                className="mt-4 grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3"
+                aria-label={`${list.cycle} House races by state`}
+              >
+                {sortedStates(houseByState.keys()).map((code) => {
+                  const items = houseByState.get(code) ?? [];
+                  const registrations = items.reduce((n, i) => n + i.registrations, 0);
+                  const line = stateLine(items);
+                  return (
+                    <li
+                      key={code}
+                      data-state-summary={code}
+                      data-value={JSON.stringify([items.length, registrations])}
+                      className="flex items-baseline justify-between gap-3 border-b border-rule py-2"
+                    >
+                      <Link href={`/races?state=${code}`} className="link">
+                        {stateName(code)}
+                      </Link>
+                      <span className="num text-sm text-ink-2">
+                        {line.seats}
+                        {result
+                          ? line.added > 0
+                            ? `, ${formatNumber(line.added)} new`
+                            : ''
+                          : `, ${formatNumber(registrations)} registered`}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
+        </section>
+      ) : null}
+
+      {chamber !== 'house' && senate.length > 0 ? (
+        <section id="senate" aria-labelledby="senate-title" className="rule-strong mt-12 pt-4">
+          <h2 id="senate-title" className="section-title">
+            Senate
+          </h2>
+          <p className="mt-1 text-sm text-ink-2">
+            {formatNumber(senate.length)} {senate.length === 1 ? 'state' : 'states'}. A state with
+            no Senate seat up in {list.cycle} appears only if someone registered there.
+          </p>
+          {result && senate.some((i) => i.seatUp) ? (
+            <p className="mt-2 max-w-prose text-ink-2" data-senate-result="none">
+              There is no official list of Senate winners on file, so this page cannot say who won.{' '}
+              {begun
+                ? 'Senators who have been sworn in are on their state’s page.'
+                : `Senators elected in ${list.cycle} appear on this site once they are sworn in.`}
+            </p>
+          ) : null}
+          <SeatTable
+            label={`${list.cycle} Senate races by state`}
+            cycle={list.cycle}
+            items={senate}
+            firstColumn="State"
+            won={null}
+          />
         </section>
       ) : null}
 
@@ -318,17 +362,121 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
         </section>
       ) : null}
 
+      <section aria-labelledby="money-title" className="rule-strong mt-12 max-w-3xl pt-4">
+        <h2 id="money-title" className="section-title">
+          About the candidate counts
+        </h2>
+        <p className="mt-3 text-ink-2" data-registration-notice>
+          {REGISTRATION_NOTICE}
+        </p>
+        <p
+          className="mt-3 text-ink-2"
+          data-races-totals={JSON.stringify([
+            list.totals.seats,
+            list.totals.registrations,
+            list.totals.activeCandidates,
+            list.totals.candidatesWithMoneyReports,
+            list.totals.candidatesWithoutMoneyReports,
+          ])}
+        >
+          {filtered ? 'These races have' : 'All races together have'}{' '}
+          {formatNumber(list.totals.registrations)} FEC registrations for{' '}
+          {formatNumber(list.totals.seats)} {list.totals.seats === 1 ? 'seat' : 'seats'}. The FEC
+          counts {formatNumber(list.totals.activeCandidates)} as active candidates (status C), and{' '}
+          {formatNumber(list.totals.candidatesWithMoneyReports)} have a money report on file.{' '}
+          {list.totals.seatsWithoutRegistrations > 0
+            ? `${formatNumber(list.totals.seatsWithoutRegistrations)} ${list.totals.seatsWithoutRegistrations === 1 ? 'seat has' : 'seats have'} no registered candidate. `
+            : ''}
+          {list.totals.unplacedRegistrations > 0
+            ? `Another ${formatNumber(list.totals.unplacedRegistrations)} ${list.totals.unplacedRegistrations === 1 ? 'registration matches' : 'registrations match'} no seat; ${state ? 'see above' : 'each state’s page lists its own'}. `
+            : ''}
+          {fecDate ? `FEC files downloaded ${fecDate}.` : ''}
+        </p>
+        <p className="mt-3 text-ink-2">
+          A seat is listed if its term ends on {formatDate(list.seatsUpOn)}, if an appointee holds
+          it until a special election, or if someone registered for it. An appointee listed here may
+          already have been replaced.
+        </p>
+      </section>
+
       <SourceList notes={notes} title="Sources for this page" />
     </div>
   );
 }
 
-function Total({ label, value }: { label: string; value: number }) {
+function ResultText({
+  result,
+  begun,
+  mark,
+  notes,
+}: {
+  result: HouseResult;
+  begun: boolean;
+  mark: number | null;
+  notes: SourceNotes;
+}) {
+  const [lead, ...rest] = resultSentences(result);
   return (
-    <div className="border-b border-rule py-4">
-      <dt className="text-sm text-ink-2">{label}</dt>
-      <dd className="num mt-1 text-xl font-semibold">{formatNumber(value)}</dd>
+    <div
+      data-house-result={JSON.stringify([result.winnersListed, result.notInHouseNow])}
+      className="mt-5"
+    >
+      <p className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">
+        {lead}
+        <SourceMark notes={notes} n={mark} />
+      </p>
+      <p className="mt-3 text-lg text-ink-2">
+        {[...rest, newcomerSentence(result, begun)].join(' ')}
+      </p>
+      <ClerkLine result={result} begun={begun} />
     </div>
+  );
+}
+
+function StateResultText({
+  state,
+  items,
+  result,
+  begun,
+  mark,
+  notes,
+}: {
+  state: string;
+  items: Item[];
+  result: HouseResult;
+  begun: boolean;
+  mark: number | null;
+  notes: SourceNotes;
+}) {
+  const [lead, ...rest] = stateSentences(state, items, begun);
+  if (!lead) return null;
+  return (
+    <div className="mt-5" data-state-result>
+      <p className="text-2xl leading-snug font-semibold text-balance sm:text-3xl">
+        {lead}
+        <SourceMark notes={notes} n={mark} />
+      </p>
+      {rest.length > 0 ? <p className="mt-3 text-lg text-ink-2">{rest.join(' ')}</p> : null}
+      <ClerkLine result={result} begun={begun} />
+    </div>
+  );
+}
+
+function ClerkLine({ result, begun }: { result: HouseResult; begun: boolean }) {
+  const clerk = DEMO_BUILD ? null : safeHref(result.sourceUrl);
+  return (
+    <p className="mt-4 text-sm text-ink-3">
+      From the{' '}
+      {clerk ? (
+        <a href={clerk} rel="noreferrer" className="link">
+          Clerk of the House’s list of members-elect
+        </a>
+      ) : (
+        'Clerk of the House’s list of members-elect'
+      )}
+      , dated {formatDate(result.publishedOn)}. The Clerk calls it unofficial
+      {begun ? '.' : ' until they are sworn in.'}
+    </p>
   );
 }
 
@@ -337,11 +485,14 @@ function SeatTable({
   cycle,
   items,
   firstColumn,
+  won,
 }: {
   label: string;
   cycle: number;
   items: Item[];
   firstColumn: 'State' | 'District';
+  /** Show who won; null = no list of winners for these seats. */
+  won: { begun: boolean } | null;
 }) {
   return (
     <ScrollRegion label={label} className="mt-3">
@@ -352,6 +503,11 @@ function SeatTable({
             <th scope="col" className="py-2 pr-4 font-semibold">
               {firstColumn}
             </th>
+            {won ? (
+              <th scope="col" className="py-2 pr-4 font-semibold">
+                Won
+              </th>
+            ) : null}
             <th scope="col" className="py-2 pr-4 font-semibold">
               Member whose term is up
             </th>
@@ -387,6 +543,29 @@ function SeatTable({
                       : `District ${i.seat.district}`}
                 </Link>
               </th>
+              {won ? (
+                <td className="rt-cell" data-won={i.winner?.fullName ?? ''}>
+                  {i.winner ? (
+                    <>
+                      <span className="flex flex-wrap items-center gap-2">
+                        {i.winner.slug ? (
+                          <Link href={`/people/${i.winner.slug}`} className="link font-semibold">
+                            {i.winner.fullName}
+                          </Link>
+                        ) : (
+                          <span className="font-semibold">{i.winner.fullName}</span>
+                        )}
+                        <PartyChip party={i.winner.party} />
+                      </span>
+                      {i.winner.alreadyInHouse ? null : (
+                        <span className="mt-1 block text-ink-3">{newcomerLabel(won.begun)}</span>
+                      )}
+                    </>
+                  ) : (
+                    <span className="nodata">No winner on file</span>
+                  )}
+                </td>
+              ) : null}
               <td className="rt-cell">
                 {i.incumbents.length > 0 ? (
                   <ul className="space-y-1">
@@ -402,11 +581,9 @@ function SeatTable({
                 ) : (
                   <span className="nodata">No term up</span>
                 )}
-                <span className="num mt-2 block border-t border-rule pt-1.5 text-xs text-ink-2 sm:hidden">
-                  <span className="font-semibold">Whole seat: </span>
-                  {formatNumber(i.registrations)} registered · {formatNumber(i.activeCandidates)}{' '}
-                  active (FEC status C) · {formatNumber(i.candidatesWithMoneyReports)} with money
-                  report
+                <span className="num mt-1 block text-xs text-ink-2 sm:hidden">
+                  {formatNumber(i.registrations)} registered, {formatNumber(i.activeCandidates)}{' '}
+                  active
                 </span>
               </td>
               <td className="rt-num max-sm:hidden">{formatNumber(i.registrations)}</td>

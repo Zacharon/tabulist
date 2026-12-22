@@ -25,7 +25,7 @@ test('add members to a comparison by browsing the table, without typing', async 
   await expect(page.getByRole('heading', { name: 'Add one more member to compare' })).toBeVisible();
 
   // Back to the table with the comparison kept, sorted differently on the way.
-  await page.getByRole('link', { name: 'Browse the table' }).click();
+  await page.getByRole('link', { name: 'pick from the table' }).click();
   await expect(page).toHaveURL(/compare=/);
   const banner = page.getByRole('region', { name: 'Comparison in progress' });
   await expect(banner).toContainText(a);

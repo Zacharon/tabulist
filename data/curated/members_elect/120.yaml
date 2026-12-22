@@ -1,0 +1,446 @@
+# Written by scripts/members-elect.ts. Do not edit by hand: run it on a newer list.
+schema_version: 1
+congress: 120
+source_url: https://clerk.house.gov/xml/lists/unofficial-120-member-elect-data.xml
+published_on: '2026-12-17'
+winners:
+  - { state: 'AK', district: 0, bioguide: B001323, name: "Nicholas J. Begich III", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 1, bioguide: C001054, name: "Jerry L. Carl", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 2, bioguide: F000481, name: "Shomari Figures", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 3, bioguide: R000575, name: "Mike Rogers", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 4, bioguide: A000055, name: "Robert B. Aderholt", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 5, bioguide: S001220, name: "Dale W. Strong", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 6, bioguide: P000609, name: "Gary J. Palmer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AL', district: 7, bioguide: S001185, name: "Terri A. Sewell", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AR', district: 1, bioguide: C001087, name: "Eric A. \"Rick\" Crawford", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AR', district: 2, bioguide: H001072, name: "J. French Hill", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AR', district: 3, bioguide: W000809, name: "Steve Womack", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AR', district: 4, bioguide: W000821, name: "Bruce Westerman", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AS', district: 0, bioguide: R000600, name: "Aumua Amata Coleman Radewagen", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 1, bioguide: S001238, name: "Amish Shah", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 2, bioguide: C001132, name: "Elijah Crane", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 3, bioguide: A000381, name: "Yassamin Ansari", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 4, bioguide: S001211, name: "Greg Stanton", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 5, bioguide: L000616, name: "Mark Lamb", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 6, bioguide: M001247, name: "JoAnna Mendoza", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 7, bioguide: G000606, name: "Adelita S. Grijalva", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 8, bioguide: H001098, name: "Abraham J. Hamadeh", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'AZ', district: 9, bioguide: G000565, name: "Paul A. Gosar", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 1, bioguide: M001254, name: "Mike McGuire", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 2, bioguide: H001068, name: "Jared Huffman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 3, bioguide: B001287, name: "Ami Bera", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 4, bioguide: J000315, name: "Eric Jones", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 5, bioguide: M001177, name: "Tom McClintock", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 6, bioguide: P000624, name: "Richard J. Pan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 7, bioguide: M001163, name: "Doris O. Matsui", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 8, bioguide: G000559, name: "John Garamendi", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 9, bioguide: H001090, name: "Josh Harder", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 10, bioguide: D000623, name: "Mark DeSaulnier", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 11, bioguide: W000834, name: "Scott Wiener", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 12, bioguide: S001231, name: "Lateefah Simon", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 13, bioguide: G000605, name: "Adam Gray", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 14, bioguide: W000832, name: "Aisha Wahab", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 15, bioguide: M001225, name: "Kevin Mullin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 16, bioguide: L000607, name: "Sam T. Liccardo", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 17, bioguide: K000389, name: "Ro Khanna", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 18, bioguide: L000397, name: "Zoe Lofgren", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 19, bioguide: P000613, name: "Jimmy Panetta", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 20, bioguide: F000480, name: "Vince Fong", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 21, bioguide: C001059, name: "Jim Costa", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 22, bioguide: V000140, name: "Randy Villegas", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 23, bioguide: O000019, name: "Jay Obernolte", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 24, bioguide: C001112, name: "Salud O. Carbajal", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 25, bioguide: R000599, name: "Raul Ruiz", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 26, bioguide: I000059, name: "Jacqui V. Irwin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 27, bioguide: W000830, name: "George Whitesides", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 28, bioguide: C001080, name: "Judy Chu", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 29, bioguide: R000620, name: "Luz M. Rivas", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 30, bioguide: F000483, name: "Laura Friedman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 31, bioguide: C001123, name: "Gilbert Ray Cisneros, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 32, bioguide: S000344, name: "Brad Sherman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 33, bioguide: A000371, name: "Pete Aguilar", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 34, bioguide: G000617, name: "Angela Gonzales-Torres", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 35, bioguide: T000474, name: "Norma J. Torres", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 36, bioguide: L000582, name: "Ted Lieu", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 37, bioguide: K000400, name: "Sydney Kamlager-Dove", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 38, bioguide: S001153, name: "Hilda L. Solis", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 39, bioguide: T000472, name: "Mark Takano", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 40, bioguide: C000059, name: "Ken Calvert", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 41, bioguide: S001156, name: "Linda T. Sánchez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 42, bioguide: G000598, name: "Robert Garcia", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 43, bioguide: W000187, name: "Maxine Waters", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 44, bioguide: B001300, name: "Nanette Diaz Barragán", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 45, bioguide: T000491, name: "Derek Tran", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 46, bioguide: C001110, name: "J. Luis Correa", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 47, bioguide: M001241, name: "Dave Min", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 48, bioguide: V000142, name: "Marni von Wilpert", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 49, bioguide: L000593, name: "Mike Levin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 50, bioguide: P000608, name: "Scott H. Peters", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 51, bioguide: J000305, name: "Sara Jacobs", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CA', district: 52, bioguide: V000130, name: "Juan Vargas", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 1, bioguide: K000410, name: "Melat Kiros", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 2, bioguide: N000191, name: "Joe Neguse", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 3, bioguide: H001100, name: "Jeff Hurd", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 4, bioguide: L000615, name: "Eileen Laubacher", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 5, bioguide: K000409, name: "Jessica Killin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 6, bioguide: C001121, name: "Jason Crow", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 7, bioguide: P000620, name: "Brittany Pettersen", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CO', district: 8, bioguide: R000623, name: "Manny Rutinel", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CT', district: 1, bioguide: B001334, name: "Luke Bronin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CT', district: 2, bioguide: C001069, name: "Joe Courtney", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CT', district: 3, bioguide: D000216, name: "Rosa L. DeLauro", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CT', district: 4, bioguide: H001047, name: "James A. Himes", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'CT', district: 5, bioguide: H001081, name: "Jahana Hayes", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'DC', district: 0, bioguide: W000835, name: "Robert White, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'DE', district: 0, bioguide: M001238, name: "Sarah McBride", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 1, bioguide: P000622, name: "Jimmy Patronis", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 2, bioguide: R000624, name: "Austin J. Rogers", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 3, bioguide: C001039, name: "Kat Cammack", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 4, bioguide: B001314, name: "Aaron Bean", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 5, bioguide: R000609, name: "John H. Rutherford", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 6, bioguide: F000484, name: "Randy Fine", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 7, bioguide: E000302, name: "Ryan Elijah", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 8, bioguide: H001099, name: "Mike Haridopolos", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 9, bioguide: S001200, name: "Darren Soto", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 10, bioguide: F000476, name: "Maxwell Frost", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 11, bioguide: S001233, name: "Joe Strada", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 12, bioguide: B001257, name: "Gus M. Bilirakis", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 13, bioguide: L000596, name: "Anna Paulina Luna", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 14, bioguide: C001066, name: "Kathy Castor", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 15, bioguide: L000597, name: "Laurel M. Lee", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 16, bioguide: G000612, name: "Sydney Gruters", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 17, bioguide: S001214, name: "W. Gregory Steube", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 18, bioguide: F000472, name: "Scott Franklin", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 19, bioguide: S001234, name: "Jim Schwartzel", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 20, bioguide: W000797, name: "Debbie Wasserman Schultz", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 21, bioguide: M001199, name: "Brian J. Mast", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 22, bioguide: D000637, name: "Pia P. Dandiya", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 23, bioguide: F000462, name: "Lois Frankel", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 24, bioguide: G000614, name: "Oliver G. Gilbert III", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 25, bioguide: M001217, name: "Jared Moskowitz", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 26, bioguide: D000600, name: "Mario Diaz-Balart", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 27, bioguide: S000168, name: "Maria Elvira Salazar", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'FL', district: 28, bioguide: G000593, name: "Carlos A. Gimenez", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 1, bioguide: K000406, name: "Jim Kingston", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 2, bioguide: B000490, name: "Sanford D. Bishop, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 3, bioguide: J000311, name: "Brian Jack", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 4, bioguide: J000288, name: "Henry C. \"Hank\" Johnson, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 5, bioguide: W000788, name: "Nikema Williams", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 6, bioguide: M001208, name: "Lucy McBath", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 7, bioguide: M001218, name: "Richard McCormick", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 8, bioguide: S001189, name: "Austin Scott", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 9, bioguide: C001116, name: "Andrew S. Clyde", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 10, bioguide: G000611, name: "Houston Gaines", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 11, bioguide: C001138, name: "John A. Cowan, Jr.", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 12, bioguide: A000372, name: "Rick W. Allen", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 13, bioguide: C001140, name: "Jasmine Clark", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'GA', district: 14, bioguide: F000485, name: "Clay Fuller", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'GU', district: 0, bioguide: L000608, name: "Alicia Garrido Limtiaco", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'HI', district: 1, bioguide: C001055, name: "Ed Case", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'HI', district: 2, bioguide: T000487, name: "Jill N. Tokuda", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IA', district: 1, bioguide: B001338, name: "Christina Bohannan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IA', district: 2, bioguide: J000314, name: "Lindsay James", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IA', district: 3, bioguide: T000497, name: "Sarah Trone Garriott", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IA', district: 4, bioguide: M001248, name: "Chris McGowan", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'ID', district: 1, bioguide: F000469, name: "Russ Fulcher", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'ID', district: 2, bioguide: S001148, name: "Michael K. Simpson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 1, bioguide: J000309, name: "Jonathan L. Jackson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 2, bioguide: B001331, name: "Donna Black Miller", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 3, bioguide: R000617, name: "Delia C. Ramirez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 4, bioguide: G000615, name: "Patty García", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 5, bioguide: Q000023, name: "Mike Quigley", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 6, bioguide: C001117, name: "Sean Casten", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 7, bioguide: F000486, name: "La Shawn K. Ford", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 8, bioguide: B001253, name: "Melissa L. Bean", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 9, bioguide: B001339, name: "Daniel Biss", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 10, bioguide: S001190, name: "Bradley Scott Schneider", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 11, bioguide: F000454, name: "Bill Foster", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 12, bioguide: B001295, name: "Mike Bost", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 13, bioguide: B001315, name: "Nikki Budzinski", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 14, bioguide: U000040, name: "Lauren Underwood", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 15, bioguide: M001211, name: "Mary E. Miller", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 16, bioguide: L000585, name: "Darin LaHood", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IL', district: 17, bioguide: S001225, name: "Eric Sorensen", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 1, bioguide: M001214, name: "Frank J. Mrvan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 2, bioguide: Y000067, name: "Rudy Yakym III", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 3, bioguide: S001188, name: "Marlin A. Stutzman", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 4, bioguide: B001307, name: "James R. Baird", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 5, bioguide: F000487, name: "J. D. Ford", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 6, bioguide: S001229, name: "Jefferson Shreve", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 7, bioguide: C001072, name: "André Carson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 8, bioguide: M001233, name: "Mark B. Messmer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'IN', district: 9, bioguide: H001093, name: "Erin Houchin", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KS', district: 1, bioguide: M000871, name: "Tracey Mann", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KS', district: 2, bioguide: S001228, name: "Derek Schmidt", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KS', district: 3, bioguide: D000629, name: "Sharice Davids", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'KS', district: 4, bioguide: E000298, name: "Ron Estes", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 1, bioguide: C001108, name: "James Comer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 2, bioguide: G000558, name: "Brett Guthrie", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 3, bioguide: M001220, name: "Morgan McGarvey", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 4, bioguide: G000609, name: "Ed Gallrein", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 5, bioguide: R000395, name: "Harold Rogers", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'KY', district: 6, bioguide: D000636, name: "Zach Dembo", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'LA', district: 1, bioguide: S001176, name: "Steve Scalise", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'LA', district: 2, bioguide: C001125, name: "Troy A. Carter", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'LA', district: 3, bioguide: H001077, name: "Clay Higgins", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'LA', district: 4, bioguide: J000299, name: "Mike Johnson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'LA', district: 5, bioguide: F000490, name: "Gabe Firment", party: Republican, elected_on: '2026-12-12' }
+  - { state: 'LA', district: 6, bioguide: M001255, name: "Blake Miguez", party: Republican, elected_on: '2026-12-12' }
+  - { state: 'MA', district: 1, bioguide: N000015, name: "Richard E. Neal", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 2, bioguide: M000312, name: "James P. McGovern", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 3, bioguide: T000482, name: "Lori Trahan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 4, bioguide: A000148, name: "Jake Auchincloss", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 5, bioguide: C001101, name: "Katherine M. Clark", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 6, bioguide: K000407, name: "Dan Arrigg Koh", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 7, bioguide: P000617, name: "Ayanna Pressley", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 8, bioguide: L000562, name: "Stephen F. Lynch", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MA', district: 9, bioguide: K000375, name: "William R. Keating", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 1, bioguide: H001052, name: "Andy Harris", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 2, bioguide: O000176, name: "Johnny Olszewski, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 3, bioguide: E000301, name: "Sarah Elfreth", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 4, bioguide: I000058, name: "Glenn Ivey", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 5, bioguide: B001340, name: "Adrian Boafo", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 6, bioguide: M001232, name: "April McClain Delaney", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 7, bioguide: M000687, name: "Kweisi Mfume", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MD', district: 8, bioguide: R000606, name: "Jamie Raskin", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'ME', district: 1, bioguide: P000597, name: "Chellie Pingree", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'ME', district: 2, bioguide: L000612, name: "Paul R. LePage", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 1, bioguide: B001301, name: "Jack Bergman", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 2, bioguide: M001194, name: "John R. Moolenaar", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 3, bioguide: S001221, name: "Hillary J. Scholten", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 4, bioguide: M001250, name: "Sean McCann", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 5, bioguide: W000798, name: "Tim Walberg", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 6, bioguide: D000624, name: "Debbie Dingell", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 7, bioguide: L000611, name: "William Lawrence", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 8, bioguide: M001237, name: "Kristen McDonald Rivet", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 9, bioguide: M001136, name: "Lisa C. McClain", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 10, bioguide: H001107, name: "Christina Hines", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 11, bioguide: M001252, name: "Jeremy Moss", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 12, bioguide: T000481, name: "Rashida Tlaib", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MI', district: 13, bioguide: M001249, name: "Donavan McKinney", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 1, bioguide: J000318, name: "Jake Johnson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 2, bioguide: L000609, name: "Matt Little", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 3, bioguide: M001234, name: "Kelly Morrison", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 4, bioguide: M001143, name: "Betty McCollum", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 5, bioguide: O000173, name: "Ilhan Omar", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 6, bioguide: E000294, name: "Tom Emmer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 7, bioguide: F000470, name: "Michelle Fischbach", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MN', district: 8, bioguide: S001212, name: "Pete Stauber", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 1, bioguide: B001324, name: "Wesley Bell", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 2, bioguide: W000836, name: "Fred Wellman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 3, bioguide: O000177, name: "Robert F. Onder, Jr.", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 4, bioguide: A000379, name: "Mark Alford", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 5, bioguide: C001061, name: "Emanuel Cleaver", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 6, bioguide: S001235, name: "Chris Stigall", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 7, bioguide: B001316, name: "Eric Burlison", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MO', district: 8, bioguide: S001195, name: "Jason Smith", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MP', district: 0, bioguide: K000404, name: "Kimberlyn King-Hinds", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MS', district: 1, bioguide: K000388, name: "Trent Kelly", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MS', district: 2, bioguide: T000193, name: "Bennie G. Thompson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MS', district: 3, bioguide: G000591, name: "Michael Guest", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MS', district: 4, bioguide: E000235, name: "Mike Ezell", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'MT', district: 1, bioguide: F000488, name: "Sam Forstag", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'MT', district: 2, bioguide: D000634, name: "Troy Downing", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 1, bioguide: D000230, name: "Donald G. Davis", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 2, bioguide: R000305, name: "Deborah K. Ross", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 3, bioguide: S001242, name: "Raymond E. Smith, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 4, bioguide: F000477, name: "Valerie P. Foushee", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 5, bioguide: H001110, name: "Chuck Hubbard", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 6, bioguide: J000313, name: "Cyril Jefferson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 7, bioguide: R000603, name: "David Rouzer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 8, bioguide: H001102, name: "Mark Harris", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 9, bioguide: O000178, name: "Richard Ojeda II", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 10, bioguide: H001101, name: "Pat Harrigan", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 11, bioguide: A000386, name: "Jamie Ager", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 12, bioguide: A000370, name: "Alma S. Adams", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 13, bioguide: B001332, name: "Paul Barringer", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NC', district: 14, bioguide: W000833, name: "LaKesha Womack", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'ND', district: 0, bioguide: F000482, name: "Julie Fedorchak", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NE', district: 1, bioguide: F000474, name: "Mike Flood", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NE', district: 2, bioguide: P000626, name: "Denise Powell", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NE', district: 3, bioguide: S001172, name: "Adrian Smith", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NH', district: 1, bioguide: S001239, name: "Stefany Shaheen", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NH', district: 2, bioguide: G000604, name: "Maggie Goodlander", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 1, bioguide: N000188, name: "Donald Norcross", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 2, bioguide: M001253, name: "Zack Mullock", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 3, bioguide: C001136, name: "Herbert C. Conaway, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 4, bioguide: S000522, name: "Christopher H. Smith", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 5, bioguide: G000583, name: "Josh Gottheimer", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 6, bioguide: P000034, name: "Frank Pallone, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 7, bioguide: B001337, name: "Rebecca A. Bennett", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 8, bioguide: M001226, name: "Robert Menendez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 9, bioguide: P000621, name: "Nellie Pou", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 10, bioguide: M001229, name: "LaMonica McIver", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 11, bioguide: M001246, name: "Analilia Mejia", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NJ', district: 12, bioguide: H001108, name: "Adam Hamawy", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NM', district: 1, bioguide: S001218, name: "Melanie A. Stansbury", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NM', district: 2, bioguide: V000136, name: "Gabe Vasquez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NM', district: 3, bioguide: L000273, name: "Teresa Leger Fernandez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NV', district: 1, bioguide: T000468, name: "Dina Titus", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NV', district: 2, bioguide: B001336, name: "Teresa Benitez-Thompson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NV', district: 3, bioguide: L000590, name: "Susie Lee", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NV', district: 4, bioguide: H001066, name: "Steven Horsford", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 1, bioguide: L000598, name: "Nick LaLota", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 2, bioguide: G000597, name: "Andrew R. Garbarino", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 3, bioguide: S001201, name: "Thomas R. Suozzi", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 4, bioguide: G000602, name: "Laura Gillen", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 5, bioguide: M001137, name: "Gregory W. Meeks", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 6, bioguide: M001188, name: "Grace Meng", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 7, bioguide: V000141, name: "Claire Valdez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 8, bioguide: J000294, name: "Hakeem S. Jeffries", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 9, bioguide: C001067, name: "Yvette D. Clarke", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 10, bioguide: L000613, name: "Brad Lander", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 11, bioguide: M000317, name: "Nicole Malliotakis", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 12, bioguide: L000610, name: "Micah Lasher", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 13, bioguide: A000385, name: "Darializa Avila Chevalier", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 14, bioguide: O000172, name: "Alexandria Ocasio-Cortez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 15, bioguide: T000486, name: "Ritchie Torres", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 16, bioguide: L000606, name: "George Latimer", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 17, bioguide: C001142, name: "Cait Conley", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 18, bioguide: R000579, name: "Patrick Ryan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 19, bioguide: R000622, name: "Josh Riley", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 20, bioguide: T000469, name: "Paul Tonko", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 21, bioguide: C001139, name: "Anthony Thomas Constantino", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 22, bioguide: M001231, name: "John W. Mannion", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 23, bioguide: L000600, name: "Nicholas A. Langworthy", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 24, bioguide: T000478, name: "Claudia Tenney", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 25, bioguide: M001206, name: "Joseph D. Morelle", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'NY', district: 26, bioguide: K000402, name: "Timothy M. Kennedy", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 1, bioguide: L000601, name: "Greg Landsman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 2, bioguide: T000490, name: "David J. Taylor", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 3, bioguide: B001281, name: "Joyce Beatty", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 4, bioguide: J000289, name: "Jim Jordan", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 5, bioguide: L000566, name: "Robert E. Latta", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 6, bioguide: R000619, name: "Michael A. Rulli", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 7, bioguide: P000623, name: "Brian Poindexter", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 8, bioguide: D000626, name: "Warren Davidson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 9, bioguide: K000009, name: "Marcy Kaptur", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 10, bioguide: K000408, name: "Kristina Knickerbocker", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 11, bioguide: B001313, name: "Shontel M. Brown", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 12, bioguide: B001306, name: "Troy Balderson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 13, bioguide: S001223, name: "Emilia Strong Sykes", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 14, bioguide: J000295, name: "David P. Joyce", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OH', district: 15, bioguide: L000617, name: "Don R. Leonard", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OK', district: 1, bioguide: T000493, name: "Mark Tedford", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OK', district: 2, bioguide: B001317, name: "Josh Brecheen", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OK', district: 3, bioguide: L000491, name: "Frank D. Lucas", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OK', district: 4, bioguide: C001053, name: "Tom Cole", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OK', district: 5, bioguide: B000740, name: "Stephanie I. Bice", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 1, bioguide: B001278, name: "Suzanne Bonamici", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 2, bioguide: B000668, name: "Cliff Bentz", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 3, bioguide: D000635, name: "Maxine Dexter", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 4, bioguide: H001094, name: "Val T. Hoyle", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 5, bioguide: B001326, name: "Janelle S. Bynum", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'OR', district: 6, bioguide: S001226, name: "Andrea Salinas", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 1, bioguide: H001105, name: "Bob Harvie", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 2, bioguide: B001296, name: "Brendan F. Boyle", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 3, bioguide: R000625, name: "Christopher M. Rabb", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 4, bioguide: D000631, name: "Madeleine Dean", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 5, bioguide: S001205, name: "Mary Gay Scanlon", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 6, bioguide: H001085, name: "Chrissy Houlahan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 7, bioguide: B001335, name: "Robert R. Brooks", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 8, bioguide: C001144, name: "Paige G. Cognetti", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 9, bioguide: M001204, name: "Daniel Meuser", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 10, bioguide: S001237, name: "Janelle Stelson", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 11, bioguide: S001199, name: "Lloyd Smucker", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 12, bioguide: L000602, name: "Summer L. Lee", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 13, bioguide: J000302, name: "John Joyce", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 14, bioguide: R000610, name: "Guy Reschenthaler", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 15, bioguide: T000467, name: "Glenn Thompson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 16, bioguide: K000376, name: "Mike Kelly", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'PA', district: 17, bioguide: D000530, name: "Christopher R. Deluzio", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'RI', district: 1, bioguide: A000380, name: "Gabe Amo", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'RI', district: 2, bioguide: M001223, name: "Seth Magaziner", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 1, bioguide: L000614, name: "Nancy Lacore", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 2, bioguide: W000795, name: "Joe Wilson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 3, bioguide: B001325, name: "Sheri Biggs", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 4, bioguide: T000480, name: "William R. Timmons IV", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 5, bioguide: C001143, name: "Wes Climer", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 6, bioguide: C000537, name: "James E. Clyburn", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'SC', district: 7, bioguide: F000478, name: "Russell Fry", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'SD', district: 0, bioguide: J000316, name: "Marty J. Jackley", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 1, bioguide: H001086, name: "Diana Harshbarger", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 2, bioguide: B001309, name: "Tim Burchett", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 3, bioguide: F000459, name: "Charles J. \"Chuck\" Fleischmann", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 4, bioguide: B001333, name: "Victoria Broderick", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 5, bioguide: H001106, name: "Charlie Hatcher", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 6, bioguide: G000610, name: "Johnny Garrett", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 7, bioguide: V000139, name: "Matt Van Epps", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 8, bioguide: K000392, name: "David Kustoff", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TN', district: 9, bioguide: T000495, name: "Brent Taylor", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 1, bioguide: M001224, name: "Nathaniel Moran", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 2, bioguide: T000494, name: "Steve Toth", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 3, bioguide: S001224, name: "Keith Self", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 4, bioguide: F000246, name: "Pat Fallon", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 5, bioguide: G000589, name: "Lance Gooden", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 6, bioguide: E000071, name: "Jake Ellzey", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 7, bioguide: F000468, name: "Lizzie Fletcher", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 8, bioguide: S001241, name: "Jessica Steinmann", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 9, bioguide: G000618, name: "Leticia Gutierrez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 10, bioguide: G000613, name: "Chris Gober", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 11, bioguide: P000048, name: "August Pfluger", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 12, bioguide: G000601, name: "Craig Goldman", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 13, bioguide: J000304, name: "Ronny Jackson", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 14, bioguide: W000814, name: "Randy K. Weber, Sr.", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 15, bioguide: P000627, name: "Bobby Pulido", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 16, bioguide: E000299, name: "Veronica Escobar", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 17, bioguide: S000250, name: "Pete Sessions", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 18, bioguide: M001245, name: "Christian D. Menefee", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 19, bioguide: S001240, name: "Tom Sell", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 20, bioguide: C001091, name: "Joaquin Castro", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 21, bioguide: T000492, name: "Mark Teixeira", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 22, bioguide: N000195, name: "Trever J. Nehls", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 23, bioguide: P000625, name: "Katy Padilla Stout", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 24, bioguide: V000134, name: "Beth Van Duyne", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 25, bioguide: W000816, name: "Roger Williams", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 26, bioguide: G000603, name: "Brandon Gill", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 27, bioguide: C001115, name: "Michael Cloud", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 28, bioguide: C001063, name: "Henry Cuellar", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 29, bioguide: G000587, name: "Sylvia R. Garcia", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 30, bioguide: H001109, name: "Frederick Douglas Haynes III", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 31, bioguide: C001051, name: "John R. Carter", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 32, bioguide: Y000068, name: "Jace Yarbrough", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 33, bioguide: A000376, name: "Colin Z. Allred", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 34, bioguide: G000581, name: "Vicente Gonzalez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 35, bioguide: G000619, name: "Johnny C. Garcia", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 36, bioguide: B001291, name: "Brian Babin", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 37, bioguide: C001131, name: "Greg Casar", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'TX', district: 38, bioguide: B001329, name: "Jon Bonck", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'UT', district: 1, bioguide: M001209, name: "Ben McAdams", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'UT', district: 2, bioguide: M001213, name: "Blake D. Moore", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'UT', district: 3, bioguide: M001228, name: "Celeste Maloy", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'UT', district: 4, bioguide: K000403, name: "Mike Kennedy", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 1, bioguide: T000496, name: "Shannon L. Taylor", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 2, bioguide: L000591, name: "Elaine G. Luria", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 3, bioguide: S000185, name: "Robert C. \"Bobby\" Scott", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 4, bioguide: M001227, name: "Jennifer L. McClellan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 5, bioguide: M001239, name: "John J. McGuire III", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 6, bioguide: C001118, name: "Ben Cline", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 7, bioguide: V000138, name: "Eugene Simon Vindman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 8, bioguide: B001292, name: "Donald S. Beyer, Jr.", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 9, bioguide: G000568, name: "H. Morgan Griffith", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 10, bioguide: S001230, name: "Suhas Subramanyam", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VA', district: 11, bioguide: W000831, name: "James R. Walkinshaw", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VI', district: 0, bioguide: S001236, name: "Janelle K. Sarauw", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'VT', district: 0, bioguide: B001318, name: "Becca Balint", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 1, bioguide: D000617, name: "Suzan K. DelBene", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 2, bioguide: L000560, name: "Rick Larsen", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 3, bioguide: G000600, name: "Marie Gluesenkamp Perez", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 4, bioguide: M001251, name: "Amanda McKinney", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 5, bioguide: B001322, name: "Michael Baumgartner", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 6, bioguide: R000621, name: "Emily Randall", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 7, bioguide: J000298, name: "Pramila Jayapal", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 8, bioguide: S001216, name: "Kim Schrier", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 9, bioguide: S000510, name: "Adam Smith", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WA', district: 10, bioguide: S001159, name: "Marilyn Strickland", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 1, bioguide: B001330, name: "Mitchell Berman", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 2, bioguide: P000607, name: "Mark Pocan", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 3, bioguide: C001141, name: "Rebecca J. Cooke", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 4, bioguide: M001160, name: "Gwen Moore", party: Democrat, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 5, bioguide: F000471, name: "Scott Fitzgerald", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 6, bioguide: G000576, name: "Glenn Grothman", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 7, bioguide: A000384, name: "Michael Alfonso", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WI', district: 8, bioguide: W000829, name: "Tony Wied", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WV', district: 1, bioguide: M001205, name: "Carol D. Miller", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WV', district: 2, bioguide: M001235, name: "Riley M. Moore", party: Republican, elected_on: '2026-11-03' }
+  - { state: 'WY', district: 0, bioguide: G000616, name: "Chuck Gray", party: Republican, elected_on: '2026-11-03' }

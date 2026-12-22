@@ -8,6 +8,7 @@ import {
   framework,
   frameworkRule,
   industry,
+  memberElect,
   platformPosition,
   policyArea,
   promise,
@@ -45,6 +46,7 @@ const COUNT_KEYS = [
   'promises',
   'promise_ratings',
   'platform_positions',
+  'members_elect',
   'stale_rows_deleted',
 ] as const;
 type CuratedCounts = Counts<(typeof COUNT_KEYS)[number]>;
@@ -65,6 +67,7 @@ export async function loadCurated(
     await loadFrameworks(tx, ctx, of('frameworks'), counts);
     await loadPromises(tx, ctx, of('promises'), counts);
     await loadPlatforms(tx, ctx, of('platforms'), counts);
+    await loadMembersElect(tx, ctx, of('members_elect'), counts);
     counts.set('stale_rows_deleted', await deleteStale(tx, ctx));
   });
   await reportCoverage(ctx.db, counts);
@@ -350,6 +353,39 @@ async function loadPlatforms(
   }
 }
 
+async function loadMembersElect(
+  db: Db,
+  ctx: LoadContext,
+  files: Extract<CuratedRecord, { kind: 'members_elect' }>[],
+  counts: CuratedCounts,
+) {
+  for (const { file, data } of files) {
+    for (const batch of chunks(data.winners)) {
+      await db
+        .insert(memberElect)
+        .values(
+          batch.map((w) => ({
+            congress: data.congress,
+            state: w.state,
+            district: w.district,
+            bioguideId: w.bioguide,
+            fullName: w.name,
+            party: w.party,
+            electedOn: w.elected_on,
+            sourceUrl: data.source_url,
+            publishedOn: data.published_on,
+            ...provenance(ctx, `${file}#${w.state}-${w.district}`),
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [memberElect.congress, memberElect.state, memberElect.district],
+          set: conflictUpdateSet(memberElect),
+        });
+    }
+    counts.add('members_elect', data.winners.length);
+  }
+}
+
 /**
  * The curated folder is the complete reviewed state: anything this source loaded before
  * but not in this run was removed in git and is deleted here (children first).
@@ -358,6 +394,8 @@ async function deleteStale(db: Db, ctx: LoadContext): Promise<number> {
   const old = (t: { sourceId: AnyPgColumn; ingestRunId: AnyPgColumn }) =>
     and(eq(t.sourceId, ctx.sourceId), ne(t.ingestRunId, ctx.ingestRunId));
   let n = 0;
+  n += (await db.delete(memberElect).where(old(memberElect)).returning({ id: memberElect.id }))
+    .length;
   n += (
     await db.delete(promiseRating).where(old(promiseRating)).returning({ id: promiseRating.id })
   ).length;

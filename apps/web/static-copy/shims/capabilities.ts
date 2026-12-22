@@ -77,6 +77,7 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   }
   if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
   if (name === 'sources.status') return data('sources');
+  if (name === 'states.pairs') return data('senate-pairs');
   if (name === 'explore.facets') return data(`facets-${input.scope ?? 'current'}`);
   const { rows, scorecardColumns } = await data('members');
   if (name === 'explore.table') return exploreTable(rows, scorecardColumns, input);

@@ -10,6 +10,7 @@ const ROUTES = [
   '/state/zv',
   '/district/zv-1',
   '/explore',
+  '/directory',
   '/people/avery-ashvale',
   '/people/jules-kindlewood',
   '/people/dana-dunmere',
