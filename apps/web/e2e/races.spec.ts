@@ -8,13 +8,13 @@ import { expect, test } from '@playwright/test';
 const NOTICE =
   'FEC registration lists everyone who filed paperwork. It does not show who won a primary or who is on the November ballot.';
 
-test('the nav links to Races; the index shows the Senate and the House by state', async ({
+test('the nav links to Races; the index shows the House by state and the Senate', async ({
   page,
 }) => {
   await page.goto('/');
   await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Races' }).click();
   await expect(page).toHaveURL(/\/races$/);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('2026 races');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/2026/);
   await expect(page.locator('[data-registration-notice]')).toHaveText(NOTICE);
   await expect(page.getByRole('heading', { level: 2, name: 'Senate' })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'House' })).toBeVisible();

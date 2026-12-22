@@ -156,7 +156,8 @@ never encode a vote; `src/lib/vote.ts` is the only mapping):
 Dark: worst adjacent CVD ΔE 8.9, normal-vision 16.5, all ≥ 3:1 on dark `--surface`.
 
 **Chamber seat chart** (home, "Who serves now"; `SeatChart`): the one chart where party color
-fills a mark, approved by the owner on 2026-10-20 for this chart only. A waffle, not a
+fills a mark, approved by the owner on 2026-10-20 for this chart only. (Since 2026-12-21 Races
+uses the same chart for the House as elected; see the log.) A waffle, not a
 hemicycle: a Swiss grid of squares (House 29 x 15 = 435, Senate 10 x 10 = 100), one square per
 voting member, filled left to right and row by row. Democrat and Republican squares use the
 chip inks (`--party-dem-ink`, `--party-rep-ink`) at 70% over the surface so large areas stay
@@ -378,3 +379,7 @@ JavaScript on the fallback, and would turn a missing member's 404 into a 200.
 | 2026-12-21 | Agreement marks (same way, opposite ways) use ink and paper, never party or vote colors | Agreement is not good or bad, and two senators of one party must not look different from two of different parties. |
 | 2026-12-21 | Main nav cut to five: Explore, Compare, Races, State and local, Sources; the rest moved to the footer. The beta notice is one line | Eight links and a four-line notice pushed the page down on every phone screen. |
 | 2026-12-21 | Member page order: one finding, votes, money, promises, career, scores, source records. Lists open with 10 votes and 6 industries. No empty figures in the header | Owner request: lead with what the person did, in plain words; move ids and technical scores to the bottom. Replaces the summary figures and the Source records column beside the header. |
+| 2026-12-21 | Races opens with the House as elected, drawn with the seat chart and its party colors, then the winner of each seat; the FEC notes follow the results | The page named no winner after election day and opened with five lines of caveats. Same chart, same party colors and same seat order as "Who serves now", so this widens the 2026-10-20 approval from one chart to one chart form. The owner can refuse it: neutral squares need no other change. |
+| 2026-12-21 | Compare opens with worked pairs to look at instead of a blank form | An empty form showed nothing until two names were typed. |
+| 2026-12-21 | Explore on a phone shows one short row per member; State and local opens on the state chooser, with the filters behind one control | 100 tall cards made a page of about 11,000px, and six controls came before any result. |
+| 2026-12-21 | On phones, Explore hides the header's name search | Explore has its own name filter, so one phone screen showed two name boxes. |

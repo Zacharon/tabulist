@@ -46,13 +46,16 @@ async function cardsMatch(page: Page, expected: Table) {
   for (const [index, row] of expected.rows.entries()) {
     const card = cards.nth(index);
     await expect(card.getByRole('link', { name: row.fullName, exact: true })).toBeVisible();
+    // A card already opened stays open when only the filter changes.
+    if (!(await card.locator('details').evaluate((d: HTMLDetailsElement) => d.open)))
+      await card.locator('summary').click();
     for (const [label, value] of [
       ['Raised', formatCents(row.totalReceiptsCents, { compact: true })],
       ['From PACs', formatShare(row.pacShare)],
       ['Small donors', formatShare(row.smallDollarShare)],
     ] as const) {
       const metric = card
-        .locator('dl > div')
+        .locator('details dl > div')
         .filter({ has: page.getByText(label, { exact: true }) });
       await expect(metric.locator('dd')).toHaveText(value ?? 'No data');
     }

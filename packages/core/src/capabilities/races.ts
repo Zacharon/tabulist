@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { notFound } from '../errors';
 import { fecCandidateUrl, INCUMBENCY_LABELS, partyName, STATUS_LABELS } from '../races/fec-codes';
+import { HouseResultSchema, loadHouseWinners, WinnerSchema } from '../races/members-elect';
 import { formatFecName } from '../races/name';
 import { REGISTRATION_NOTICE } from '../races/notice';
 import { type FiledRow, placeRow, SINGLE_SEAT_STATES } from '../races/placement';
@@ -348,6 +349,9 @@ export const RacesListOutput = z.object({
         incumbents: z
           .array(IncumbentSchema)
           .describe('Members whose term is up (see `termEnd`); empty for an open seat'),
+        winner: WinnerSchema.nullable().describe(
+          'Who won the House seat, from the Clerk of the House list. null = not on a loaded list: every Senate seat, and any cycle without `houseResult`',
+        ),
         registrations: z
           .int()
           .min(0)
@@ -377,6 +381,9 @@ export const RacesListOutput = z.object({
     candidatesWithMoneyReports: z.int().min(0),
     candidatesWithoutMoneyReports: z.int().min(0),
   }),
+  houseResult: HouseResultSchema.nullable().describe(
+    'Who won the House in this cycle, for the whole chamber whatever the filter. null = no list of winners is loaded',
+  ),
   sources: RaceSourcesSchema,
 });
 
@@ -395,7 +402,7 @@ export const racesList = defineCapability({
     const mine = input.person
       ? await seatsOfPerson(db, input.person, cycle, existing, today)
       : null;
-    const [counts, incumbents, sources] = await Promise.all([
+    const [counts, incumbents, sources, house] = await Promise.all([
       db
         .select({
           office: candidate.office,
@@ -431,6 +438,7 @@ export const racesList = defineCapability({
         .groupBy(candidate.office, candidate.state, candidate.district),
       loadIncumbents(db, cycle, { chamber: input.chamber, state: input.state }, today),
       sourcesFor(db, cycle),
+      loadHouseWinners(db, cycle, today),
     ]);
 
     const seats = new Map<
@@ -485,6 +493,7 @@ export const racesList = defineCapability({
         seat: { key: seatKey(e.seat), ...e.seat },
         seatUp: e.incumbents.length > 0,
         incumbents: e.incumbents.map(incumbentRef),
+        winner: house.winners.get(seatKey(e.seat)) ?? null,
         registrations: e.registrations,
         activeCandidates: e.active,
         candidatesWithMoneyReports: e.withMoney,
@@ -513,6 +522,7 @@ export const racesList = defineCapability({
         candidatesWithMoneyReports: withMoney,
         candidatesWithoutMoneyReports: registrations - withMoney,
       },
+      houseResult: house.result,
       sources,
     };
   },
@@ -621,6 +631,12 @@ export const RacesGetOutput = z.object({
     .describe('A member term for this seat ends on `seatsUpOn` or at the November election'),
   seatsUpOn: IsoDateSchema,
   incumbents: z.array(IncumbentSchema),
+  winner: WinnerSchema.nullable().describe(
+    'Who won the House seat, from the Clerk of the House list. null = not on a loaded list (always for the Senate)',
+  ),
+  houseResult: HouseResultSchema.nullable().describe(
+    'The list `winner` comes from, with totals for the whole House. null = none is loaded',
+  ),
   senateSeatsUp: z
     .int()
     .min(0)
@@ -704,7 +720,7 @@ export const racesGet = defineCapability({
         ? undefined
         : sql`${candidate.district} = ${seat.district}`;
 
-    const [rows, incumbents, sources] = await Promise.all([
+    const [rows, incumbents, sources, house] = await Promise.all([
       db
         .select({
           id: candidate.id,
@@ -750,6 +766,7 @@ export const racesGet = defineCapability({
         ),
       loadIncumbents(db, cycle, { chamber: seat.chamber, state: seat.state }, today),
       sourcesFor(db, cycle),
+      loadHouseWinners(db, cycle, today),
     ]);
     const seatIncumbents = incumbents.filter(
       (i) => seat.chamber === 'senate' || i.district === seat.district,
@@ -900,6 +917,8 @@ export const racesGet = defineCapability({
       seatUp: seatIncumbents.length > 0,
       seatsUpOn: seatUpOn(cycle),
       incumbents: seatIncumbents.map(incumbentRef),
+      winner: house.winners.get(key) ?? null,
+      houseResult: house.result,
       senateSeatsUp: seat.chamber === 'senate' ? seatIncumbents.length : null,
       sort: input.sort,
       counts: {

@@ -124,6 +124,7 @@ async function loadAll(
     raceCandidates: data.raceCandidates.length,
     raceMoney: data.raceMoney.length,
     raceOutside: data.raceOutside.length,
+    winners: data.winners.length,
     bills: data.bills.length,
     rollcalls: data.rollcalls.length,
     votePositions: data.rollcalls.reduce((n, r) => n + r.positions.length, 0),
@@ -548,6 +549,28 @@ async function loadRaces(
     .onConflictDoUpdate({
       target: [s.candidateCycleTotals.fecCandidateId, s.candidateCycleTotals.cycle],
       set: conflictUpdateSet(s.candidateCycleTotals),
+    });
+
+  const bioguides = new Map(data.people.map((p) => [p.slug, p.bioguide]));
+  await db
+    .insert(s.memberElect)
+    .values(
+      data.winners.map((w, i) => ({
+        congress: 120,
+        state: w.state,
+        district: w.district,
+        bioguideId: w.slug === null ? `ZZ8000${i}` : required(bioguides, w.slug),
+        fullName: w.fullName,
+        party: w.party,
+        electedOn: '2026-11-03',
+        sourceUrl: `${EXAMPLE}/members-elect`,
+        publishedOn: '2026-12-17',
+        ...provenance(`member-elect:120:${w.state}:${w.district}`),
+      })),
+    )
+    .onConflictDoUpdate({
+      target: [s.memberElect.congress, s.memberElect.state, s.memberElect.district],
+      set: conflictUpdateSet(s.memberElect),
     });
 
   const spenders = await db

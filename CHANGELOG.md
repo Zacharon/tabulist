@@ -16,6 +16,10 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   vote behind the number, a CSV and a share card.
 - Member pages open with how often the member voted against most of their party, with those votes
   listed. Record ids and academic scores moved to the end of the page.
+- Races says who won each House seat, from the Clerk of the House's unofficial list, and how the
+  House splits by party as elected. Senate winners are not shown yet.
+- Compare opens with pairs to look at, Explore fits more members on a phone screen, and State and
+  local opens on a state chooser.
 - The public site is a static copy of the snapshot on Cloudflare Pages (`pnpm static:build`,
   [DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md)), so page views use no quota.
   `refresh-site.yml` can rebuild and upload it daily once the owner adds a Cloudflare token.

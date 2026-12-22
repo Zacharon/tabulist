@@ -932,6 +932,12 @@
   select.field {
     padding-right: 2rem;
   }
+  /* Two selects and a button share a phone row: the words need the room more than the arrow. */
+  @media (max-width: 639.98px) {
+    .explore-page select.field {
+      padding-inline: 0.5rem 0.25rem;
+    }
+  }
 
   /*
    * Data-dense primitives as classes, not utility strings: Explore renders up to
@@ -1177,7 +1183,7 @@ body:has(.home-grid) .site-search {
   display: none;
 }
 @media (max-width: 1023.98px) {
-  body:has(.records-page) .site-search {
+  body:has(:is(.records-page, .explore-page)) .site-search {
     display: none;
   }
 }

@@ -46,7 +46,9 @@ export async function generateMetadata({
   const race = await readOrNotFound('races.get', inputOf(cycle, seat, undefined));
   return {
     title: `${race.cycle} ${raceTitle(race.seat)} race`,
-    description: `Everyone registered with the FEC for the ${raceTitle(race.seat)} in ${race.cycle}, with money reported and outside spending, each linked to its source.`,
+    description: race.winner
+      ? `${race.winner.fullName} won the ${raceTitle(race.seat)} in ${race.cycle}. See who else registered with the FEC and the money each reported, linked to its source.`
+      : `Everyone registered with the FEC for the ${raceTitle(race.seat)} in ${race.cycle}, with money reported and outside spending, each linked to its source.`,
   };
 }
 
@@ -74,6 +76,7 @@ export default async function RacePage({
   const moneyMark = notes.cite(race.sources.moneyReports);
   const outsideMark = notes.cite(race.sources.outsideSpending);
   const termMark = notes.cite(race.sources.terms);
+  const winnerMark = race.houseResult ? notes.cite(race.houseResult.provenance) : null;
   const fecDate = formatDate(
     race.sources.moneyReports?.retrievedAt ?? race.sources.candidates?.retrievedAt ?? null,
   );
@@ -104,7 +107,9 @@ export default async function RacePage({
         </p>
         <h1 className="page-title mt-3">{title}</h1>
 
-        <p className="mt-5 text-lg text-ink-2" data-seat-up={race.seatUp ? 'true' : 'false'}>
+        <RaceResult race={race} mark={winnerMark} notes={notes} />
+
+        <p className="mt-5 text-ink-2" data-seat-up={race.seatUp ? 'true' : 'false'}>
           {race.seatUp
             ? `Seat up in ${race.cycle}: ${
                 termEnds.length === 1
@@ -140,14 +145,6 @@ export default async function RacePage({
           )}
         </div>
       </header>
-
-      <p
-        role="note"
-        className="mt-6 max-w-3xl border-l-2 border-ink bg-surface-sunk px-4 py-3 text-sm"
-        data-registration-notice
-      >
-        {REGISTRATION_NOTICE}
-      </p>
 
       <dl
         className="rule-strong mt-8 grid grid-cols-2 gap-x-6 sm:grid-cols-4"
@@ -212,6 +209,9 @@ export default async function RacePage({
           “No report on file” means the FEC has no campaign finance summary for the registration. It
           does not mean a candidate raised nothing.
         </p>
+        <p className="mt-2 text-sm text-ink-2" data-registration-notice>
+          {REGISTRATION_NOTICE}
+        </p>
 
         {race.candidates.length > 0 ? (
           <>
@@ -260,6 +260,68 @@ export default async function RacePage({
 
       <SourceList notes={notes} title="Sources for this race" />
     </div>
+  );
+}
+
+/** Who won, first on the page. A race with no result on file says so instead of staying quiet. */
+function RaceResult({
+  race,
+  mark,
+  notes,
+}: {
+  race: Race;
+  mark: number | null;
+  notes: SourceNotes;
+}) {
+  const { winner, houseResult } = race;
+  if (winner) {
+    const held = race.incumbents.some((m) => m.slug === winner.slug);
+    return (
+      <div className="mt-6" data-winner={winner.fullName}>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl leading-snug font-semibold sm:text-3xl">
+          <span>
+            {winner.slug ? (
+              <Link href={`/people/${winner.slug}`} className="link">
+                {winner.fullName}
+              </Link>
+            ) : (
+              winner.fullName
+            )}{' '}
+            won this seat
+            <SourceMark notes={notes} n={mark} />
+          </span>
+          <PartyChip party={winner.party} full />
+        </p>
+        <p className="mt-2 text-ink-2">
+          Elected {formatDate(winner.electedOn)}.{' '}
+          {held
+            ? 'The same member whose term is up.'
+            : winner.alreadyInHouse
+              ? 'Already a House member, elected from a different district.'
+              : race.incumbents.length > 0
+                ? 'Not the member whose term is up.'
+                : ''}
+          {houseResult && !DEMO_BUILD ? (
+            <>
+              {' '}
+              From the Clerk of the House’s unofficial list, dated{' '}
+              {formatDate(houseResult.publishedOn)}.
+            </>
+          ) : null}
+        </p>
+      </div>
+    );
+  }
+  // Without a list for this cycle the page cannot know that voting is over.
+  if (!houseResult || !race.seatUp) return null;
+  return (
+    <p className="mt-6 text-lg" data-winner="">
+      {race.seat.chamber === 'senate'
+        ? 'There is no official list of Senate winners on file, so this page cannot say who won.'
+        : DEMO_BUILD
+          ? 'The demo list names no winner for this seat.'
+          : 'The Clerk of the House’s list on file names no winner for this seat.'}
+    </p>
   );
 }
 

@@ -6,7 +6,9 @@ import {
   CongressSchema,
   CycleSchema,
   IsoDateSchema,
+  PartySchema,
   SlugSchema,
+  StateCodeSchema,
 } from '../schemas/common';
 
 /**
@@ -20,14 +22,14 @@ export const CURATED_KINDS = [
   'frameworks',
   'industry_map',
   'policy_areas',
+  'members_elect',
 ] as const;
 export type CuratedKind = (typeof CURATED_KINDS)[number];
 
 const SchemaVersion = z.literal(CURATED_SCHEMA_VERSION);
 const HttpsUrl = z.url({ protocol: /^https$/ });
-const PersonRef = z.strictObject({
-  bioguide: z.string().regex(/^[A-Z]\d{6}$/, 'Expected a bioguide id like A000360'),
-});
+const BioguideId = z.string().regex(/^[A-Z]\d{6}$/, 'Expected a bioguide id like A000360');
+const PersonRef = z.strictObject({ bioguide: BioguideId });
 
 const uniqueBy =
   <T>(key: (item: T) => string, label: string) =>
@@ -197,12 +199,35 @@ export const CuratedPolicyAreasFileSchema = z.strictObject({
     .superRefine(uniqueBy((a) => a.name, 'policy area name')),
 });
 
+/** One Congress: who won each House seat, as the Clerk of the House lists members-elect. */
+export const CuratedMembersElectFileSchema = z.strictObject({
+  schema_version: SchemaVersion,
+  congress: CongressSchema,
+  source_url: HttpsUrl,
+  published_on: IsoDateSchema.describe('The date printed on the list'),
+  winners: z
+    .array(
+      z.strictObject({
+        state: StateCodeSchema,
+        district: z.int().min(0).max(99).describe('0 = at large'),
+        bioguide: BioguideId,
+        name: z.string().min(1).max(200),
+        party: PartySchema,
+        elected_on: IsoDateSchema,
+      }),
+    )
+    .min(1)
+    .superRefine(uniqueBy((w) => `${w.state}-${w.district}`, 'seat'))
+    .superRefine(uniqueBy((w) => w.bioguide, 'bioguide')),
+});
+
 export const CURATED_FILE_SCHEMAS = {
   promises: CuratedPromisesFileSchema,
   platforms: CuratedPlatformsFileSchema,
   frameworks: CuratedFrameworkFileSchema,
   industry_map: CuratedIndustryMapFileSchema,
   policy_areas: CuratedPolicyAreasFileSchema,
+  members_elect: CuratedMembersElectFileSchema,
 } as const satisfies Record<CuratedKind, z.ZodType>;
 
 export type CuratedPromisesFile = z.output<typeof CuratedPromisesFileSchema>;
@@ -210,3 +235,4 @@ export type CuratedPlatformsFile = z.output<typeof CuratedPlatformsFileSchema>;
 export type CuratedFrameworkFile = z.output<typeof CuratedFrameworkFileSchema>;
 export type CuratedIndustryMapFile = z.output<typeof CuratedIndustryMapFileSchema>;
 export type CuratedPolicyAreasFile = z.output<typeof CuratedPolicyAreasFileSchema>;
+export type CuratedMembersElectFile = z.output<typeof CuratedMembersElectFileSchema>;

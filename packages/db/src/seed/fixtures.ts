@@ -16,9 +16,11 @@ import {
   SEED_CANDIDATES,
   SEED_RACE_MONEY,
   SEED_RACE_OUTSIDE,
+  SEED_WINNERS,
   type SeedCandidate,
   type SeedRaceMoney,
   type SeedRaceOutside,
+  type SeedWinner,
 } from './races';
 import { createRandom, type Random } from './random';
 
@@ -197,6 +199,8 @@ export interface SeedData {
   raceCandidates: readonly SeedCandidate[];
   raceMoney: readonly SeedRaceMoney[];
   raceOutside: readonly SeedRaceOutside[];
+  /** Some of the 2026 House winners (races.ts). */
+  winners: readonly SeedWinner[];
 }
 
 export const SEED_CONGRESS = 119;
@@ -713,5 +717,6 @@ export function buildSeedData(): SeedData {
     raceCandidates: SEED_CANDIDATES,
     raceMoney: SEED_RACE_MONEY,
     raceOutside: SEED_RACE_OUTSIDE,
+    winners: SEED_WINNERS,
   };
 }

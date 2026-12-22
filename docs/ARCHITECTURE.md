@@ -91,6 +91,7 @@ upsert. All fact tables carry the provenance columns
 | Offices | `office`, `term(person, office, party, start, end)` | Office = level (federal/state) + chamber + state + district. |
 | Campaigns | `candidacy(person, cycle, office, fec_candidate_id, party, outcome)` | Cross-campaign history for the same person. |
 | Races | `candidate(fec_candidate_id, cycle, name_as_filed, party_code, office, state, district, incumbency, status, person_id?)` | Every House/Senate candidate on a cycle's ballot from the FEC candidate master, as filed; `person_id` only for Bioguide matches (A21 amendment, A86). |
+| House winners | `member_elect(congress, state, district, bioguide_id, full_name, party, elected_on)` | Who won each House seat, from `data/curated/members_elect/*.yaml` (Clerk of the House, unofficial list; DECISIONS A111). Not a `term`: nobody serves until sworn in. |
 | Money | `committee`, `committee_link(candidate↔committee)`, `candidate_cycle_totals`, `committee_contribution(pas2)`, `independent_expenditure` | FEC bulk: `cn`, `cm`, `ccl`, `weball`, `pas2`, IE CSV. Amounts in integer cents. |
 | Industry coding | `industry`, `committee_industry(committee, industry, method, confidence)` | In-house map from `data/curated/industry_map`; coverage % reported. |
 | Legislation | `bill(congress, type, number)`, `bill_policy_area`, `bill_subject` | GovInfo BILLSTATUS (policy area = Congress.gov's ~32-area taxonomy, the neutral base). |

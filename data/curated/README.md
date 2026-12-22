@@ -9,6 +9,7 @@ propose a change on a branch; **only the owner approves, by merging** (DECISIONS
 | [`platforms/`](platforms/README.md) | person and cycle | `CuratedPlatformsFileSchema` |
 | [`frameworks/`](frameworks/README.md) | framework version | `CuratedFrameworkFileSchema` |
 | [`industry_map/`](industry_map/README.md) | any grouping of committees | `CuratedIndustryMapFileSchema` |
+| [`members_elect/`](members_elect/README.md) | Congress (written by a script) | `CuratedMembersElectFileSchema` |
 
 Rules for every file:
 
