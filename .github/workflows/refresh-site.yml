@@ -65,3 +65,6 @@ jobs:
       - name: Check the live site
         if: env.UPLOAD == 'true'
         run: pnpm exec tsx scripts/static/check.ts "$SITE"
+      # Last, so the new copy is already up: a failure here only says that room is short.
+      - name: Check the room left under Cloudflare's file limit
+        run: pnpm exec tsx scripts/static/file-room.ts

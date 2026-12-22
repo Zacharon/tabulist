@@ -46,8 +46,24 @@ Connect page and in the agent card.
 Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/api/v1/*`, `/mcp` and
 `/a2a` once they are open.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
-account shares. Everything else is a plain file. The export fails if the result passes the free
-plan's 20,000 files or 25 MiB per file.
+account shares. Everything else is a plain file.
+
+## File limit
+
+Cloudflare's free plan takes 20,000 files a site and 25 MiB a file. `scripts/static/file-room.ts`
+holds both numbers and guards them twice:
+
+- **Over 20,000:** the export fails, so nothing is uploaded and the copy online stays.
+- **Over 18,000:** the last step of the daily refresh fails after the new copy is up. The site keeps
+  updating, and GitHub reports the failed run. A trial run fails the same way, so run one before
+  merging a change that saves more files.
+
+Every export prints the count and what the files are. The copy built on 2026-12-22 had 16,942 files,
+so there was room for 3,058 more.
+
+Most files are pages of former members, one each since 1789, so one more file per member would not
+fit. Put new per-member data in shared files, as `/data/v1/former/` does. If room runs short, start
+with the filtered pages: without a saved file, the worker shows the unfiltered page and says so.
 
 ## API, MCP and A2A
 

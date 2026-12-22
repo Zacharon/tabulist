@@ -172,6 +172,9 @@ describe('operator incident drafts', () => {
     const live = steps.filter((step) => /secrets\.|pages deploy|\$SITE/.test(step));
     expect(live).toHaveLength(2);
     for (const step of live) expect(step).toContain("if: env.UPLOAD == 'true'");
+    // Low room under the file limit is reported after the upload, never in place of it.
+    expect(steps.at(-1)).toContain('scripts/static/file-room.ts');
+    expect(steps.at(-1)).not.toMatch(/^ +if:/m);
     // A run started by hand is a trial unless somebody ticks the box.
     expect(text).toMatch(/upload:\n(?: {8}.+\n)*? {8}default: false/);
   });

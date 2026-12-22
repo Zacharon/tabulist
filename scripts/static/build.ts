@@ -10,7 +10,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -31,14 +30,12 @@ import { webDir } from '../site/bundle';
 import { bundleClient, bundleWorker } from './client-bundle';
 import { writeConnectorData } from './connector-data';
 import { llmsText, openApi } from './connector-docs';
+import { fileRoom, roomText, savedFiles } from './file-room';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
-/** Cloudflare's limits for one Worker version's static assets (free plan). */
-const MAX_FILES = 20_000;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
 const CLIENT_PAGES = ['/explore', '/compare', '/directory', '/committees', '/payments'];
 const VARIANT_PATHS = /^\/(races|policy|frameworks)(\/|$)/;
@@ -358,23 +355,16 @@ write(
   }),
 );
 
-const files: { path: string; bytes: number }[] = [];
-const walk = (dir: string) => {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path);
-    else files.push({ path, bytes: statSync(path).size });
-  }
-};
-walk(dist);
-const total = files.reduce((sum, f) => sum + f.bytes, 0);
+const files = savedFiles(dist);
+const mebibytes = files.reduce((sum, f) => sum + f.bytes, 0) / 1048576;
 console.log(
-  `Static copy: ${files.length} files, ${(total / 1048576).toFixed(0)} MiB, ${saved} pages (${Object.keys(variants).length} filtered), ${assets.size} portraits.`,
+  `Static copy: ${files.length} files, ${mebibytes.toFixed(0)} MiB, ${saved} pages (${Object.keys(variants).length} filtered), ${assets.size} pictures and tables.`,
 );
-const large = files.filter((f) => f.bytes > MAX_FILE_BYTES);
-if (files.length > MAX_FILES || large.length > 0) {
+const room = fileRoom(files);
+console.log(roomText(room));
+if (room.state === 'over' || room.tooLarge.length > 0) {
   console.error(
-    `Over Cloudflare's asset limits: ${files.length} files; too large: ${large.map((f) => f.path).join(', ') || 'none'}`,
+    `Over Cloudflare's free plan: ${room.total} files; too large: ${room.tooLarge.join(', ') || 'none'}`,
   );
   process.exit(1);
 }
