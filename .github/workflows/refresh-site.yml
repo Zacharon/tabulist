@@ -4,8 +4,15 @@ name: Refresh the public site
 # Cloudflare's limits stops the run, and the previous copy stays up.
 # Owner setup: the repository secrets CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and
 # CLOUDFLARE_ACCOUNT_ID, then the variable CIVIC_SNAPSHOT_REFRESH=true. Off until that is set.
+# A run started by hand is a trial unless `upload` is ticked: it builds from the live sources,
+# serves the copy on the runner and checks it, from any branch and without a secret.
 on:
   workflow_dispatch:
+    inputs:
+      upload:
+        description: Upload to the public site. Off builds and checks a copy only.
+        type: boolean
+        default: false
   schedule:
     - cron: '17 10 * * *'
 permissions:
@@ -15,14 +22,22 @@ concurrency:
   cancel-in-progress: false
 jobs:
   refresh:
-    if: vars.CIVIC_SNAPSHOT_REFRESH == 'true' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || vars.CIVIC_SNAPSHOT_REFRESH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     env:
       SITE: https://tabulist-by-hatch.pages.dev
-      # Set the variable to 1 to open /api/v1, /mcp and /a2a. The build and the check below read it.
+      WRANGLER: wrangler@4.176.0
+      # Only main, only when switched on, and by hand only when asked.
+      UPLOAD: ${{ (github.event_name == 'schedule' || inputs.upload) && vars.CIVIC_SNAPSHOT_REFRESH == 'true' && github.ref == 'refs/heads/main' }}
+      # Set the variable to 1 to open /api/v1, /mcp and /a2a. The build and the checks read it.
       NEXT_PUBLIC_TABULIST_API: ${{ vars.TABULIST_API }}
     steps:
+      - name: Refuse an upload that is not switched on
+        if: inputs.upload && env.UPLOAD != 'true'
+        run: |
+          echo "An upload needs the main branch and the variable CIVIC_SNAPSHOT_REFRESH=true." >&2
+          exit 1
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -33,29 +48,20 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm static:build
+      - name: Serve the new copy here and check it
+        run: |
+          (cd apps/web/static-copy && exec npx --yes "$WRANGLER" pages dev --ip 127.0.0.1 --port 8788) &
+          server=$!
+          trap 'kill "$server"' EXIT
+          pnpm exec tsx scripts/static/check.ts http://127.0.0.1:8788
       # The only step that sees the Cloudflare credentials.
       - name: Upload to Cloudflare Pages
+        if: env.UPLOAD == 'true'
         working-directory: apps/web/static-copy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: npx --yes wrangler@4.176.0 pages deploy --branch main
+        run: npx --yes "$WRANGLER" pages deploy --branch main
       - name: Check the live site
-        run: |
-          set -euo pipefail
-          # Each answer is read in full first: a pipe into `grep -q` can fail curl under pipefail.
-          expect() {
-            local text="$1" body; shift
-            body="$(curl --fail --silent --show-error --max-time 30 --retry 5 --retry-all-errors "$@")"
-            [[ "$body" == *"$text"* ]] || { echo "Missing $text from ${*: -1}" >&2; exit 1; }
-          }
-          expect Tabulist "$SITE/"
-          if [[ "$NEXT_PUBLIC_TABULIST_API" != 1 ]]; then
-            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --max-time 30 "$SITE/mcp")"
-            [[ "$code" == 404 ]] || { echo "/mcp answered $code while the API is closed" >&2; exit 1; }
-            exit 0
-          fi
-          expect '"items"' "$SITE/api/v1/people.search?q=smith&limit=1"
-          expect '"tools"' -H 'content-type: application/json' \
-            -H 'accept: application/json, text/event-stream' \
-            --data '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' "$SITE/mcp"
+        if: env.UPLOAD == 'true'
+        run: pnpm exec tsx scripts/static/check.ts "$SITE"
