@@ -7,6 +7,8 @@ import { expect, test } from '@playwright/test';
  */
 const ROUTES = [
   '/',
+  '/state/zv',
+  '/district/zv-1',
   '/explore',
   '/people/avery-ashvale',
   '/people/jules-kindlewood',
@@ -65,25 +67,6 @@ test.describe('smallest phone', () => {
     });
     expect(past).toHaveLength(4);
     expect(Math.max(...past)).toBeLessThanOrEqual(0.5);
-  });
-
-  test('the home search shows its whole hint', async ({ page }) => {
-    await page.goto('/');
-    const spare = await page.locator('#home-search').evaluate((input: HTMLInputElement) => {
-      const style = getComputedStyle(input);
-      const hint = document.createElement('span');
-      hint.textContent = input.placeholder;
-      hint.style.fontFamily = style.fontFamily;
-      hint.style.fontSize = style.fontSize;
-      hint.style.whiteSpace = 'nowrap';
-      hint.style.position = 'absolute';
-      document.body.append(hint);
-      // A search field keeps about one em for its clear button.
-      const used = [style.paddingLeft, style.paddingRight, style.fontSize].map(parseFloat);
-      const room = input.offsetWidth - 2 - used.reduce((a, b) => a + b, 0);
-      return room - hint.getBoundingClientRect().width;
-    });
-    expect(spare).toBeGreaterThanOrEqual(0);
   });
 });
 

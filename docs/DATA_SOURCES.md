@@ -212,3 +212,14 @@ Measured while building `packages/ingest`; the rules adopted are in DECISIONS A1
   A31; candidate addresses are never read.
 - **Refunds** (pas2 negative rows, 6,885 in 2026) can exceed a member's gifts from the same
   group of committees; every share uses gross positive dollars (DECISIONS A29).
+
+## 9. U.S. Census Bureau geocoder and ZIP relationship file (find by address) — U.S. government work, public domain
+
+- **Geocoder**: `https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress`, free, no key. It
+  sends no CORS header but supports JSONP, so a browser may call it directly (DECISIONS A108). Checked
+  2026-12-21 in Chrome. The district is read from the layer `119th Congressional Districts`; another
+  layer name is refused rather than guessed.
+- **ZIP codes**: `https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_cd11920_zcta520_natl.txt`,
+  119th Congress districts to 2020 ZIP Code Tabulation Areas. `scripts/zip-districts.ts` turns it into
+  `apps/web/public/zip-districts.txt`. Post office box ZIPs have no area and are missing, so the box asks
+  for the street address instead. Make the file again when the 120th Congress version is published.

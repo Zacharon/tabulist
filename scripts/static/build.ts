@@ -19,12 +19,14 @@ import {
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { createDb } from '@civic-ledger/db';
+import { districtId, placeHref } from '../../apps/web/src/lib/finder/places';
 import { raceHref } from '../../apps/web/src/lib/races';
 import { PUBLIC_API, SITE_URL } from '../../apps/web/src/lib/site';
+import { STATE_NAMES } from '../../apps/web/src/lib/states';
 import { agentCard } from '../../apps/web/static-copy/connector/a2a';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import { variantKey } from '../../apps/web/static-copy/variant-key.js';
-import { type CapabilityOutput, dispatch } from '../../packages/core/src';
+import { type CapabilityOutput, dispatch, HOUSE_SEATS } from '../../packages/core/src';
 import { webDir } from '../site/bundle';
 import { bundleClient, bundleWorker } from './client-bundle';
 import { writeConnectorData } from './connector-data';
@@ -172,6 +174,8 @@ function clean(html: string, path: string): string {
   // A comparison carried in the address has to reach the profile's compare button.
   if (path.startsWith('/people/'))
     return out.replace('</head>', '<script defer src="/_static/profile.js"></script></head>');
+  if (/ data-(finder|share)[= ]/.test(out))
+    return out.replace('</head>', '<script type="module" src="/_static/page.js"></script></head>');
   if (!CLIENT_PAGES.includes(path)) return out;
   return out.replace(
     '</head>',
@@ -187,6 +191,9 @@ function discover(html: string) {
       const [url = ''] = part.trim().split(' ');
       if (url.startsWith('/people/')) assets.add(unescapeHtml(url));
     }
+  // The picture is named in the page's metadata, by its full address.
+  for (const [path] of html.matchAll(/\/state\/[a-z]{2}\/(?:card\.png|votes\.csv)\b/g))
+    assets.add(path);
   for (const [, raw = ''] of html.matchAll(/href="(\/[^"#]*\?[^"#]*)(?:#[^"]*)?"/g)) {
     const url = new URL(unescapeHtml(raw), 'http://site');
     // The framework builder needs the live server, so its pages are not saved.
@@ -250,6 +257,12 @@ try {
   for (const path of [...fixed, ...CLIENT_PAGES]) add(path);
   for (const area of areas.items) add(`/policy/${area.id}`);
   for (const f of frameworks.items) add(`/frameworks?f=${f.slug}`);
+  // The address box can lead to any of these, linked from a saved page or not.
+  for (const state of Object.keys(STATE_NAMES)) {
+    add(placeHref(districtId(state, 0)));
+    const seats = HOUSE_SEATS[state] ?? 0;
+    if (seats > 1) for (let n = 1; n <= seats; n++) add(placeHref(districtId(state, n)));
+  }
   for (const chamber of ['house', 'senate']) add(`/races?chamber=${chamber}`);
   for (const state of new Set(races.items.map((i) => i.seat.state)))
     for (const chamber of ['', '&chamber=house', '&chamber=senate'])
@@ -295,7 +308,10 @@ write(
 );
 
 const { default: nextConfig } = await import('../../apps/web/next.config');
-const security = (await nextConfig.headers?.())?.[0]?.headers ?? [];
+const headerRules = (await nextConfig.headers?.()) ?? [];
+const security = headerRules[0]?.headers ?? [];
+const addressFrame = headerRules.find((r) => r.source === '/address-lookup.html')?.headers;
+if (!addressFrame) throw new Error('next.config.ts has no header rule for the address frame');
 write(
   '_headers',
   [
@@ -303,6 +319,12 @@ write(
     ...security.map((h) => `  ${h.key}: ${h.value}`),
     '  X-Robots-Tag: noindex, nofollow, noarchive',
     '  x-civic-ledger-data: public-snapshot',
+    // Cloudflare joins the values of every matching rule, so the general ones are detached first.
+    // It also serves the page without its extension.
+    ...['/address-lookup', '/address-lookup.html'].flatMap((path) => [
+      path,
+      ...addressFrame.flatMap((h) => [`  ! ${h.key}`, `  ${h.key}: ${h.value}`]),
+    ]),
     '/_next/static/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     '/people/*/portrait',

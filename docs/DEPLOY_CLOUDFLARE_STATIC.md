@@ -82,7 +82,7 @@ election cycle with no totals, returns `not_found` with a reason instead of an e
 | Feature | In the static copy |
 |---|---|
 | Federal contribution search (Campaign payments, "FEC") | Notice with a link to FEC.gov; state payments work |
-| Street address lookup | Not shown; the state and district filters work |
+| `address.lookup` (Campaign payments, API) | Not shown. The address box on Home works: the browser asks the Census geocoder itself (DECISIONS A108) |
 | State officeholder photos | Not shown; the page says so |
 | Building or editing a framework, and filtering its members | Not shown |
 

@@ -10,10 +10,11 @@ The public beta is at **<https://tabulist-by-hatch.pages.dev>**. Its public API 
 
 The site serves real public records: current members of Congress, their roll-call votes, FEC campaign money and outside spending, bills, district maps and official portraits. Each build loads them from the official sources listed below and saves every page as a file; a banner on every page gives the date they were loaded, and every figure links to its source. It runs on Cloudflare Pages with no database server. See [docs/DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md) for how it is built and what it leaves out. A fictional-data demo build (`pnpm demo:build`) is still available for showing the site without real records.
 
-![Tabulist home page with the public-beta banner, on records loaded 2026-12-14](docs/images/site-home.png)
+![Tabulist home page: an address box, and one finding with the votes behind it](docs/images/site-home.png)
 
 ## What it does
 
+- **Find your members**: type an address or ZIP code and get two senators and a House member on one page, with how often the two senators voted the same way and the list of votes behind that count. A full address goes from the browser to the U.S. Census geocoder only.
 - **Explore**: one table of members with filters, sortable columns and a column picker. No default sort uses an ideological score.
 - **Member records**: money raised and spent, PAC and outside spending, roll-call votes and attendance, DW-NOMINATE position, career timeline, district map and official portrait, each with numbered source notes.
 - **Compare**: up to four members side by side.

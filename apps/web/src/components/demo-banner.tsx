@@ -34,8 +34,9 @@ export function DemoBanner() {
         data-snapshot-banner
         className="border-b border-rule bg-surface-sunk"
       >
-        <p className="page-frame py-2 text-sm text-ink">
+        <p className="page-frame py-1.5 text-sm text-ink">
           <strong className="font-semibold">{SNAPSHOT_HEADLINE}</strong> {snapshotDetail()}
+          <span className="hidden sm:inline"> Check each figure at its source.</span>
         </p>
       </section>
     );

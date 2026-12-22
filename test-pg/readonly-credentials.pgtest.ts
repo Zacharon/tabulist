@@ -85,6 +85,8 @@ describe('production read-only credentials on Postgres 17', () => {
         'money.summary': { slug },
         'scores.list': { slug },
         'votes.attendance': { slug },
+        'votes.shared': { a: slug, b: 'dana-dunmere' },
+        'states.get': { state: 'ZV' },
         'promises.list': { slug },
         'people.compare': { slugs: [slug, 'dana-dunmere'] },
         'races.get': { seat: 'zv-senate' },

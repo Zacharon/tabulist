@@ -36,6 +36,9 @@ in `packages/core/src/capabilities`):
 | `money.summary` | `smallDollar` `{fecCandidateId, unitemizedIndividualCents, itemizedIndividualCents, totalReceiptsCents, share, coverageEndDate, provenance}` or `null` | FEC candidate summary for its own filing period; `share` is `null` outside [0, 1] or when receipts <= 0; its date can trail `totals.coverageEndDate` |
 | `money.summary` | `outsideSpending` `{supportCents, opposeCents, spenders, itemCount, items}` | `spenders` sums every expenditure per spender and side (largest first); `itemCount` counts all expenditures; `items` lists only the 50 largest |
 | `votes.list` | `items[].byParty[]` `{party, yea, nay, present, notVoting}` | One row per party present, party at the vote date, alphabetical, `Unknown` last; rows sum to `tally` |
+| `votes.shared` | input `a`, `b` (member slugs), optional `chamber`, `congress`; output `sharedVotes`, `agreed`, `rate`, `definition`, `votes[]` | Counts only roll calls where both voted yea or nay; `rate` is `null` when there are none |
+| `states.get` | input `state`; output `senators[]`, `representatives[]`, `hasSenators`, `atLarge` | Members serving now. Places without senators say so with `hasSenators: false` |
+| `states.pairs` | output `items[]` `{state, sharedVotes, agreed, rate}`, `definition` | Every state in state order, never ranked; `sharedVotes` is 0 when a state has fewer than two senators |
 | `votes.attendance` | input `slug`, optional `congress`; output `months[]`, `totals`, `throughMonth` | Month-by-month eligible, missed (not voting) and present for one Congress; `status` keeps "no votes held" and "not yet serving" apart from zero misses; totals equal the Explore `votesEligible` / `missedVoteRate` |
 | `chamber.composition` | empty input; output `chambers[]` `{chamber, seats, members, voting[], nonVoting, vacancies}`, `asOf`, `provenance` | Current composition by party in the documented order; delegates counted apart from the 435; `vacancies` is `null` for a partial roster |
 | `races.list` | input `cycle` (even year), `chamber`, `state`, `person`; output `notice`, `items[]` `{seat, seatUp, incumbents, registrations, activeCandidates, candidatesWithMoneyReports}`, `unplaced[]` (registrations with no seat, as filed), `totals`, `sources` | Seats ordered by state, Senate first, then district; never by money. Counts are FEC registrations (`cn`) for the cycle; a money report is a row in the FEC all-candidates summary. Example: `/api/v1/races.list?input={"state":"GA","chamber":"senate"}` |
@@ -50,7 +53,7 @@ machine-readable contract is generated from the zod schemas at
 
 | Capability | Method | Cache class |
 |---|---|---|
-| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
+| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `votes.shared`, `states.get`, `states.pairs`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
 | `policy.areas`, `frameworks.list`, `explainers.list`, `districts.shape` | GET | reference: `s-maxage=3600, stale-while-revalidate=86400` |
 | `sources.status` | GET | status: `s-maxage=60, stale-while-revalidate=300` |
 | `people.portrait` | GET | binary: see below (`ETag` = sha256; `immutable` only with a matching `v`) |

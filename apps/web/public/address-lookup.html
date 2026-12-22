@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Address lookup</title>
+<p>This page asks the U.S. Census Bureau which House district an address is in. The address box on Tabulist loads it out of sight. It keeps nothing.</p>
+<script>
+// One question, one answer. Only the page that loaded this frame may ask, and only the Census
+// geocoder may be asked: this page's Content-Security-Policy allows scripts from nowhere else.
+(() => {
+  var geocoder = 'https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress?';
+  if (parent === window) return;
+  window.answer = (data) => { parent.postMessage({ data: data }, '*'); };
+  addEventListener('message', (event) => {
+    if (event.source !== parent || typeof event.data !== 'string') return;
+    if (event.data.indexOf(geocoder) !== 0) return;
+    var script = document.createElement('script');
+    script.referrerPolicy = 'no-referrer';
+    script.onerror = () => { parent.postMessage({ failed: true }, '*'); };
+    script.src = event.data + '&callback=answer';
+    document.head.append(script);
+  }, { once: true });
+  parent.postMessage({ ready: true }, '*');
+})();
+</script>
+</html>

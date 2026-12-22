@@ -221,14 +221,15 @@ name in lists of members (component `PortraitThumb`).
 - **Where, and where not.** The member record header, and since 2026-12-16 (owner request) the
   Explore table and phone cards, the Home "Congress at a glance" table and Compare headers. Every row
   in those lists is a member of Congress whose official portrait comes from the same public-domain
-  collection, so no row gains weight others cannot have; a member with no file gets the same empty
-  frame. **Never on race pages**: most challengers have no official photo, so showing only
+  collection, so no row gains weight others cannot have; a member with no file gets the same
+  frame with the words "No photo". **Never on race pages**: most challengers have no official photo, so showing only
   incumbents' photos would tilt those pages.
 - **List size.** `PortraitThumb`: the same 4:5 frame, 1px `--rule` border and `--surface-sunk`
   tile, 32px wide in tables and 48px in cards and Compare headers, `object-fit: contain`, lazy
   loading, the 1x file (`portraitUrl` on every member row). Decorative (`aria-hidden`, empty `alt`):
   the name beside it is the link text, and the member record carries the credit and its source. A
-  member without a file gets the empty tile with no text, so rows stay the same height.
+  member without a file gets the same tile with "No photo" in it: an empty box in the first row of
+  Explore read as a broken image.
 - **Frame.** 4:5, at the left of the eyebrow, name, status and actions; 168px wide from 640px, 104px
   on phones. 1px `--rule` border, square corners, no shadow, `--surface-sunk` behind the image. The
   facts list below uses the full width under it.
@@ -275,7 +276,7 @@ under 2 s with 600 members.
 
 | Component | File | Notes |
 |---|---|---|
-| Site header / footer | `src/components/site-header.tsx`, `nav-links.tsx`, `site-footer.tsx` | Serif wordmark with a teal dot, nav and member search on a 2px ink rule. From 1024px the wordmark and search share the first row and the nav has its own row under them (eight destinations and the search no longer fit one line). Nav is one line from 768px; below that a native `<details>` Menu lists all eight destinations in the page flow (works without JavaScript, closes on navigation and Escape). Search is always visible (its own full-width row on phones) and submits `GET /explore?q=` (the `explore.table` name filter), except on Home below 1024px, where the page's own name search sits directly beneath it. Footer carries data freshness. |
+| Site header / footer | `src/components/site-header.tsx`, `nav-links.tsx`, `site-footer.tsx` | Serif wordmark with a teal dot, nav and member search on a 2px ink rule. From 1024px the wordmark and search share the first row and the nav has its own row under them (five destinations; the rest are in the footer). Nav is one line from 768px; below that a native `<details>` Menu lists them in the page flow (works without JavaScript, closes on navigation and Escape). Search is always visible (its own full-width row on phones) and submits `GET /explore?q=` (the `explore.table` name filter), except on Home below 1024px, where the page's own name search sits directly beneath it. Footer carries data freshness. |
 | Phone fold | `.fold-toggle`, `.fold-label`, `.fold-body` | A checkbox, label and body that fold long controls on phones with no script, so it works before hydration. Explore's filters and the attendance months use it; from 768px the body always shows and the checkbox leaves the tab order. |
 | Navigation progress | `src/components/navigation-progress.tsx` | The 2px accent line described under Motion. Decorative for assistive technology; gives up after 15 seconds. |
 | Member portrait | `src/components/member-portrait.tsx` | 4:5 official portrait (or the neutral tile) floated left of the identity lines in the record header; see "Portraits". |
@@ -371,3 +372,7 @@ JavaScript on the fallback, and would turn a missing member's 404 into a 200.
 | 2026-12-16 | Owner request: Wikipedia lead photos beside state officeholders in the directory, each with a credit line (author, licence, file page); no photos on candidate, filing or election rows; served same-origin through `/directory/photo/<person>` | Every officeholder row gets the same frame, empty when no free photo exists, so a photo adds no weight. Candidate rows stay without photos for the reason in A84. A same-origin route keeps `img-src 'self'` and sends no reader request to Wikimedia. |
 | 2026-12-16 | The directory opens on a state chooser ("Officials by state") instead of the first page of 70,641 records | A reader looking for one person starts from their state; the unfiltered first page was an arbitrary slice. |
 | 2026-12-16 | Easier navigation on a member record: figure labels link to their sections, a "Jump to" list ends the header from 1024px, Source records fold below 1024px; "State and local" joins the main nav, which takes its own masthead row from 1024px | The record runs to many screens and its section links sat below the full Source records panel. The state and local directory had no place in the main navigation. |
+| 2026-12-21 | Home opens with the address box, then one finding with its evidence drawn as one mark per vote; the search box, preview table and Capitol drawing leave the first screen | Owner request: a person types an address and sees their members. One clear first thing to look at replaces two search boxes and an alphabetical table. |
+| 2026-12-21 | A list-size portrait tile with no file says "No photo"; a vacant seat's tile stays empty | Representative Begich, first in the default Explore order, showed an empty box that looked broken. |
+| 2026-12-21 | Agreement marks (same way, opposite ways) use ink and paper, never party or vote colors | Agreement is not good or bad, and two senators of one party must not look different from two of different parties. |
+| 2026-12-21 | Main nav cut to five: Explore, Compare, Races, State and local, Sources; the rest moved to the footer. The beta notice is one line | Eight links and a four-line notice pushed the page down on every phone screen. |

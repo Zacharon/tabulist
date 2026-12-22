@@ -39,6 +39,8 @@ export const DEMO_DETAIL =
 export const SNAPSHOT_HEADLINE = 'Public beta.';
 export function snapshotDetail(at: string = SNAPSHOT_AT): string {
   const day = /^\d{4}-\d{2}-\d{2}/.exec(at)?.[0];
-  const loaded = day ? `were last loaded on ${day} (UTC)` : 'are loaded when the site is built';
-  return `Congressional records from official public sources ${loaded}. State and local records have a separate source date. Check each figure at its source before relying on it.`;
+  return day ? `Records loaded ${day} (UTC).` : 'Records are loaded when the site is built.';
 }
+/** The rest of the notice, in the footer, so the line at the top of every page stays one line. */
+export const SNAPSHOT_NOTE =
+  'Congressional records come from official public sources. State and local records have a separate source date. Check each figure at its source before relying on it.';

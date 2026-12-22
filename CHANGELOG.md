@@ -9,6 +9,11 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- Find your members by address: type a street address, ZIP code or state on the home page and get
+  your two senators and House member on one page. The address goes from your browser to the U.S.
+  Census Bureau only.
+- State and district pages, each led by how often the state's two senators voted alike, with every
+  vote behind the number, a CSV and a share card.
 - The public site is a static copy of the snapshot on Cloudflare Pages (`pnpm static:build`,
   [DEPLOY_CLOUDFLARE_STATIC.md](docs/DEPLOY_CLOUDFLARE_STATIC.md)), so page views use no quota.
   `refresh-site.yml` can rebuild and upload it daily once the owner adds a Cloudflare token.

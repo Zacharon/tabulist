@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { Boundary } from '@/components/boundary';
-import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
+import { DEMO_BUILD, SNAPSHOT_BUILD, SNAPSHOT_NOTE, STATIC_BUILD } from '@/lib/demo';
 import { formatDate } from '@/lib/format';
 import { PUBLIC_API } from '@/lib/site';
 import { read } from '@/server/capabilities';
@@ -15,6 +15,13 @@ export function SiteFooter() {
             A non-partisan record of public data. Every number links to its source; every score
             names who made it and how.
           </p>
+          {SNAPSHOT_BUILD && <p>{SNAPSHOT_NOTE}</p>}
+          {!DEMO_BUILD && (
+            <p>
+              This product uses the Census Bureau Data API but is not endorsed or certified by the
+              Census Bureau.
+            </p>
+          )}
           <Boundary fallback={null}>
             <Freshness />
           </Boundary>
@@ -41,6 +48,11 @@ export function SiteFooter() {
                 </Link>
               </li>
             )}
+            <li>
+              <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/policy">
+                Policy areas
+              </Link>
+            </li>
             <li>
               <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/sources">
                 Sources and coverage

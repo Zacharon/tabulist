@@ -55,10 +55,14 @@ describe('demo-data banner', () => {
   });
 
   it('says the snapshot records are real, when they were loaded, and to check the source', async () => {
-    const { SNAPSHOT_HEADLINE, snapshotDetail } = await demoModule(undefined, '1');
+    const { SNAPSHOT_HEADLINE, SNAPSHOT_NOTE, snapshotDetail } = await demoModule(undefined, '1');
     expect(SNAPSHOT_HEADLINE).toBe('Public beta.');
-    expect(snapshotDetail('2026-12-14T09:30:00.000Z')).toContain('last loaded on 2026-12-14 (UTC)');
-    expect(snapshotDetail('2026-12-14T09:30:00.000Z')).toContain('official public sources');
+    expect(snapshotDetail('2026-12-14T09:30:00.000Z')).toBe('Records loaded 2026-12-14 (UTC).');
+    // One line on a 375px phone at 14px, headline included.
+    expect(`${SNAPSHOT_HEADLINE} ${snapshotDetail('2026-12-14')}`.length).toBeLessThan(50);
+    expect(SNAPSHOT_NOTE).toContain('official public sources');
+    expect(SNAPSHOT_NOTE).toContain('Check each figure at its source');
+    expect(source('src/components/site-footer.tsx')).toContain('{SNAPSHOT_NOTE}');
     expect(snapshotDetail('')).toContain('loaded when the site is built');
     expect(snapshotDetail('')).not.toContain('invented');
   });
