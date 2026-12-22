@@ -91,12 +91,18 @@ Restoring any of these needs a server or a data service.
 ## Refreshing the data
 
 Run the commands above again, or let `.github/workflows/refresh-site.yml` do it every day at 10:17
-UTC. It builds from the official sources on a GitHub runner, uploads to Cloudflare Pages and checks
-the live pages, API and MCP server. A failed build uploads nothing. It is off until the owner:
+UTC. It builds from the official sources on a GitHub runner, serves the new copy there and checks it
+(`scripts/static/check.ts`), uploads it to Cloudflare Pages and runs the same checks on the live site.
+One of them compares the load date, so a site that still serves the old copy fails the run. A failed
+build uploads nothing. It is off until the owner:
 
 1. Creates a Cloudflare API token with one permission, Account > Cloudflare Pages > Edit.
 2. Adds the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the variable
    `CIVIC_SNAPSHOT_REFRESH` = `true`.
+
+**Trial run.** Actions > Refresh the public site > Run workflow, with "Upload" left off, does
+everything except the upload. It needs no secret and works from any branch:
+`gh workflow run refresh-site.yml --ref <branch>`.
 
 Who counts as a current member is fixed when the copy is built. The copy online keeps showing the
 last Congress after January 3 until a new one is uploaded, and the export refuses an older archive
