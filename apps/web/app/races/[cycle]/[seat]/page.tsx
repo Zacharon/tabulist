@@ -301,7 +301,7 @@ function RaceResult({
               : race.incumbents.length > 0
                 ? 'Not the member whose term is up.'
                 : ''}
-          {houseResult ? (
+          {houseResult && !DEMO_BUILD ? (
             <>
               {' '}
               From the Clerk of the House’s unofficial list, dated{' '}
@@ -318,7 +318,9 @@ function RaceResult({
     <p className="mt-6 text-lg" data-winner="">
       {race.seat.chamber === 'senate'
         ? 'There is no official list of Senate winners on file, so this page cannot say who won.'
-        : 'The Clerk of the House’s list on file names no winner for this seat.'}
+        : DEMO_BUILD
+          ? 'The demo list names no winner for this seat.'
+          : 'The Clerk of the House’s list on file names no winner for this seat.'}
     </p>
   );
 }

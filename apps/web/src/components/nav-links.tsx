@@ -4,14 +4,17 @@ import { Menu } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
+import { DEMO_BUILD } from '@/lib/demo';
 
-const LINKS = [
+const ALL_LINKS = [
   { href: '/explore', label: 'Explore' },
   { href: '/compare', label: 'Compare' },
   { href: '/races', label: 'Races' },
   { href: '/directory', label: 'State and local' },
   { href: '/sources', label: 'Sources' },
 ] as const;
+// The demo has no state and local records, and its directory answers 404.
+const LINKS = ALL_LINKS.filter((l) => !(DEMO_BUILD && l.href === '/directory'));
 
 /**
  * One line from 768px. Below that, a native <details> menu shows every destination at once and works before hydration and without JavaScript.

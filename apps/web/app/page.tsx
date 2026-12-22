@@ -74,7 +74,7 @@ export default async function HomePage() {
           )}
           <p className="mt-2">
             <a className="link inline-flex min-h-11 items-center" href="#states">
-              Choose your state instead
+              {DEMO_BUILD ? 'Choose a state' : 'Choose your state instead'}
             </a>
           </p>
         </section>
