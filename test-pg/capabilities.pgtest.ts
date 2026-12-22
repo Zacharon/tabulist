@@ -101,6 +101,13 @@ beforeAll(async () => {
       { slug: 'jules-kindlewood' },
       { slug: 'cornelius-oakhurst' },
     ],
+    'votes.shared': [
+      { a, b },
+      { a, b, chamber: 'house', congress: 119 },
+    ],
+    'votes.record': [{ slug: a }, { slug: b, congress: 119 }],
+    'states.get': [{ state: 'ZV' }],
+    'states.pairs': [{}],
     'chamber.composition': [{}],
     'scores.list': [{ slug: a }, { slug: c }],
     'promises.list': [{ slug: withPromises }, { slug: withPromises, status: 'kept' }],
