@@ -1,0 +1,119 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * The address box: a typed address goes from the browser to the Census geocoder and nowhere
+ * else. The geocoder is answered here, so these tests never touch the network. The seed's
+ * states are fictional, so a real district has no page: only where the box leads is checked.
+ */
+const ADDRESS = '2 E Main St, Madison, WI';
+const GEOCODER = /^https:\/\/geocoding\.geo\.census\.gov\//;
+const LAYER = '119th Congressional Districts';
+
+const box = (page: Page) => page.getByLabel('Your street address, or a ZIP code');
+const status = (page: Page) => page.locator('[data-finder-status]');
+
+async function open(page: Page) {
+  await page.goto('/');
+  await expect(page.locator('form[data-finder][data-ready]')).toBeVisible();
+}
+
+async function find(page: Page, typed: string) {
+  await box(page).fill(typed);
+  await page.getByRole('button', { name: 'Find my members' }).click();
+}
+
+/** Answers the geocoder with one match per district, and records what every request carried. */
+async function census(page: Page, geoids: string[] | null) {
+  const asked: string[] = [];
+  const elsewhere: string[] = [];
+  page.on('request', (request) => {
+    if (GEOCODER.test(request.url())) return;
+    elsewhere.push(`${request.url()} ${request.postData() ?? ''}`);
+  });
+  await page.route(GEOCODER, async (route) => {
+    asked.push(route.request().url());
+    if (!geoids) return route.abort();
+    const addressMatches = geoids.map((GEOID) => ({ geographies: { [LAYER]: [{ GEOID }] } }));
+    await route.fulfill({
+      contentType: 'text/javascript',
+      body: `answer(${JSON.stringify({ result: { addressMatches } })})`,
+    });
+  });
+  return { asked, elsewhere };
+}
+
+test('an address leads to its district, and only the Census Bureau is told the address', async ({
+  page,
+}) => {
+  const { asked, elsewhere } = await census(page, ['5502']);
+  await open(page);
+  // Without a name the field can never be put in a URL, even if the script were lost.
+  await expect(box(page)).not.toHaveAttribute('name');
+  await expect(page.locator('form[data-finder]')).toContainText(
+    'Your address goes from your browser straight to the U.S. Census Bureau',
+  );
+  await find(page, ADDRESS);
+  await expect(page).toHaveURL(/\/district\/wi-2$/);
+  expect(asked).toHaveLength(1);
+  expect(new URL(asked[0] as string).searchParams.get('address')).toBe(ADDRESS);
+  expect(elsewhere.length).toBeGreaterThan(0);
+  for (const request of elsewhere) expect(decodeURIComponent(request)).not.toMatch(/Main.St/i);
+  await page.goBack();
+  await expect(box(page)).toHaveValue('');
+});
+
+test('an unknown address, a silent service and an empty box are explained in place', async ({
+  page,
+}) => {
+  await census(page, []);
+  await open(page);
+  await find(page, '');
+  await expect(status(page)).toContainText('Type your street address, such as');
+  await expect(box(page)).toHaveAttribute('aria-invalid', 'true');
+  await expect(box(page)).toBeFocused();
+  await find(page, '99999 Nowhere Rd, Madison, WI');
+  await expect(status(page)).toContainText('The Census Bureau does not know that address');
+  await expect(page).toHaveURL(/\/$/);
+
+  await page.unroute(GEOCODER);
+  await census(page, null);
+  await find(page, ADDRESS);
+  await expect(status(page)).toContainText('did not answer');
+  await expect(box(page)).toHaveValue(ADDRESS);
+});
+
+test('a split ZIP code offers its districts, and the ZIP code is never sent', async ({ page }) => {
+  const { asked, elsewhere } = await census(page, ['5502']);
+  await open(page);
+  await find(page, '53543');
+  await expect(status(page)).toContainText('ZIP code 53543 is split between 2 House districts');
+  const choices = status(page).getByRole('link');
+  await expect(choices).toHaveCount(2);
+  expect(await choices.evaluateAll((all) => all.map((a) => a.getAttribute('href')))).toEqual([
+    '/district/wi-2',
+    '/district/wi-3',
+  ]);
+  // A state with one House seat has no district to choose.
+  await find(page, '99501');
+  await expect(page).toHaveURL(/\/state\/ak$/);
+  expect(asked).toEqual([]);
+  expect(elsewhere.filter((r) => /53543|99501/.test(r))).toEqual([]);
+});
+
+test('without scripts the box says so and the states still lead to every member', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  try {
+    const page = await context.newPage();
+    await page.goto('/');
+    await expect(page.locator('form[data-finder] noscript p')).toBeVisible();
+    await page.locator('a.state-tile[href="/state/zv"]').click();
+    await expect(page).toHaveURL(/\/state\/zv$/);
+    const members = page.locator('main a[href^="/people/"]');
+    expect(await members.count()).toBeGreaterThanOrEqual(3);
+  } finally {
+    await context.close();
+  }
+});

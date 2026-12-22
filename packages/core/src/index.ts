@@ -42,6 +42,7 @@ export * from './capabilities/races';
 export * from './capabilities/registry';
 export * from './capabilities/scores';
 export * from './capabilities/sources';
+export * from './capabilities/states';
 export * from './capabilities/votes';
 export * from './capability';
 export * from './contracts/ingest';
@@ -54,7 +55,7 @@ export * from './frameworks/spec';
 export * from './glance/text';
 export { formatFecName } from './races/name';
 export { REGISTRATION_NOTICE } from './races/notice';
-export { placeRow, SINGLE_SEAT_STATES } from './races/placement';
+export { HOUSE_SEATS, placeRow, SINGLE_SEAT_STATES } from './races/placement';
 export {
   compareSeats,
   parseSeatKey,

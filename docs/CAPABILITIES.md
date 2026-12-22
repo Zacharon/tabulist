@@ -43,6 +43,9 @@ The [state and local directory](DIRECTORY.md) is a separate dated publication.
 | `races.get@1` | read | Race page (`/races/<cycle>/<seat>`) | `GET /api/v1/races.get`, MCP `races_get` |
 | `money.summary@1` | read | Profile → Money | `GET /api/v1/money.summary`, MCP `money_summary` |
 | `votes.list@1` | read | Profile → Votes, Policy page (roll calls with "How each party voted") | `GET /api/v1/votes.list`, MCP `votes_list` |
+| `votes.shared@1` | read | State page → How often the two senators voted alike, share card, CSV | `GET /api/v1/votes.shared`, MCP `votes_shared` |
+| `states.get@1` | read | State and district pages (who represents a place) | `GET /api/v1/states.get`, MCP `states_get` |
+| `states.pairs@1` | read | Home (the leading finding and the state squares) | `GET /api/v1/states.pairs`, MCP `states_pairs` |
 | `votes.attendance@1` | read | Profile → Votes → Attendance by month (strip and table) | `GET /api/v1/votes.attendance`, MCP `votes_attendance` |
 | `chamber.composition@1` | read | Home → Who serves now (House and Senate seat chart) | `GET /api/v1/chamber.composition`, MCP `chamber_composition` |
 | `scores.list@1` | read | Profile → Scores | `GET /api/v1/scores.list`, MCP `scores_list` |
@@ -120,10 +123,26 @@ same two capabilities with the same inputs.
 `frameworks.evaluate` is stateless: the framework spec travels in the request
 (or URL for the UI), so no stored user data exists.
 
-The Home member finder submits ordinary GET filters to Explore. State, district
-and chamber use `explore.table` and `explore.facets`; there is no location lookup,
-address collection or new private state. District zero means an at-large House
-seat. A state-and-district result includes that state's senators.
+### Find by address and the state page (2026-12-21)
+
+The address box on Home takes a street address, a ZIP code or a state and opens
+`/district/<state>-<district>` or `/state/<code>`. The server has no part in it
+(DECISIONS A108):
+
+- **ZIP code or state**: looked up in the browser, in `public/zip-districts.txt` (Census
+  relationship file, written by `scripts/zip-districts.ts`). A ZIP in more than one district
+  lists each one and asks for the street address.
+- **Street address**: sent by the browser to the U.S. Census geocoder and nowhere else, from
+  `public/address-lookup.html`, a sandboxed frame with its own content policy. The site never
+  receives, stores or logs it, and it is never put in a page address. The line under the box
+  says where it goes. The list and the lookup both name the 119th Congress and stop with a plain
+  message once a newer Congress sits, until the file is made again.
+
+`states.get` returns the senators and House members serving a state now. `votes.shared` takes
+two member slugs and counts the roll calls where both voted yea or nay, and how many of those
+they voted the same way; `definition` says so in words. `states.pairs` is the same count
+for every state's two senators, in state order and never by size. All three are anonymous public
+reads with strict schemas and no writes.
 
 `people.glance` accepts a person slug and returns deterministic sentences, typed
 facts, source provenance and drilldown links from the existing core capabilities.

@@ -20,6 +20,7 @@ import { promisesList } from './promises';
 import { racesGet, racesList } from './races';
 import { scoresList } from './scores';
 import { sourcesStatus } from './sources';
+import { statesGet, statesPairs, votesShared } from './states';
 import { votesList } from './votes';
 
 /**
@@ -43,6 +44,9 @@ export const registry = {
   'money.summary': moneySummary,
   'votes.list': votesList,
   'votes.attendance': votesAttendance,
+  'votes.shared': votesShared,
+  'states.get': statesGet,
+  'states.pairs': statesPairs,
   'chamber.composition': chamberComposition,
   'scores.list': scoresList,
   'promises.list': promisesList,

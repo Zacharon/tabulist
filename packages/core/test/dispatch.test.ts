@@ -40,8 +40,11 @@ describe('registry', () => {
       'races.list',
       'scores.list',
       'sources.status',
+      'states.get',
+      'states.pairs',
       'votes.attendance',
       'votes.list',
+      'votes.shared',
     ]);
     expect(exposed.every((c) => c.kind === 'read')).toBe(true);
     expect(isCapabilityName('ingest.run')).toBe(false);

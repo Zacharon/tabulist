@@ -3,9 +3,10 @@ import { expect, test } from '@playwright/test';
 // The essential human workflow, with no AI anywhere in the loop:
 // search → explore filter and sort → profile → compare → framework evaluate.
 test('search, explore, profile, compare and evaluate a framework', async ({ page }) => {
-  await page.goto('/');
-  await page.getByLabel('Find a member of Congress').fill('Ashvale');
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.goto('/races');
+  const search = page.getByRole('searchbox', { name: 'Search members by name' });
+  await search.fill('Ashvale');
+  await search.press('Enter');
 
   await expect(page).toHaveURL(/\/explore\?q=Ashvale/);
   const table = page.getByRole('region', { name: /members of Congress/i });
@@ -60,10 +61,7 @@ test('search, explore, profile, compare and evaluate a framework', async ({ page
   await expect(page.getByRole('heading', { name: 'How often they voted alike' })).toBeVisible();
 
   // Frameworks: evaluate a published framework; the neutrality note is always there.
-  await page
-    .getByRole('navigation', { name: 'Main' })
-    .getByRole('link', { name: 'Frameworks' })
-    .click();
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Frameworks' }).click();
   await expect(page.getByText('This is one framework’s view, not a neutral score.')).toBeVisible();
   await page
     .getByRole('link', { name: /^Evaluate/ })

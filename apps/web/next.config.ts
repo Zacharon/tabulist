@@ -24,6 +24,25 @@ const contentSecurityPolicy = [
   ...(isDev ? [] : ['upgrade-insecure-requests']),
 ].join('; ');
 
+/**
+ * The address box's frame (public/address-lookup.html) may load one script from elsewhere: the
+ * Census geocoder's answer. Nothing else on the site may, and only this site may frame it.
+ */
+const addressFrameHeaders = [
+  {
+    key: 'Content-Security-Policy',
+    value: [
+      "default-src 'none'",
+      "script-src 'unsafe-inline' https://geocoding.geo.census.gov",
+      "base-uri 'none'",
+      "form-action 'none'",
+      "frame-ancestors 'self'",
+    ].join('; '),
+  },
+  { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+  { key: 'Referrer-Policy', value: 'no-referrer' },
+];
+
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
@@ -43,13 +62,18 @@ const config: NextConfig = {
   // Native/WASM database drivers stay as runtime requires on the server.
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   // The demo or snapshot build's bundled database (scripts/site/bundle.ts); absent in normal builds.
-  outputFileTracingIncludes: { '/**': ['./bundle-db.tar.gz', './bundle-db.json'] },
+  outputFileTracingIncludes: {
+    '/**': ['./bundle-db.tar.gz', './bundle-db.json'],
+    '/state/[code]/card.png': ['./node_modules/@fontsource/*/files/*-latin-*-normal.woff'],
+  },
   poweredByHeader: false,
   // The repo's AGENTS.md / CLAUDE.md are the agent instructions; don't generate another.
   agentRules: false,
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // After the general rule, so these win. The static copy reads both by position and source.
+      { source: '/address-lookup.html', headers: addressFrameHeaders },
       // Bundled-data builds only: let Vercel's CDN reuse full page loads (A102, A103).
       ...cdnCacheHeaderRules(process.env),
     ];

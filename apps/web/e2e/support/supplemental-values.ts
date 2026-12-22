@@ -10,6 +10,7 @@ import {
   ordinal,
   seatLabel,
 } from '../../src/lib/format';
+import { ENOUGH_VOTES } from '../../src/lib/state-finding';
 
 type Json = Record<string, unknown>;
 export type Agreed = <T>(name: string, input: Json) => Promise<T>;
@@ -472,81 +473,50 @@ export async function checkSources(page: Page, baseUrl: string, agreed: Agreed) 
 
 export async function checkHome(page: Page, baseUrl: string, agreed: Agreed) {
   await page.goto(baseUrl);
-  const table = await agreed<CapabilityOutput<'explore.table'>>('explore.table', { limit: 4 });
-  const facets = await agreed<CapabilityOutput<'explore.facets'>>('explore.facets', {});
-  const status = await agreed<CapabilityOutput<'sources.status'>>('sources.status', {});
-  const areas = await agreed<CapabilityOutput<'policy.areas'>>('policy.areas', {});
-  const frameworks = await agreed<CapabilityOutput<'frameworks.list'>>('frameworks.list', {});
-  expect(await raw(page.locator('[data-areas]'))).toBe(areas.items.length);
-  await expect(page.locator('[data-areas]')).toHaveText(String(areas.items.length));
-  if (table.scorecardColumns.length > 0) {
-    expect(await raw(page.locator('[data-scorecards]'))).toBe(table.scorecardColumns.length);
-    await expect(page.locator('[data-scorecards]')).toHaveText(
-      String(table.scorecardColumns.length),
-    );
-  }
-  if (frameworks.items.length > 0) {
-    expect(await raw(page.locator('[data-frameworks]'))).toBe(frameworks.items.length);
-    await expect(page.locator('[data-frameworks]')).toHaveText(String(frameworks.items.length));
-  }
+  const pairs = await agreed<CapabilityOutput<'states.pairs'>>('states.pairs', {});
   const composition = await agreed<CapabilityOutput<'chamber.composition'>>(
     'chamber.composition',
     {},
   );
+  // Every state with a pair has one square, showing its rate, or its count when that is small.
+  const tiles = page.locator('[data-state-agreement] a[data-state]');
+  expect(
+    (await tiles.evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-state')))).toSorted(),
+  ).toEqual(pairs.items.map((p) => p.state).toSorted());
+  for (const pair of pairs.items) {
+    const tile = page.locator(`[data-state-agreement] a[data-state="${pair.state}"]`);
+    await expect(tile).toHaveAttribute('href', `/state/${pair.state.toLowerCase()}`);
+    await expect(tile.locator('.num')).toHaveText(
+      pair.sharedVotes >= ENOUGH_VOTES
+        ? (formatShare(pair.rate) ?? '')
+        : (formatNumber(pair.sharedVotes) ?? ''),
+    );
+  }
+  // The leading sentence is the pair that agreed least, and it matches votes.shared exactly.
+  const lead = pairs.items
+    .filter((p) => p.sharedVotes >= ENOUGH_VOTES)
+    .toSorted((a, b) => (a.rate ?? 1) - (b.rate ?? 1) || a.state.localeCompare(b.state))[0];
+  const finding = page.locator('section[data-finding]');
+  await expect(finding).toHaveCount(lead ? 1 : 0);
+  if (lead) {
+    const [a, b] = lead.senators;
+    if (!a || !b) throw new Error('a senate pair needs two senators');
+    const shared = await agreed<CapabilityOutput<'votes.shared'>>('votes.shared', {
+      a: a.slug,
+      b: b.slug,
+    });
+    expect([shared.agreed, shared.sharedVotes]).toEqual([lead.agreed, lead.sharedVotes]);
+    await expect(finding).toHaveAttribute('data-finding', lead.state);
+    await expect(finding).toHaveAttribute('data-agreed', String(shared.agreed));
+    await expect(finding).toHaveAttribute('data-shared', String(shared.sharedVotes));
+  }
   expect(await keyed(page.locator('figure[data-chamber]'), 'data-chamber')).toEqual(
     composition.chambers.map((b) => [
       b.chamber,
       [b.seats, b.members, b.voting.map((p) => [p.party, p.count]), b.nonVoting.total, b.vacancies],
     ]),
   );
-  expect(await raw(page.locator('[data-facet="current"]'))).toBe(facets.scopes.current);
-  await expect(page.locator('[data-facet="current"]')).toHaveText(
-    formatNumber(facets.scopes.current) ?? '',
-  );
-  expect(await raw(page.locator('[data-total]'))).toBe(table.total);
-  await expect(page.locator('[data-total]')).toHaveText(formatNumber(table.total) ?? '');
-  expect(
-    await page
-      .locator('tbody tr[data-slug]')
-      .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-slug'))),
-  ).toEqual(table.rows.map((r) => r.slug));
-  for (const row of table.rows) {
-    const tr = page.locator(`tbody tr[data-slug="${row.slug}"]`);
-    await expect(tr.locator('th a')).toHaveText(row.fullName);
-    for (const [column, value, display] of [
-      ['total', row.totalReceiptsCents, formatCents(row.totalReceiptsCents, { compact: true })],
-      ['pac', row.pacShare, formatShare(row.pacShare)],
-      ['missed', row.missedVoteRate, formatShare(row.missedVoteRate)],
-    ] as const) {
-      const cell = tr.locator(`[data-column="${column}"]`);
-      expect(await raw(cell)).toEqual(value);
-      await expect(cell).toHaveText(display ?? 'No data');
-    }
-  }
-  expect(await keyed(page.locator('[data-source]'), 'data-source')).toEqual(
-    status.sources.map((s) => [
-      s.id,
-      [s.lastSuccess?.finishedAt ?? s.lastSuccess?.startedAt ?? null, s.lastRun?.status ?? null],
-    ]),
-  );
-  for (const source of status.sources) {
-    const item = page.locator(`[data-source="${source.id}"]`);
-    await text(item, source.name);
-    await text(
-      item,
-      source.lastSuccess
-        ? `Last loaded ${formatDate(source.lastSuccess.finishedAt ?? source.lastSuccess.startedAt)}`
-        : 'Not loaded yet',
-    );
-    if (source.lastRun && source.lastRun.status !== 'succeeded')
-      await text(item, `Latest run ${source.lastRun.status}`);
-  }
-  expect(await raw(page.locator('[data-coverage]'))).toBe(status.coverage.industryCoding.coverage);
-  await text(
-    page.locator('[data-coverage]'),
-    formatShare(status.coverage.industryCoding.coverage) ?? 'No PAC data yet',
-  );
-  return { table, facets, status };
+  return { pairs, composition };
 }
 
 export async function checkPolicy(page: Page, baseUrl: string, agreed: Agreed) {
