@@ -59,18 +59,20 @@ Both builds:
 ## What the snapshot build does
 
 1. Refuses database URLs and removes any earlier archive.
-2. Runs `pnpm ingest all --migrate` into a fresh PGlite directory (`.pglite/bundle-build`).
-   `scripts/snapshot/scope.ts` picks the Congress and FEC cycle. A new Congress (the 120th opens
-   2027-01-03) is loaded once Voteview lists a roll call from each chamber; until then the build
-   stops, so the copy online keeps showing the last one. The new cycle is loaded from May 1, after the first quarterly reports.
-   `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin either; pinning the Congress builds without
-   that check. The floors count both chambers' votes in the seated (or pinned) Congress, for
-   `--from-db` too.
-3. Refuses to publish unless every source's latest run succeeded and each core table meets its
+2. Runs every ingest source into a fresh PGlite directory (`.pglite/bundle-build`), for the
+   Congress in office **and the one before it**, older first (DECISIONS A113).
+   `scripts/snapshot/scope.ts` makes the list. From January 3 until March 1 of a new Congress its
+   votes and bills are loaded only once published, and the build goes ahead without them. Each
+   Congress brings the FEC cycle that ends in it; the newest cycle is loaded from May 1 of its first
+   year, after the first quarterly reports. `SNAPSHOT_CONGRESS` / `SNAPSHOT_CYCLE` pin the newer of
+   each.
+3. Refuses to publish unless every required step's latest run succeeded and each core table meets its
    floor (`scripts/snapshot/floors.ts`). A fresh database has no earlier load for the ingest
    shrink guard to compare with, so the floors catch an obviously truncated upstream file.
-   One floor counts members in office: every term ends with its Congress, so a build made on
-   January 3 before congress-legislators lists the new terms is refused and the last copy stays.
+   The previous Congress has floors of its own, so a build cannot publish without its history.
+   Another floor counts members in office. When congress-legislators has not listed the new terms
+   yet, the site shows the old Congress's last day for up to 14 days and says so (A116); after that
+   the build is refused.
 4. Deletes the 450x550 portraits (about 80 MiB; pages use the 225x275 file without them), runs
    `VACUUM FULL`, and checkpoints.
 5. Copies the directory without the WAL segments that are no longer needed (PGlite keeps every
@@ -82,7 +84,8 @@ Any failure exits non-zero, the Vercel build fails, and Vercel keeps serving the
 deployment. The build holds no credentials: every source is public and needs no key.
 
 `pnpm snapshot:build --from-db .pglite/live` packs a copy of a database already loaded with
-`pnpm ingest all` instead of running the ingest (for a local check); the same checks apply.
+`pnpm ingest` instead of running the ingest (for a local check); the same checks apply, so it needs
+both Congresses and their cycles (`pnpm ingest voteview --congress 118`, and so on).
 
 ### Measured 2026-12-14 (local, Windows, other jobs running)
 

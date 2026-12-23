@@ -41,7 +41,7 @@ Connect page and in the agent card.
 | `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
 | Portraits | Saved files |
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
-| Profile votes by policy area and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
+| Profile votes by policy area, Congress and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
 Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/api/v1/*`, `/mcp` and
 `/a2a` once they are open.
@@ -60,6 +60,10 @@ holds both numbers and guards them twice:
 
 Every export prints the count and what the files are. The copy built on 2026-12-22 had 16,942 files,
 so there was room for 3,058 more.
+
+A second Congress adds about one record file per member who served only in the older one (82 for the
+118th and 119th). They have a page already. Vote records are shared files:
+`/data/v1/votes.txt` was 1.6 MB for 1,739 roll calls.
 
 Most files are pages of former members, one each since 1789, so one more file per member would not
 fit. Put new per-member data in shared files, as `/data/v1/former/` does. If room runs short, start
@@ -120,6 +124,6 @@ build uploads nothing. It is off until the owner:
 everything except the upload. It needs no secret and works from any branch:
 `gh workflow run refresh-site.yml --ref <branch>`.
 
-Who counts as a current member is fixed when the copy is built. The copy online keeps showing the
-last Congress after January 3 until a new one is uploaded, and the export refuses an older archive
-that would show almost nobody in office.
+Who counts as a current member is fixed when the copy is built, so an older archive cannot be exported
+long after January 3: it would show almost nobody in office. A new build works from January 3 itself
+(DECISIONS A113, A116).
