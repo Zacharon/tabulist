@@ -54,6 +54,13 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
   const [columns, empty] = partition(allColumns(scorecards), (c) =>
     people.some((p) => !['null', '[]'].includes(metricValue(c, p))),
   );
+  // Stated once in the Votes heading when everyone's figures share a Congress, else in each cell.
+  const congresses = new Set(people.map((p) => p.votesCongress).filter((c) => c !== null));
+  const votesCongress = congresses.size === 1 ? ([...congresses][0] ?? null) : null;
+  const groupLabel = (group: { id: string; label: string }) =>
+    group.id === 'votes' && votesCongress !== null
+      ? `${group.label}, ${congressName(votesCongress)}`
+      : group.label;
   const single = ids.length === 1 && ids[0] ? await profileName(ids[0]) : null;
   const home = full.find((p) => p.senators.some((s) => s.slug === ids[0]));
   const partner = home?.senators.find((s) => s.slug !== ids[0]);
@@ -166,9 +173,10 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
           <ComparePhone
             people={comparison.people}
             ids={shown}
+            votesCongress={votesCongress}
             groups={COLUMN_GROUPS.map((group) => ({
               id: group.id,
-              label: group.label,
+              label: groupLabel(group),
               rows: columns.filter((c) => c.group === group.id),
             }))}
           />
@@ -229,7 +237,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
                         colSpan={comparison.people.length + 1}
                         className="sticky left-0 border-b border-rule bg-paper px-4 pt-7 pb-2 text-left text-base font-semibold"
                       >
-                        {group.label}
+                        {groupLabel(group)}
                       </th>
                     </tr>
                     {rows.map((c) => (
@@ -253,7 +261,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
                             data-column={c.id}
                             data-value={metricValue(c, p)}
                           >
-                            <MetricCell column={c} row={p} />
+                            <MetricCell column={c} row={p} votesCongress={votesCongress} />
                           </td>
                         ))}
                       </tr>
@@ -418,9 +426,11 @@ function ComparePhone({
   people,
   ids,
   groups,
+  votesCongress,
 }: {
   people: ComparedPerson[];
   ids: string[];
+  votesCongress: number | null;
   groups: { id: string; label: string; rows: ColumnDef[] }[];
 }) {
   const columnsStyle = {
@@ -488,7 +498,7 @@ function ComparePhone({
                   {people.map((p) => (
                     <dd key={p.slug} className="cmp-value min-w-0 text-sm break-words">
                       <span className="sr-only">{p.fullName}: </span>
-                      <MetricCell column={c} row={p} />
+                      <MetricCell column={c} row={p} votesCongress={votesCongress} />
                     </dd>
                   ))}
                 </div>
