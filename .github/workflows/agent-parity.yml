@@ -5,8 +5,10 @@ name: Agent parity
 # No network beyond installing packages; the database is an in-process PGlite seeded with
 # the fictional dev dataset.
 
+# Once per change: a branch is tested through its pull request, main on every push.
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:

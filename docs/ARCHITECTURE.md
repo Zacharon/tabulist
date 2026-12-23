@@ -205,7 +205,7 @@ tabular figures; every chart states its source and as-of date.
 | Secrets | API keys (Congress.gov, FEC, OpenStates) only via env; `.env*` gitignored; secret scan in CI. | 067 |
 | Health | `/api/health` (readiness) checks DB round-trip, latest ingest run age per source and the rate-limit identity; `/api/live` (liveness) touches nothing. | 056, 057 |
 | Logging | Structured JSON logs (pino) with request id / run id; no PII beyond public-official data. | 059, 066 |
-| CI | Lint, typecheck, unit + integration tests (PGlite), build, dependency audit and the Postgres 17 suite (`pnpm test:pg`) on every push. | 006, 108, 028, 081 |
+| CI | Lint, typecheck, unit + integration tests (PGlite), build, dependency audit and the Postgres 17 suite (`pnpm test:pg`) on every pull request and every push to `main`. The secret scan runs on every push to any branch. | 006, 108, 028, 081 |
 
 Write access in v1 is limited to operators (ingest CLI) and git-reviewed curated
 data, so OAuth/JWT/CSRF items are N/A until an account feature exists (recorded with
