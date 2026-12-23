@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { IngestScope, SourceId } from '@civic-ledger/core';
-import { createDb, type Db, type DbHandle } from '@civic-ledger/db';
-import { runMigrations } from '@civic-ledger/db/migrate';
+import type { Db, DbHandle } from '@civic-ledger/db';
+import { migratedDb } from '@civic-ledger/db/testing';
 import { sql } from 'drizzle-orm';
 import { ADAPTERS } from '../src/adapters/registry';
 import { silentLogger } from '../src/runtime/logger';
@@ -23,11 +23,7 @@ export const SCOPES: Record<keyof typeof ADAPTERS, IngestScope> = {
   'member-photos': { kind: 'all' },
 };
 
-export async function freshDb(): Promise<DbHandle> {
-  const handle = createDb({ kind: 'pglite' });
-  await runMigrations(handle);
-  return handle;
-}
+export const freshDb: () => Promise<DbHandle> = migratedDb;
 
 export async function testRuntime(
   handle: DbHandle,

@@ -6,8 +6,8 @@ import {
   dispatchByName,
   type ErrorBody,
 } from '@civic-ledger/core';
-import { runMigrations } from '@civic-ledger/db/migrate';
 import { seedDevData } from '@civic-ledger/db/seed';
+import { migratedDb } from '@civic-ledger/db/testing';
 import { createMcpServer, toolNameFor } from '@civic-ledger/mcp';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -55,8 +55,7 @@ export function seededStack(): () => Stack {
   const closers: Array<() => Promise<void>> = [];
 
   beforeAll(async () => {
-    const handle = createDb({ kind: 'pglite' });
-    await runMigrations(handle);
+    const handle = await migratedDb();
     await seedDevData(handle.db);
     const ctx: CapabilityContext = { db: handle.db };
 
