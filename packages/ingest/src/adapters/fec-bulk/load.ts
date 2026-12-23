@@ -723,6 +723,7 @@ async function loadExpenditures(s: State, rows: IeRecord[]) {
         target: [
           independentExpenditure.spenderFecCommitteeId,
           independentExpenditure.fecTransactionId,
+          independentExpenditure.cycle,
         ],
         set: conflictUpdateSet(independentExpenditure),
       }),
