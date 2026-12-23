@@ -63,18 +63,39 @@ def _massachusetts():
                         "Candidate · " + (filer["officeSought"] or "Active OCPF filer"), url)
 
 
+def _louisiana_form(page):
+    """Return the hidden fields, the selected filters and the years a person could pick."""
+    hidden = {html.unescape(k): html.unescape(v) for k, v in re.findall(
+        r'<input type="hidden" name="([^"]+)"[^>]*?value="([^"]*)"', page)}
+    selectors, years = {}, {}
+    for name, options in re.findall(r'<select name="([^"]+)"[^>]*>(.*?)</select>', page, re.S):
+        chosen = re.search(r'<option selected="selected" value="([^"]+)"', options)
+        if chosen:
+            selectors[name] = chosen[1]
+            if re.fullmatch(r"\d{4}", chosen[1]):
+                years[name] = set(re.findall(r'<option[^>]* value="(\d{4})"', options))
+    return hidden, selectors, years
+
+
 def _louisiana(year):
     url = "https://ethics.la.gov/CampaignFinanceSearch/PACLists.aspx"
     page = _get(url).decode("utf-8", errors="replace")
-    # Submit the public Export to CSV form with the publisher's selected filters.
-    form = {html.unescape(k): html.unescape(v) for k, v in re.findall(
-        r'<input type="hidden" name="([^"]+)"[^>]*?value="([^"]*)"', page)}
-    selectors = dict(re.findall(
-        r'<select name="([^"]+)"[^>]*>\s*<option selected="selected" value="([^"]+)"', page))
+    form, selectors, years = _louisiana_form(page)
+    if set(selectors.values()) != {str(year), "%"}:
+        # The publisher preselects the coming year before the current one ends.
+        # Choose the requested year with the public Update List button.
+        update = re.search(r'<input type="submit" name="([^"]+)" value="Update List"', page)
+        if (not update or len(years) != 1 or str(year) not in next(iter(years.values()))
+                or "%" not in selectors.values()):
+            raise ValueError("Louisiana PAC year or full-list form unavailable")
+        selectors[next(iter(years))] = str(year)
+        page = _get(url, {**form, **selectors, update[1]: "Update List"}).decode("utf-8", errors="replace")
+        form, selectors, _ = _louisiana_form(page)
+    # Submit the public Export to CSV form with the selected filters.
     button = re.search(r'<input type="submit" name="([^"]+ExportToCsvButton)" value="([^"]*)"', page)
     count = re.search(r'<strong>([\d,]+)</strong> items in', page)
     if not button or not count or set(selectors.values()) != {str(year), "%"}:
-        raise ValueError("Louisiana default PAC year or full-list form unavailable")
+        raise ValueError("Louisiana PAC year or full-list form unavailable")
     form.update(selectors)
     form[button[1]] = button[2]
     rows = list(_table(_get(url, form), "Year", "PAC Name"))

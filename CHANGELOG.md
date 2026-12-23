@@ -131,6 +131,8 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- Louisiana committee lists load again. The state's site switches to the coming year in December, and the
+  collector now picks the requested year first.
 - The restore preflight connection (the check that the target is empty) now has a 60 s
   statement timeout, a 30 s lock timeout and a 90 s client-side cap, so a hung target fails
   the restore instead of stalling it (readiness VC-011). The server limits are set on the
