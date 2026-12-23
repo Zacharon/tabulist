@@ -27,10 +27,13 @@ export async function ScoresSection({
   slug,
   name,
   chamber,
+  congress,
 }: {
   slug: string;
   name: string;
   chamber: 'house' | 'senate' | null;
+  /** The Congress of the card's estimate; the table below lists every one. */
+  congress: number | null;
 }) {
   const [scores, sources, peers] = await Promise.all([
     read('scores.list', { slug }),
@@ -38,7 +41,7 @@ export async function ScoresSection({
     chamber ? chamberMembers(chamber) : Promise.resolve([]),
   ]);
   const notes = new SourceNotes('scores', sources);
-  const latest = scores.ideology[0];
+  const latest = scores.ideology.find((i) => i.congress === congress) ?? scores.ideology[0];
   const latestStatus = latest ? ideologyStatusLabel(latest.provisional) : null;
   const chamberName = chamber === 'senate' ? 'Senate' : 'House';
   const sameCongress = latest

@@ -16,12 +16,14 @@ export interface PersonFile {
   money: Record<string, CapabilityOutput<'money.summary'>>;
   moneyCycle: string;
   attendance: CapabilityOutput<'votes.attendance'>;
+  /** By Congress, for the ones `attendance` lists and does not cover itself. */
+  otherAttendance: Record<string, CapabilityOutput<'votes.attendance'>>;
   scores: CapabilityOutput<'scores.list'>;
   promises: CapabilityOutput<'promises.list'>;
   /** One character per line of `votes.txt`, see POSITION_CODES; `-` = not eligible. */
   positions: string;
-  /** Other member's slug: [roll calls where both voted yea or nay, times they agreed]. */
-  agreement: Record<string, [number, number]>;
+  /** Other member's slug: [roll calls where both voted yea or nay, times they agreed, Congress]. */
+  agreement: Record<string, [number, number, number]>;
 }
 
 /** `votes-index.json`, describing `votes.txt` (one roll call per line, newest first). */
@@ -95,7 +97,7 @@ async function record(load: Load, slug: string): Promise<PersonFile> {
   if (full) return full;
   const { person } = await formerProfile(load, slug);
   throw notFound(
-    `${person.fullName} is a former member with no votes or money on file for this Congress. people.get has their biography and terms.`,
+    `${person.fullName} is a former member with no votes or money on file for the Congresses loaded. people.get has their biography and terms.`,
   );
 }
 
@@ -159,6 +161,12 @@ async function searchPeople(load: Load, input: Input) {
   return { ...found, limit: input.limit, offset: input.offset };
 }
 
+/** One saved pair as `people.compare` states it; no entry means no shared vote. */
+export function sharedOf(pair: PersonFile['agreement'][string] | undefined) {
+  const [sharedVotes, agreed, congress] = pair ?? [0, 0, null];
+  return { congress, sharedVotes, agreed, rate: sharedVotes > 0 ? agreed / sharedVotes : null };
+}
+
 async function compare(load: Load, slugs: string[]) {
   if (new Set(slugs).size !== slugs.length)
     throw new CapabilityError('invalid_input', 'Slugs must be distinct');
@@ -175,8 +183,7 @@ async function compare(load: Load, slugs: string[]) {
     people: people.map((p) => p.card),
     voteAgreement: slugs.flatMap((a, i) =>
       slugs.slice(i + 1).map((b) => {
-        const [sharedVotes, agreed] = people[i]?.agreement[b] ?? [0, 0];
-        return { a, b, sharedVotes, agreed, rate: sharedVotes > 0 ? agreed / sharedVotes : null };
+        return { a, b, ...sharedOf(people[i]?.agreement[b]) };
       }),
     ),
   };
@@ -332,7 +339,15 @@ const ANSWERS: Record<string, (load: Load, input: Input) => Promise<unknown>> = 
     );
   },
   'votes.list': votes,
-  'votes.attendance': async (load, { slug }) => (await record(load, slug)).attendance,
+  'votes.attendance': async (load, { slug, congress }) => {
+    const { attendance, otherAttendance, profile } = await record(load, slug);
+    if (congress === undefined || congress === attendance.congress) return attendance;
+    const other = otherAttendance[String(congress)];
+    if (other) return other;
+    throw notFound(
+      `No votes in Congress ${congress} for ${profile.person.fullName}. On file: ${attendance.congresses.map((c) => c.congress).join(', ')}.`,
+    );
+  },
   'scores.list': async (load, { slug }) => (await record(load, slug)).scores,
   'promises.list': async (load, { slug, status }) => {
     const { promises } = await record(load, slug);

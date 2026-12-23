@@ -1,4 +1,4 @@
-import type { StateRecord } from '@/server/state-record';
+import { finderCongress, type StateRecord } from '@/server/state-record';
 import { MemberLine, VacantLine } from './member-line';
 
 const DELEGATE_SOURCE = 'https://www.house.gov/the-house-explained';
@@ -6,6 +6,7 @@ const DELEGATE_SOURCE = 'https://www.house.gov/the-house-explained';
 /** A state's senators and, for one district or a single-seat state, its House member. */
 export function Members({ record, district }: { record: StateRecord; district: number | null }) {
   const { senators, representatives, hasSenators, atLarge, state } = record;
+  const seated = finderCongress(record.asOf);
   const showHouse = atLarge || district !== null;
   const member = representatives.find((r) => atLarge || r.district === district);
   const houseSeat = !hasSenators
@@ -19,7 +20,7 @@ export function Members({ record, district }: { record: StateRecord; district: n
     <>
       <ul className="border-t border-rule">
         {senators.map((s) => (
-          <MemberLine key={s.slug} member={s} seat="Senator" />
+          <MemberLine key={s.slug} member={s} seat="Senator" seated={seated} />
         ))}
         {hasSenators &&
           Array.from({ length: Math.max(0, 2 - senators.length) }, (_, i) => (
@@ -28,7 +29,7 @@ export function Members({ record, district }: { record: StateRecord; district: n
           ))}
         {showHouse &&
           (member ? (
-            <MemberLine member={member} seat={houseSeat} />
+            <MemberLine member={member} seat={houseSeat} seated={seated} />
           ) : (
             <VacantLine seat={houseSeat} />
           ))}

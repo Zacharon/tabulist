@@ -6,20 +6,21 @@ import { FullTitle } from '@/components/full-title';
 import { Pagination } from '@/components/pagination';
 import { ScrollRegion } from '@/components/scroll-region';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
-import { monthLabel } from '@/lib/attendance';
+import { type Attendance, monthLabel } from '@/lib/attendance';
 import {
   formatDate,
   formatNumber,
   formatShare,
-  ordinal,
   rollCallNumber,
   safeHref,
   shortTitle,
 } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
 import { VOTE_KEY_CLASS } from '@/lib/vote';
+import { congressName, partialRecordNote, RATE_HELP, type VoteFigures } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
+import { CongressTabs, NoVotesYet } from './congress-tabs';
 import { ProfileSection } from './section';
 
 const PAGE_SIZE = 10;
@@ -28,31 +29,56 @@ export async function VotesSection({
   slug,
   area,
   page,
-  missedVoteRate,
-  votesEligible,
+  congress: requested,
+  member,
 }: {
   slug: string;
   area: string | null;
   page: number;
-  missedVoteRate: number | null;
-  votesEligible: number | null;
+  /** Asked for in the address; one the member has no record of is ignored. */
+  congress: number | null;
+  member: { name: string; state: string | null };
 }) {
-  const [areas, sources] = await Promise.all([read('policy.areas', {}), sourceInfos()]);
+  const [areas, sources, usual] = await Promise.all([
+    read('policy.areas', {}),
+    sourceInfos(),
+    read('votes.attendance', { slug }),
+  ]);
   const activeArea = areas.items.find((a) => a.id === area) ?? null;
+  const { congresses } = usual;
+  // Someone who has only just arrived has no usual Congress, only the one they sit in.
+  const opens = usual.congress ?? congresses[0]?.congress ?? null;
+  const congress = congresses.some((c) => c.congress === requested) ? requested : opens;
   const [votes, attendance] = await Promise.all([
     read('votes.list', {
       slug,
+      ...(congress === null ? {} : { congress }),
       ...(activeArea ? { policyArea: activeArea.id } : {}),
       limit: PAGE_SIZE,
       offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
     }),
-    read('votes.attendance', { slug }),
+    congress === null || congress === usual.congress
+      ? usual
+      : read('votes.attendance', { slug, congress }),
   ]);
   const notes = new SourceNotes('votes', sources);
   const attendanceMark = notes.cite(attendance.provenance);
-  const congress = votes.items[0]?.rollcall.congress;
-  const href = (next: { area?: string | null; page?: number }) => {
+  const figures: VoteFigures = {
+    ...attendance.totals,
+    congress,
+    status: attendance.totals.missedRateStatus,
+    rate: attendance.totals.missedRate,
+  };
+  const notYet = congress !== null && figures.eligible === 0;
+  const earlier = congresses.find((c) => c.eligible > 0);
+  const partial = partialRecordNote(figures, {
+    ...member,
+    inHouse: attendance.chambers.includes('house'),
+  });
+  const href = (next: { area?: string | null; page?: number; congress?: number }) => {
     const params = new URLSearchParams();
+    const c = next.congress ?? congress;
+    if (c !== null && c !== opens) params.set('congress', String(c));
     const a = next.area === undefined ? activeArea?.id : next.area;
     if (a) params.set('area', a);
     if (next.page && next.page > 1) params.set('vpage', String(next.page));
@@ -65,24 +91,57 @@ export async function VotesSection({
       id="votes"
       title="Votes"
       lede={
-        missedVoteRate === null || votesEligible === null ? (
+        congress === null ? (
           'No recorded roll-call votes for this member.'
-        ) : (
+        ) : notYet ? undefined : (
           <>
-            Missed <span className="num font-semibold text-ink">{formatShare(missedVoteRate)}</span>{' '}
-            of <span className="num">{formatNumber(votesEligible)}</span> roll calls in their latest
-            Congress with votes. Newest first; positions as recorded by Voteview.
+            <MissedSummary totals={attendance.totals} congress={congress} /> Newest first; positions
+            as recorded by Voteview.
           </>
         )
       }
     >
-      {attendance.months.length > 0 ? (
+      <CongressTabs
+        congresses={congresses}
+        shown={congress}
+        hrefFor={(c) => href({ congress: c, area: null })}
+      />
+      {notYet ? (
+        <NoVotesYet
+          congress={congress}
+          name={member.name}
+          earlier={
+            earlier
+              ? {
+                  congress: earlier.congress,
+                  href: href({ congress: earlier.congress, area: null }),
+                }
+              : null
+          }
+        />
+      ) : null}
+      {partial.length > 0 ? (
+        <div className="record-note mb-8" role="note" data-partial-record>
+          <h3 className="font-semibold">Why there is no missed-vote rate here</h3>
+          {partial.map((text) => (
+            <p key={text} className="mt-1.5 text-sm text-ink-2">
+              {text}
+            </p>
+          ))}
+          <p className="mt-1.5 text-sm">
+            <Link className="link inline-flex min-h-9 items-center" href={RATE_HELP}>
+              The rule, and its source
+            </Link>
+          </p>
+        </div>
+      ) : null}
+      {attendance.months.length > 0 && !notYet ? (
         <div className="mb-10">
           <AttendanceStrip attendance={attendance} />
           <p className="mt-3 max-w-3xl text-sm text-ink-3">
             Eligible votes are the roll-call positions on file for this member in the Congress (yea,
-            nay, present and not voting), the same count behind the missed-vote rate above. Missed
-            means recorded as not voting.
+            nay, present and not voting), the same count as above. Missed means recorded as not
+            voting.
             <SourceMark notes={notes} n={attendanceMark} />
             {attendance.throughMonth
               ? ` Months run through ${monthLabel(attendance.throughMonth)}, the latest month with a roll call on file.`
@@ -91,7 +150,7 @@ export async function VotesSection({
         </div>
       ) : null}
 
-      {votes.total > 0 || activeArea ? (
+      {votes.total > 0 || (activeArea && !notYet) ? (
         <details className="disclosure" open={activeArea !== null}>
           <summary>
             {activeArea ? `Showing ${activeArea.name}. Change the area` : 'Pick a policy area'}
@@ -114,11 +173,11 @@ export async function VotesSection({
         </details>
       ) : null}
 
-      {votes.items.length === 0 ? (
+      {notYet || congress === null ? null : votes.items.length === 0 ? (
         <p className="mt-6 text-ink-2">
           {votes.total > 0
             ? `There are only ${formatNumber(votes.total)} votes here, so this page is empty. `
-            : `No roll calls ${activeArea ? `on ${activeArea.name} bills ` : ''}for this member.`}
+            : `No roll calls ${activeArea ? `on ${activeArea.name} bills ` : ''}for this member in the ${congressName(congress)}.`}
           {votes.total > 0 ? (
             <Link href={href({})} className="link">
               Go to the first page
@@ -130,7 +189,7 @@ export async function VotesSection({
           <table className="w-full text-sm sm:min-w-[44rem]">
             <caption className="sr-only">
               {activeArea ? `${activeArea.name} roll calls` : 'Roll calls'}
-              {congress ? `, ${ordinal(congress)} Congress` : ''}, with this member’s position
+              {congress ? `, ${congressName(congress)}` : ''}, with this member’s position
             </caption>
             <thead>
               <tr className="border-b border-control text-left text-ink-2">
@@ -239,6 +298,33 @@ export async function VotesSection({
 
       <SourceList notes={notes} />
     </ProfileSection>
+  );
+}
+
+/** The record's one-line summary: a rate only where the record supports one. */
+function MissedSummary({ totals, congress }: { totals: Attendance['totals']; congress: number }) {
+  const { held, eligible, missed, missedRate, missedRateStatus } = totals;
+  const where = `roll calls in the ${congressName(congress)}`;
+  if (missedRateStatus === 'partial')
+    return (
+      <>
+        On record for <span className="num font-semibold text-ink">{formatNumber(eligible)}</span>{' '}
+        of <span className="num">{formatNumber(held)}</span> {where}.
+      </>
+    );
+  return (
+    <>
+      Missed{' '}
+      <span className="num font-semibold text-ink">
+        {missedRate !== null
+          ? formatShare(missedRate)
+          : missed === 0
+            ? 'none'
+            : formatNumber(missed)}
+      </span>{' '}
+      of <span className="num">{formatNumber(eligible)}</span> {where}
+      {missedRate === null ? ', too few for a rate' : ''}.
+    </>
   );
 }
 

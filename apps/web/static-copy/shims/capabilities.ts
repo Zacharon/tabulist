@@ -5,7 +5,7 @@
  */
 import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
-import { answer, type Load, type PersonFile } from '../connector/lookup';
+import { answer, type Load, type PersonFile, sharedOf } from '../connector/lookup';
 import { exploreTable } from '../explore';
 
 // biome-ignore lint/suspicious/noExplicitAny: one dispatcher for several capability shapes.
@@ -44,7 +44,7 @@ const FROM_RECORDS: CapabilityName[] = [
   ...(['policy.areas', 'votes.list', 'votes.attendance', 'money.summary'] as const),
 ];
 
-/** Shared votes with everyone else. Members who cast none this Congress have no file. */
+/** Shared votes with everyone else. Members with no vote on file have no file. */
 async function agreementOf(slug: string): Promise<PersonFile['agreement']> {
   const text = await record(`people/${slug}.json`);
   return text === null ? {} : (JSON.parse(text) as PersonFile).agreement;
@@ -102,10 +102,7 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
     return {
       people,
       voteAgreement: slugs.flatMap((a, i) =>
-        slugs.slice(i + 1).map((b) => {
-          const [sharedVotes, agreed] = agreement[i]?.[b] ?? [0, 0];
-          return { a, b, sharedVotes, agreed, rate: sharedVotes > 0 ? agreed / sharedVotes : null };
-        }),
+        slugs.slice(i + 1).map((b) => ({ a, b, ...sharedOf(agreement[i]?.[b]) })),
       ),
     };
   }

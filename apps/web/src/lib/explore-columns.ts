@@ -151,7 +151,7 @@ export const FIXED_COLUMNS: readonly FixedColumn[] = [
     label: 'Missed votes',
     header: 'Missed votes',
     description:
-      'Share of roll calls marked “not voting”, in the latest Congress with recorded votes.',
+      'Share of roll calls marked “not voting”, in one Congress. Given from 100 roll calls, and only when the record covers nearly all of them.',
     kind: 'share',
     sortKey: 'missedVoteRate',
     firstDirection: 'desc',
@@ -164,7 +164,7 @@ export const FIXED_COLUMNS: readonly FixedColumn[] = [
     label: 'Roll calls eligible',
     header: 'Roll calls',
     description:
-      'Roll calls with a recorded position for the member, in the latest Congress with votes.',
+      'Roll calls with a recorded position for the member, in the same Congress as missed votes.',
     kind: 'count',
     firstDirection: 'desc',
     defaultVisible: false,

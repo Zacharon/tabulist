@@ -6,8 +6,9 @@ import { Finding } from '@/components/states/finding';
 import { StateAgreement } from '@/components/states/state-agreement';
 import { DEMO_BUILD } from '@/lib/demo';
 import { serializeExplore } from '@/lib/explore-params';
-import { formatDate, formatNumber, ordinal } from '@/lib/format';
+import { formatDate, formatNumber } from '@/lib/format';
 import { ENOUGH_VOTES, lowestAgreement } from '@/lib/state-finding';
+import { congressBegan, congressName, congressYears } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
 import { finderCongress, stateRecord } from '@/server/state-record';
@@ -94,9 +95,18 @@ export default async function HomePage() {
         </h2>
         <p className="mt-2 max-w-prose text-ink-2">
           Each square is a state, placed by the share of votes where its two senators agreed
-          {pairs.congress ? ` in the ${ordinal(pairs.congress)} Congress` : ''}. Choose yours.
+          {pairs.congress
+            ? ` in the ${congressName(pairs.congress)} (${congressYears(pairs.congress)})`
+            : ''}
+          . Choose yours.
           <SourceMark notes={pairNotes} n={pairMark} />
         </p>
+        {pairs.congress !== null && pairs.congress < pairs.seated ? (
+          <p className="mt-2 max-w-prose text-sm text-ink-3" data-votes-congress={pairs.congress}>
+            The {congressName(pairs.seated)} takes over here once each chamber has held 100 roll
+            calls. Until then one vote would move these squares too far.
+          </p>
+        ) : null}
         <StateAgreement pairs={pairs.items} />
         <SourceList notes={pairNotes} />
       </section>
@@ -125,6 +135,9 @@ export default async function HomePage() {
         </h2>
         <p className="mt-2 max-w-prose text-ink-2">
           One square per voting seat, by party, on {formatDate(composition.asOf)}.
+          {composition.awaitingRoster === null
+            ? ''
+            : ` The ${congressName(composition.awaitingRoster)} began on ${congressBegan(composition.awaitingRoster)}, but our source does not list its members yet. Until it does, this is Congress as it stood the day before.`}
         </p>
         <div className="mt-6">
           <SeatChart composition={composition} notes={seatNotes} mark={seatMark} />

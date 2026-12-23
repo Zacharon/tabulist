@@ -2,7 +2,8 @@ import { PositionStrip } from '@/components/charts/position-strip';
 import { ShareBar } from '@/components/charts/share-bar';
 import { NoData } from '@/components/no-data';
 import type { ColumnDef, ExploreRow } from '@/lib/explore-columns';
-import { formatCents, formatNumber, formatScore, formatYears } from '@/lib/format';
+import { formatCents, formatNumber, formatScore, formatYears, ordinal } from '@/lib/format';
+import { noRateLabel } from '@/lib/vote-record';
 
 /**
  * The capability value a metric cell is drawn from, as JSON, for `data-value`. Lets tests
@@ -29,8 +30,31 @@ export function metricValue(column: ColumnDef, row: ExploreRow): string {
   }
 }
 
-/** One metric cell. Shared by the table, the mobile cards and Compare. */
-export function MetricCell({ column, row }: { column: ColumnDef; row: ExploreRow }) {
+/**
+ * One metric cell. Shared by the table, the mobile cards and Compare. A vote figure names its
+ * Congress unless it is `votesCongress`, the one stated beside the table.
+ */
+export function MetricCell({
+  column,
+  row,
+  votesCongress,
+}: {
+  column: ColumnDef;
+  row: ExploreRow;
+  votesCongress?: number | null;
+}) {
+  const cell = <MetricValue column={column} row={row} />;
+  if (column.group !== 'votes' || row.votesCongress === null || row.votesCongress === votesCongress)
+    return cell;
+  return (
+    <span className="inline-flex flex-col">
+      {cell}
+      <span className="text-xs text-ink-3">{ordinal(row.votesCongress)} Congress</span>
+    </span>
+  );
+}
+
+function MetricValue({ column, row }: { column: ColumnDef; row: ExploreRow }) {
   switch (column.kind) {
     case 'cents': {
       const value = row[centsField(column.id)];
@@ -116,5 +140,6 @@ function shareField(id: string): ShareField {
 
 function emptyShareText(id: string, row: ExploreRow): string {
   if (id === 'kept') return row.promisesRated === null ? 'None tracked' : 'None rated yet';
+  if (id === 'missed') return noRateLabel(row.missedRateStatus, row.isCurrent);
   return 'No data';
 }

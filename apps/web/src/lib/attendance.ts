@@ -46,5 +46,5 @@ export function attendanceSummary(a: Attendance): string {
   const { eligible, missed, present, missedRate } = a.totals;
   if (eligible === 0) return 'No eligible roll-call votes are on file for this member.';
   const served = a.months.filter((m) => m.status === 'served').length;
-  return `Across ${count(served, 'month')} with votes, ${formatNumber(missed)} of ${formatNumber(eligible)} eligible votes were not voting (${formatShare(missedRate, 1)}) and ${formatNumber(present)} were present.`;
+  return `Across ${count(served, 'month')} with votes, ${formatNumber(missed)} of ${formatNumber(eligible)} eligible votes were not voting${missedRate === null ? '' : ` (${formatShare(missedRate, 1)})`} and ${formatNumber(present)} were present.`;
 }

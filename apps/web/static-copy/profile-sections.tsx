@@ -1,6 +1,6 @@
 /**
  * Redraws a saved profile's Votes and Money sections in the browser when the address asks for a
- * policy area, an older page or an earlier election cycle. They are the components the server
+ * policy area, an older page, another Congress or an earlier election cycle. They are the components the server
  * renders. Loaded by `profile.js` on first use.
  */
 import type { ReactNode } from 'react';
@@ -8,6 +8,7 @@ import { flushSync } from 'react-dom';
 import { createRoot, type Root } from 'react-dom/client';
 import { MoneySection } from '@/components/profile/money-section';
 import { VotesSection } from '@/components/profile/votes-section';
+import { lastName } from '@/lib/state-finding';
 import { answer } from './connector/lookup';
 import { record } from './shims/capabilities';
 import { subscribe } from './shims/location';
@@ -20,7 +21,7 @@ const VIEWS: Record<
   { params: string[]; view: (q: URLSearchParams) => Promise<ReactNode> }
 > = {
   votes: {
-    params: ['area', 'vpage'],
+    params: ['area', 'vpage', 'congress'],
     view: async (q) => {
       // biome-ignore lint/suspicious/noExplicitAny: `answer` covers every capability's shape.
       const { card } = (await answer(record, 'people.get', { slug })) as any;
@@ -28,8 +29,8 @@ const VIEWS: Record<
         slug,
         area: q.get('area'),
         page: whole(q.get('vpage')) ?? 1,
-        missedVoteRate: card.missedVoteRate,
-        votesEligible: card.votesEligible,
+        congress: whole(q.get('congress')),
+        member: { name: lastName(card.sortName), state: card.state },
       });
     },
   },

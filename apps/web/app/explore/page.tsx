@@ -5,6 +5,7 @@ import { ExploreCards } from '@/components/explore/explore-cards';
 import { ExploreControls } from '@/components/explore/explore-controls';
 import { ExploreTable } from '@/components/explore/explore-table';
 import { ExploreTransitionProvider, PendingRegion } from '@/components/explore/explore-transition';
+import { VoteBasis } from '@/components/explore/vote-basis';
 import { Pagination } from '@/components/pagination';
 import { COMPARE_MAX, compareHref } from '@/lib/compare-list';
 import { allColumns, visibleColumns } from '@/lib/explore-columns';
@@ -157,6 +158,9 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
                 {result.data.total === 1 ? memberNoun.replace(/members$/, 'member') : memberNoun},
                 sorted by {describeSort(sort, columns).replace(/^./, (c) => c.toLowerCase())}.
               </p>
+              {columns.some((c) => c.group === 'votes') ? (
+                <VoteBasis votes={facets.votes} former={scope === 'all'} />
+              ) : null}
               <div className="hidden md:block">
                 <ExploreTable
                   rows={result.data.rows}
@@ -164,6 +168,7 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
                   state={state}
                   sort={sort}
                   caption={`${scope === 'all' ? 'Current and former members' : 'Current members'} of Congress, sorted by ${describeSort(sort, columns)}. Page ${state.page}.`}
+                  votesCongress={facets.votes.congress}
                 />
               </div>
               <div className="md:hidden">
@@ -172,6 +177,7 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
                   columns={columns}
                   sortedBy={state.sort?.[0]?.id}
                   compare={state.compare}
+                  votesCongress={facets.votes.congress}
                 />
               </div>
               <div className="mt-4">

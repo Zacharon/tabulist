@@ -26,6 +26,7 @@ export function ExploreCards({
   columns,
   sortedBy,
   compare,
+  votesCongress,
 }: {
   rows: ExploreRow[];
   columns: ColumnDef[];
@@ -33,6 +34,8 @@ export function ExploreCards({
   sortedBy?: string | null;
   /** Members chosen for Compare; profile links keep them. */
   compare?: string[] | null;
+  /** The Congress stated above the list for its vote figures. */
+  votesCongress: number | null;
 }) {
   const lead = columns.find((c) => c.id === sortedBy && fitsRow(c)) ?? columns.find(fitsRow);
   return (
@@ -62,7 +65,7 @@ export function ExploreCards({
               <dl className="shrink-0 text-right text-sm">
                 <dt className="text-xs text-ink-3">{lead.header}</dt>
                 <dd className="[&>span]:justify-end">
-                  <MetricCell column={lead} row={row} />
+                  <MetricCell column={lead} row={row} votesCongress={votesCongress} />
                 </dd>
               </dl>
             ) : null}
@@ -89,7 +92,7 @@ export function ExploreCards({
                       ) : null}
                     </dt>
                     <dd>
-                      <MetricCell column={c} row={row} />
+                      <MetricCell column={c} row={row} votesCongress={votesCongress} />
                     </dd>
                   </div>
                 ))}

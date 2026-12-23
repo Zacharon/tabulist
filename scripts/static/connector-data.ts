@@ -80,9 +80,6 @@ const NARROWED: Partial<Record<CapabilityName, (properties: Properties) => void>
     filters.required = [];
     filters.default = {};
   },
-  'votes.attendance': (p) => {
-    delete p.congress;
-  },
   'races.list': (p) => {
     delete p.cycle;
   },
@@ -204,15 +201,15 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   // Called directly: the public input allows four members, the handler computes every pair.
   const { voteAgreement } = await peopleCompare.handler(ctx, { slugs: [...positions.keys()] });
   const agreement = new Map<string, PersonFile['agreement']>();
-  const addPair = (one: string, other: string, pair: [number, number]) => {
+  const addPair = (one: string, other: string, pair: PersonFile['agreement'][string]) => {
     const own = agreement.get(one) ?? {};
     own[other] = pair;
     agreement.set(one, own);
   };
-  for (const { a, b, sharedVotes, agreed } of voteAgreement) {
-    if (sharedVotes === 0) continue;
-    addPair(a, b, [sharedVotes, agreed]);
-    addPair(b, a, [sharedVotes, agreed]);
+  for (const { a, b, congress, sharedVotes, agreed } of voteAgreement) {
+    if (sharedVotes === 0 || congress === null) continue;
+    addPair(a, b, [sharedVotes, agreed, congress]);
+    addPair(b, a, [sharedVotes, agreed, congress]);
   }
 
   // People: a file each when there is something to say, shared files for the rest.
@@ -231,12 +228,18 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     const money: PersonFile['money'] = { [String(newest.cycle)]: newest };
     for (const cycle of newest.availableCycles)
       money[cycle] ??= await read('money.summary', { slug, cycle });
+    const attendance = await read('votes.attendance', { slug });
+    const otherAttendance: PersonFile['otherAttendance'] = {};
+    for (const { congress } of attendance.congresses)
+      if (congress !== attendance.congress)
+        otherAttendance[congress] = await read('votes.attendance', { slug, congress });
     const file: PersonFile = {
       profile: await read('people.get', { slug }),
       glance: await read('people.glance', { slug }),
       money,
       moneyCycle: String(newest.cycle),
-      attendance: await read('votes.attendance', { slug }),
+      attendance,
+      otherAttendance,
       scores: await read('scores.list', { slug }),
       promises: await read('promises.list', { slug }),
       positions: (positions.get(slug) ?? noPositions()).join(''),

@@ -19,6 +19,7 @@ import { allColumns, COLUMN_GROUPS, type ColumnDef } from '@/lib/explore-columns
 import { chamberLabel, formatNumber, formatShare, formerLabel, seatLabel } from '@/lib/format';
 import { ENOUGH_VOTES, lowestAgreement, outOfVotes, possessive } from '@/lib/state-finding';
 import { STATE_NAMES } from '@/lib/states';
+import { congressName } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
 
 export const metadata: Metadata = {
@@ -352,7 +353,8 @@ function Agreement({ comparison, example }: { comparison: Comparison; example: b
         </h2>
         {only.sharedVotes > 0 ? (
           <p className="mt-3 text-ink-2">
-            That is {formatShare(only.rate)}. {rule}
+            {only.congress === null ? '' : `${congressName(only.congress)}. `}That is{' '}
+            {formatShare(only.rate)}. {rule}
             {state ? (
               <>
                 {' '}
@@ -395,6 +397,7 @@ function Agreement({ comparison, example }: { comparison: Comparison; example: b
                   <span className="num">
                     {formatNumber(pair.agreed)} of {formatNumber(pair.sharedVotes)}
                   </span>
+                  {pair.congress === null ? null : <span>{congressName(pair.congress)}</span>}
                   <ShareBar share={pair.rate} />
                 </>
               )}
