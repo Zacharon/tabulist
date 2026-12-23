@@ -1,5 +1,5 @@
-import { type Db, person, rollcall, votePosition } from '@civic-ledger/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { type Db, personCard, rollcall, votePosition } from '@civic-ledger/db';
+import { and, desc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { buildGlance, type GlanceFacts } from '../glance/text';
@@ -17,9 +17,10 @@ import {
   SlugSchema,
   StateCodeSchema,
 } from '../schemas/common';
-import { withProvenance } from '../schemas/provenance';
+import { provenanceFields, withProvenance } from '../schemas/provenance';
 import { moneySummary, shareOf } from './money';
 import { peopleGet } from './people';
+import { MissedRateStatusSchema } from './person-card';
 import { promisesList } from './promises';
 import { scoresList } from './scores';
 
@@ -76,8 +77,10 @@ export const PeopleGlanceOutput = z.object({
       .nullable(),
     votes: z.object({
       congress: CongressSchema.nullable(),
+      votesHeld: z.int().nullable(),
       votesEligible: z.int().nullable(),
       votesMissed: z.int().nullable(),
+      missedRateStatus: MissedRateStatusSchema,
       missedVoteRate: ShareSchema.nullable(),
       provenance: ProvenanceSchema.nullable().describe(
         'Example underlying position; all records are available in Votes',
@@ -142,17 +145,20 @@ export const peopleGlance = defineCapability({
   input: PeopleGlanceInput,
   output: PeopleGlanceOutput,
   async handler(ctx, { slug }) {
-    const [profile, money, promises, scores, participation] = await Promise.all([
+    const [profile, money, promises, scores, voteProvenance] = await Promise.all([
       peopleGet.handler(ctx, { slug }),
       moneySummary.handler(ctx, { slug }),
       promisesList.handler(ctx, { slug }),
       scoresList.handler(ctx, { slug }),
-      loadParticipation(ctx.db, slug),
+      latestPosition(ctx.db, slug),
     ]);
     const row = profile.card;
     const totals = money.totals;
     const small = money.smallDollar;
-    const ideology = scores.ideology.find((i) => i.method === 'dw-nominate') ?? null;
+    const ideology =
+      scores.ideology.find(
+        (i) => i.method === 'dw-nominate' && i.congress === row.ideologyCongress,
+      ) ?? null;
     const facts: GlanceFacts = {
       who: {
         fullName: row.fullName,
@@ -198,7 +204,13 @@ export const peopleGlance = defineCapability({
               smallDollarProvenance: small?.provenance ?? null,
             },
       votes: {
-        ...participation,
+        congress: row.votesCongress,
+        votesHeld: row.votesHeld,
+        votesEligible: row.votesEligible,
+        votesMissed: row.votesMissed,
+        missedRateStatus: row.missedRateStatus,
+        missedVoteRate: row.missedVoteRate,
+        provenance: voteProvenance,
         dwNominate: ideology
           ? {
               congress: ideology.congress,
@@ -233,43 +245,21 @@ export const peopleGlance = defineCapability({
   },
 });
 
-/** Vote participation uses its own latest Congress, independently of the ideology estimate. */
-async function loadParticipation(db: Db, slug: string) {
-  const [latest] = await db
-    .select({ congress: sql<number | null>`max(${rollcall.congress})` })
+/** The newest position behind the card's vote figures, as an example a reader can check. */
+async function latestPosition(db: Db, slug: string) {
+  const [row] = await db
+    .select(provenanceFields(votePosition))
     .from(votePosition)
     .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
-    .innerJoin(person, eq(person.id, votePosition.personId))
-    .where(eq(person.slug, slug));
-  const congress = latest?.congress ?? null;
-  if (congress === null)
-    return {
-      congress,
-      votesEligible: null,
-      votesMissed: null,
-      missedVoteRate: null,
-      provenance: null,
-    };
-  const rows = await db
-    .select({
-      position: votePosition.position,
-      sourceId: votePosition.sourceId,
-      sourceKey: votePosition.sourceKey,
-      ingestRunId: votePosition.ingestRunId,
-      retrievedAt: votePosition.retrievedAt,
-    })
-    .from(votePosition)
-    .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
-    .innerJoin(person, eq(person.id, votePosition.personId))
-    .where(and(eq(person.slug, slug), eq(rollcall.congress, congress)))
-    .orderBy(desc(rollcall.voteDate), desc(rollcall.number));
-  const votesEligible = rows.length;
-  const votesMissed = rows.filter((r) => r.position === 'not_voting').length;
-  return {
-    congress,
-    votesEligible,
-    votesMissed,
-    missedVoteRate: votesEligible > 0 ? votesMissed / votesEligible : null,
-    provenance: rows[0] ? withProvenance(rows[0]).provenance : null,
-  };
+    .innerJoin(
+      personCard,
+      and(
+        eq(personCard.personId, votePosition.personId),
+        eq(personCard.votesCongress, rollcall.congress),
+      ),
+    )
+    .where(eq(personCard.slug, slug))
+    .orderBy(desc(rollcall.voteDate), desc(rollcall.number))
+    .limit(1);
+  return row ? withProvenance(row).provenance : null;
 }

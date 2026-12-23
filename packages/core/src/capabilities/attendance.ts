@@ -1,7 +1,8 @@
-import { person, rollcall, term, votePosition } from '@civic-ledger/db';
+import { memberVoteRecord, person, rollcall, term, votePosition } from '@civic-ledger/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
+import { congressBasis, congressStartYear, pickCongress } from '../congress';
 import { notFound } from '../errors';
 import {
   ChamberSchema,
@@ -12,6 +13,8 @@ import {
   SlugSchema,
 } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
+import { MissedRateStatusSchema } from './person-card';
+import { servesNow } from './roster';
 
 export const MonthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Expected YYYY-MM');
 
@@ -51,24 +54,36 @@ export type AttendanceMonth = z.infer<typeof AttendanceMonthSchema>;
 export const VotesAttendanceInput = z.strictObject({
   slug: SlugSchema,
   congress: CongressSchema.optional().describe(
-    'Defaults to the latest Congress with votes on file for this member (the one behind the Explore missed-vote column)',
+    'Defaults to the Congress behind the Explore missed-vote column (`votesCongress`)',
   ),
 });
 
 export const VotesAttendanceOutput = z.object({
   person: PersonRefSchema,
   congress: CongressSchema.nullable().describe('Null when this member has no votes on file'),
+  congresses: z
+    .array(z.object({ congress: CongressSchema, eligible: z.int().min(0) }))
+    .describe(
+      'Newest first: every Congress with votes on file for this member, and the Congress they serve in now, with 0 when none is on file yet',
+    ),
   chambers: z.array(ChamberSchema).describe('Chambers where this member has votes on file'),
   throughMonth: MonthSchema.nullable().describe(
     'Last month with any roll call on file in this Congress; later months are not shown',
   ),
   months: z.array(AttendanceMonthSchema),
   totals: z.object({
+    held: z
+      .int()
+      .min(0)
+      .describe(
+        "Roll calls held in the member's chamber while they served, position on file or not",
+      ),
     eligible: z.int().min(0),
     missed: z.int().min(0),
     present: z.int().min(0),
     voted: z.int().min(0),
-    missedRate: ShareSchema.nullable().describe('missed / eligible; null when eligible is 0'),
+    missedRateStatus: MissedRateStatusSchema,
+    missedRate: ShareSchema.nullable().describe('Null unless missedRateStatus is rated'),
   }),
   definition: z.string(),
   provenance: ProvenanceSchema.nullable().describe(
@@ -77,7 +92,7 @@ export const VotesAttendanceOutput = z.object({
 });
 
 const DEFINITION =
-  'Eligible votes are the roll-call positions on file for the member in the Congress (yea, nay, present and not voting). Missed votes are the ones recorded as not voting; present is a separate official position and is not missed. This is the same count and rate as the Explore "missed votes" column.';
+  'Eligible votes are the roll-call positions on file for the member in the Congress (yea, nay, present and not voting). Missed votes are the ones recorded as not voting; present is a separate official position and is not missed. A missed-vote rate is given from 100 eligible votes, and only when the source lists a position on at least 95% of the roll calls held in the member\'s chamber while they served. This is the same count and rate as the Explore "missed votes" column.';
 
 interface TermRange {
   startDate: string;
@@ -85,11 +100,6 @@ interface TermRange {
 }
 
 const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`;
-
-/** First calendar year of a Congress (the 1st Congress began in 1789; each lasts two years). */
-export function congressStartYear(congress: number): number {
-  return 1789 + 2 * (congress - 1);
-}
 
 /** Every month from January of the Congress's first year to `throughMonth`, inclusive. */
 export function monthsBetween(congress: number, throughMonth: string): string[] {
@@ -168,17 +178,26 @@ export const votesAttendance = defineCapability({
       .limit(1);
     if (!who) throw notFound(`No person with slug "${input.slug}"`);
 
-    let congress = input.congress ?? null;
-    if (congress === null) {
-      const [latest] = await db
-        .select({ congress: sql<number | null>`max(${rollcall.congress})` })
-        .from(votePosition)
-        .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
-        .where(eq(votePosition.personId, who.id));
-      congress = latest?.congress ?? null;
-    }
-    const person_ = { slug: who.slug, fullName: who.fullName };
-    if (congress === null) return emptyResult(person_, null);
+    const [records, basis, serving] = await Promise.all([
+      db.select().from(memberVoteRecord).where(eq(memberVoteRecord.personId, who.id)),
+      congressBasis(db),
+      servesNow(db, who.id),
+    ]);
+    const on = records.map((r) => r.congress);
+    const congress = input.congress ?? pickCongress(on, basis.record);
+    const own = records.find((r) => r.congress === congress);
+    const base = {
+      person: { slug: who.slug, fullName: who.fullName },
+      congress,
+      congresses: [...new Set(serving ? [...on, basis.seated] : on)]
+        .sort((a, b) => b - a)
+        .map((c) => ({
+          congress: c,
+          eligible: records.find((r) => r.congress === c)?.eligible ?? 0,
+        })),
+      definition: DEFINITION,
+    };
+    if (congress === null) return { ...base, ...EMPTY };
 
     const month = sql<string>`to_char(${rollcall.voteDate}, 'YYYY-MM')`;
     const [countRows, heldRows, termRows, [last], [through], [latest]] = await Promise.all([
@@ -222,7 +241,7 @@ export const votesAttendance = defineCapability({
         .limit(1),
     ]);
     const throughMonth = through?.month ?? null;
-    if (!last || throughMonth === null) return emptyResult(person_, congress);
+    if (!last || throughMonth === null) return { ...base, ...EMPTY };
 
     const chambers = [...new Set(countRows.map((r) => r.chamber))].sort();
     const counts = new Map<string, AttendanceCounts>();
@@ -255,30 +274,33 @@ export const votesAttendance = defineCapability({
       { eligible: 0, missed: 0, present: 0, voted: 0 },
     );
     return {
-      person: person_,
-      congress,
+      ...base,
       chambers,
       throughMonth,
       months,
       totals: {
         ...totals,
-        missedRate: totals.eligible > 0 ? totals.missed / totals.eligible : null,
+        held: own?.held ?? 0,
+        missedRateStatus: own?.status ?? ('none' as const),
+        missedRate: own?.missedRate ?? null,
       },
-      definition: DEFINITION,
       provenance: latest ? withProvenance(latest).provenance : null,
     };
   },
 });
 
-function emptyResult(who: { slug: string; fullName: string }, congress: number | null) {
-  return {
-    person: who,
-    congress,
-    chambers: [],
-    throughMonth: null,
-    months: [],
-    totals: { eligible: 0, missed: 0, present: 0, voted: 0, missedRate: null },
-    definition: DEFINITION,
-    provenance: null,
-  };
-}
+const EMPTY = {
+  chambers: [],
+  throughMonth: null,
+  months: [],
+  totals: {
+    held: 0,
+    eligible: 0,
+    missed: 0,
+    present: 0,
+    voted: 0,
+    missedRateStatus: 'none' as const,
+    missedRate: null,
+  },
+  provenance: null,
+};

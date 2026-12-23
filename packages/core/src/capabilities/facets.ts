@@ -3,7 +3,8 @@ import { and, asc, count, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
-import { ChamberSchema, PartySchema, StateCodeSchema } from '../schemas/common';
+import { congressBasis } from '../congress';
+import { ChamberSchema, CongressSchema, PartySchema, StateCodeSchema } from '../schemas/common';
 import { isCurrentMember, MemberScopeSchema, scopeWhere } from './person-card';
 
 const countOf = <T extends z.ZodType>(value: T) => z.object({ value, count: z.int().min(1) });
@@ -50,6 +51,14 @@ export const ExploreFacetsOutput = z.object({
     .describe('House seats present in the scope, by state then district (0 = at-large)'),
   total: z.int().min(0).describe('People in the requested scope'),
   withData: WithDataSchema,
+  votes: z
+    .object({
+      congress: CongressSchema.nullable().describe(
+        'The Congress vote figures cover by default: the latest with 100 roll calls in each chamber',
+      ),
+      seated: CongressSchema.describe('The Congress whose members are now in office'),
+    })
+    .describe('A row that covers another Congress says so in votesCongress'),
 });
 
 /**
@@ -68,7 +77,7 @@ export const exploreFacets = defineCapability({
   output: ExploreFacetsOutput,
   async handler({ db }, { scope }) {
     const where = scopeWhere(scope);
-    const [chambers, states, parties, districts, [withData], [counts]] = await Promise.all([
+    const [chambers, states, parties, districts, [withData], [counts], basis] = await Promise.all([
       distinctCounts(db, personCard.chamber, where),
       distinctCounts(db, personCard.state, where),
       distinctCounts(db, personCard.party, where),
@@ -96,6 +105,7 @@ export const exploreFacets = defineCapability({
           current: sql<number>`(count(*) filter (where ${isCurrentMember}))::int`,
         })
         .from(personCard),
+      congressBasis(db),
     ]);
     const scopes = { current: counts?.current ?? 0, all: counts?.all ?? 0 };
     return {
@@ -114,6 +124,7 @@ export const exploreFacets = defineCapability({
       ),
       total: scopes[scope],
       withData: withData ?? emptyCoverage(),
+      votes: { congress: basis.record, seated: basis.seated },
     };
   },
 });

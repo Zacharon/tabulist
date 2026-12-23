@@ -490,6 +490,7 @@ async function loadMoney(
       target: [
         s.independentExpenditure.spenderFecCommitteeId,
         s.independentExpenditure.fecTransactionId,
+        s.independentExpenditure.cycle,
       ],
       set: conflictUpdateSet(s.independentExpenditure),
     });
@@ -607,6 +608,7 @@ async function loadRaces(
       target: [
         s.independentExpenditure.spenderFecCommitteeId,
         s.independentExpenditure.fecTransactionId,
+        s.independentExpenditure.cycle,
       ],
       set: conflictUpdateSet(s.independentExpenditure),
     });

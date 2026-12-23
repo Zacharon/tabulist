@@ -12,6 +12,7 @@ import { and, asc, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
+import { congressBasis, pickCongress, rosterDay } from '../congress';
 import { CapabilityError, notFound } from '../errors';
 import { voteTimeTerm } from '../frameworks/membership';
 import { HOUSE_SEATS, SINGLE_SEAT_STATES } from '../races/placement';
@@ -99,7 +100,7 @@ export const statesGet = defineCapability({
         where: and(eq(personCard.state, state), isCurrentMember),
         orderBy: [asc(personCard.district), asc(personCard.sortName), asc(personCard.personId)],
       }),
-      db.select({ today: sql<string>`current_date::text` }).from(sql`(select 1) as one`),
+      db.select({ today: sql<string>`${rosterDay}::text` }).from(sql`(select 1) as one`),
     ]);
     if (cards.length === 0) throw notFound(`No current member of Congress on file for ${state}`);
     const representatives = cards.filter((c) => c.chamber === 'house');
@@ -126,7 +127,9 @@ export const VotesSharedInput = z.strictObject({
   a: SlugSchema,
   b: SlugSchema,
   chamber: ChamberSchema.optional().describe('Only roll calls in this chamber'),
-  congress: CongressSchema.optional().describe('Default: the latest Congress both voted in'),
+  congress: CongressSchema.optional().describe(
+    'Default: the Congress the site summarises (100 roll calls in each chamber), else the nearest one both voted in',
+  ),
 });
 
 export const VotesSharedOutput = z.object({
@@ -176,15 +179,17 @@ export const votesShared = defineCapability({
     );
     const congress =
       input.congress ??
-      (
-        await db
-          .select({ latest: max(rollcall.congress) })
-          .from(a)
-          .innerJoin(b, eq(a.rollcallId, b.rollcallId))
-          .innerJoin(rollcall, eq(rollcall.id, a.rollcallId))
-          .where(both)
-      )[0]?.latest ??
-      null;
+      pickCongress(
+        (
+          await db
+            .selectDistinct({ congress: rollcall.congress })
+            .from(a)
+            .innerJoin(b, eq(a.rollcallId, b.rollcallId))
+            .innerJoin(rollcall, eq(rollcall.id, a.rollcallId))
+            .where(both)
+        ).map((r) => r.congress),
+        (await congressBasis(db)).record,
+      );
     const rows =
       congress === null
         ? []
@@ -258,12 +263,16 @@ export const PARTY_LINE_DEFINITION =
 
 export const VotesRecordInput = z.strictObject({
   slug: SlugSchema,
-  congress: CongressSchema.optional().describe('Default: the latest Congress they voted in'),
+  congress: CongressSchema.optional().describe(
+    'Default: the Congress the site summarises (100 roll calls in each chamber), else the nearest one they voted in',
+  ),
 });
 
 export const VotesRecordOutput = z.object({
   person: PersonRefSchema,
   congress: CongressSchema.nullable().describe('null when no vote is on file'),
+  seated: CongressSchema.describe('The Congress whose members are now in office'),
+  firstOnFile: CongressSchema.nullable().describe('The earliest Congress with a roll call on file'),
   chamber: ChamberSchema.nullable().describe("The chamber of the member's latest vote"),
   party: PartySchema.nullable().describe('Party on the day of the latest vote'),
   compared: z.int().min(0).describe('Yes or no votes where the party had a majority one way'),
@@ -302,14 +311,35 @@ export const votesRecord = defineCapability({
   async handler({ db }, input) {
     const { id: personId, ...who } = await refFor(db, input.slug);
     const cast = and(eq(votePosition.personId, personId), inArray(votePosition.position, RECORDED));
-    const [latest] = await db
-      .select({ congress: rollcall.congress, chamber: rollcall.chamber })
-      .from(votePosition)
-      .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
-      .where(and(cast, input.congress ? eq(rollcall.congress, input.congress) : undefined))
-      .orderBy(desc(rollcall.voteDate), desc(rollcall.id))
-      .limit(1);
-    const empty = { person: who, definition: PARTY_LINE_DEFINITION };
+    const basis = await congressBasis(db);
+    const congress =
+      input.congress ??
+      pickCongress(
+        (
+          await db
+            .selectDistinct({ congress: rollcall.congress })
+            .from(votePosition)
+            .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+            .where(cast)
+        ).map((r) => r.congress),
+        basis.record,
+      );
+    const [latest] =
+      congress === null
+        ? []
+        : await db
+            .select({ congress: rollcall.congress, chamber: rollcall.chamber })
+            .from(votePosition)
+            .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId))
+            .where(and(cast, eq(rollcall.congress, congress)))
+            .orderBy(desc(rollcall.voteDate), desc(rollcall.id))
+            .limit(1);
+    const empty = {
+      person: who,
+      seated: basis.seated,
+      firstOnFile: basis.first,
+      definition: PARTY_LINE_DEFINITION,
+    };
     if (!latest)
       return {
         ...empty,
@@ -490,7 +520,10 @@ async function loadPartySplits(
 // states.pairs@1 -------------------------------------------------------
 
 export const StatesPairsOutput = z.object({
-  congress: CongressSchema.nullable().describe('Latest Congress with a Senate roll call on file'),
+  congress: CongressSchema.nullable().describe(
+    'The Congress the site summarises: the latest with 100 roll calls in each chamber',
+  ),
+  seated: CongressSchema.describe('The Congress whose members are now in office'),
   firstVote: IsoDateSchema.nullable(),
   lastVote: IsoDateSchema.nullable(),
   definition: z.string(),
@@ -515,11 +548,11 @@ export const statesPairs = defineCapability({
   version: 1,
   kind: 'read',
   audience: 'public',
-  summary: 'How often the two senators from each state voted the same way in the latest Congress.',
+  summary: 'How often the two senators from each state voted the same way in one Congress.',
   input: EmptyInputSchema,
   output: StatesPairsOutput,
   async handler({ db }) {
-    const [senators, [span]] = await Promise.all([
+    const [senators, basis] = await Promise.all([
       db
         .select({
           id: personCard.personId,
@@ -531,12 +564,9 @@ export const statesPairs = defineCapability({
         .from(personCard)
         .where(and(eq(personCard.chamber, 'senate'), isCurrentMember))
         .orderBy(asc(personCard.state), asc(personCard.sortName), asc(personCard.personId)),
-      db
-        .select({ congress: max(rollcall.congress) })
-        .from(rollcall)
-        .where(eq(rollcall.chamber, 'senate')),
+      congressBasis(db),
     ]);
-    const congress = span?.congress ?? null;
+    const congress = basis.record;
     const inCongress = and(eq(rollcall.chamber, 'senate'), eq(rollcall.congress, congress ?? 0));
 
     const byState = new Map<string, typeof senators>();
@@ -593,6 +623,7 @@ export const statesPairs = defineCapability({
     const countFor = new Map(counts.map((c) => [c.state, c]));
     return {
       congress,
+      seated: basis.seated,
       firstVote: dates?.first ?? null,
       lastVote: dates?.last ?? null,
       definition: AGREEMENT_DEFINITION,

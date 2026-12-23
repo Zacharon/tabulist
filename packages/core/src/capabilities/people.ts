@@ -7,6 +7,7 @@ import {
   personIdentifier,
   platformPosition,
   policyArea,
+  rollcall,
   term,
   votePosition,
 } from '@civic-ledger/db';
@@ -14,9 +15,11 @@ import { and, asc, desc, eq, ilike, inArray, lt, lte, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
+import { congressBasis, pickCongress } from '../congress';
 import { notFound } from '../errors';
 import {
   ChamberSchema,
+  CongressSchema,
   CycleSchema,
   IsoDateSchema,
   MAX_CYCLE,
@@ -259,12 +262,15 @@ export const PeopleCompareOutput = z.object({
       z.object({
         a: SlugSchema,
         b: SlugSchema,
+        congress: CongressSchema.nullable().describe(
+          'The one Congress counted: the Congress the site summarises, else the nearest one both voted in; null when none',
+        ),
         sharedVotes: z.int().describe('Rollcalls where both voted yea or nay'),
         agreed: z.int(),
         rate: ShareSchema.nullable(),
       }),
     )
-    .describe('Pairwise agreement on recorded yea/nay votes'),
+    .describe('Pairwise agreement on recorded yea/nay votes in one Congress'),
 });
 
 export const peopleCompare = defineCapability({
@@ -281,14 +287,20 @@ export const peopleCompare = defineCapability({
     if (missing.length > 0) throw notFound(`No person with slug: ${missing.join(', ')}`);
 
     const ids = await personIdsBySlug(db, slugs);
-    const agreement = await pairwiseAgreement(db, [...ids.values()]);
+    const [agreement, basis] = await Promise.all([
+      pairwiseAgreement(db, [...ids.values()]),
+      congressBasis(db),
+    ]);
     const voteAgreement = slugs.flatMap((a, i) =>
       slugs.slice(i + 1).map((b) => {
         const [low, high] = [ids.get(a) ?? 0, ids.get(b) ?? 0].sort((x, y) => x - y);
-        const pair = agreement.get(`${low}:${high}`) ?? { shared: 0, agreed: 0 };
+        const byCongress = agreement.get(`${low}:${high}`);
+        const congress = pickCongress([...(byCongress?.keys() ?? [])], basis.record);
+        const pair = byCongress?.get(congress ?? 0) ?? { shared: 0, agreed: 0 };
         return {
           a,
           b,
+          congress,
           sharedVotes: pair.shared,
           agreed: pair.agreed,
           rate: pair.shared > 0 ? pair.agreed / pair.shared : null,
@@ -310,10 +322,13 @@ async function personIdsBySlug(db: Db, slugs: string[]): Promise<Map<string, num
   return new Map(rows.map((r) => [r.slug, r.id]));
 }
 
+type Agreed = { shared: number; agreed: number };
+
+/** Per pair (`lowId:highId`) and Congress; never one number across several Congresses. */
 async function pairwiseAgreement(
   db: Db,
   personIds: number[],
-): Promise<Map<string, { shared: number; agreed: number }>> {
+): Promise<Map<string, Map<number, Agreed>>> {
   const a = alias(votePosition, 'a');
   const b = alias(votePosition, 'b');
   const recorded = ['yea', 'nay'] as const;
@@ -321,11 +336,13 @@ async function pairwiseAgreement(
     .select({
       a: a.personId,
       b: b.personId,
+      congress: rollcall.congress,
       shared: sql<number>`count(*)::int`,
       agreed: sql<number>`(count(*) filter (where ${a.position} = ${b.position}))::int`,
     })
     .from(a)
     .innerJoin(b, and(eq(a.rollcallId, b.rollcallId), lt(a.personId, b.personId)))
+    .innerJoin(rollcall, eq(rollcall.id, a.rollcallId))
     .where(
       and(
         inArray(a.personId, personIds),
@@ -334,6 +351,13 @@ async function pairwiseAgreement(
         inArray(b.position, recorded),
       ),
     )
-    .groupBy(a.personId, b.personId);
-  return new Map(rows.map((r) => [`${r.a}:${r.b}`, { shared: r.shared, agreed: r.agreed }]));
+    .groupBy(a.personId, b.personId, rollcall.congress);
+  const pairs = new Map<string, Map<number, Agreed>>();
+  for (const { a: low, b: high, congress, shared, agreed } of rows) {
+    const key = `${low}:${high}`;
+    const pair = pairs.get(key) ?? new Map<number, Agreed>();
+    pair.set(congress, { shared, agreed });
+    pairs.set(key, pair);
+  }
+  return pairs;
 }

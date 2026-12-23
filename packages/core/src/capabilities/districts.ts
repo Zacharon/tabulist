@@ -2,6 +2,7 @@ import { districtMap, personCard } from '@civic-ledger/db';
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
+import { congressOfDate } from '../congress';
 import { notFound } from '../errors';
 import {
   CongressSchema,
@@ -14,18 +15,6 @@ import { provenanceFields, withProvenance } from '../schemas/provenance';
 import { isCurrentMember } from './person-card';
 
 // districts.shape@1 ----------------------------------------------------------
-
-/**
- * The Congress sitting on `date` (ISO): the 1st began 1789-01-03 and each lasts two years from
- * January 3 of an odd year. A term that begins 2027-01-03 belongs to the 120th, so its district
- * number is not on a 119th-Congress map.
- */
-export function congressOfDate(date: string): number {
-  const year = Number(date.slice(0, 4));
-  const beforeJan3 = date.slice(5) < '01-03';
-  const startYear = year % 2 === 1 ? (beforeJan3 ? year - 2 : year) : year - 1;
-  return (startYear - 1789) / 2 + 1;
-}
 
 const longDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', {

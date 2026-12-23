@@ -47,7 +47,9 @@ const money: NonNullable<GlanceFacts['money']> = {
 };
 const votes: GlanceFacts['votes'] = {
   congress: 119,
+  votesHeld: 412,
   votesEligible: 412,
+  missedRateStatus: 'rated',
   votesMissed: 9,
   missedVoteRate: 9 / 412,
   provenance,
@@ -140,7 +142,9 @@ describe('deterministic glance wording', () => {
     const result = text(
       votesParagraph({
         congress: null,
+        votesHeld: null,
         votesEligible: null,
+        missedRateStatus: 'none',
         votesMissed: null,
         missedVoteRate: null,
         provenance: null,

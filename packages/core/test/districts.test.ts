@@ -9,7 +9,8 @@ import {
 } from '@civic-ledger/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { congressOfDate, PATH_DATA_PATTERN } from '../src/capabilities/districts';
+import { PATH_DATA_PATTERN } from '../src/capabilities/districts';
+import { congressOfDate } from '../src/congress';
 import { dispatch } from '../src/dispatch';
 import { expectCapabilityError, useSeededDb } from './helpers';
 

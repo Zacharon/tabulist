@@ -2,8 +2,10 @@ import { personCard, term } from '@civic-ledger/db';
 import { and, desc, gt, isNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
+import { congressOfDate, rosterDay } from '../congress';
 import {
   ChamberSchema,
+  CongressSchema,
   EmptyInputSchema,
   IsoDateSchema,
   PartySchema,
@@ -71,6 +73,9 @@ const ChamberBlockSchema = z.object({
 
 export const ChamberCompositionOutput = z.object({
   asOf: IsoDateSchema.describe('The day "currently serving" was evaluated'),
+  awaitingRoster: CongressSchema.nullable().describe(
+    'A Congress that has opened but whose members the source does not list yet; asOf is then the last day of the one before. Otherwise null',
+  ),
   partyOrder: z.string().describe('How parties are ordered in every list'),
   chambers: z.array(ChamberBlockSchema),
   provenance: ProvenanceSchema.nullable().describe(
@@ -106,14 +111,16 @@ export const chamberComposition = defineCapability({
         .from(personCard)
         .where(isCurrentMember)
         .groupBy(personCard.chamber, personCard.state, personCard.party),
-      db.select({ today: sql<string>`current_date::text` }).from(sql`(select 1) as one`),
+      db
+        .select({ roster: sql<string>`${rosterDay}::text`, today: sql<string>`current_date::text` })
+        .from(sql`(select 1) as one`),
       db
         .select(provenanceFields(term))
         .from(term)
         .where(
           and(
-            lte(term.startDate, sql`current_date`),
-            or(isNull(term.endDate), gt(term.endDate, sql`current_date`)),
+            lte(term.startDate, rosterDay),
+            or(isNull(term.endDate), gt(term.endDate, rosterDay)),
           ),
         )
         .orderBy(desc(term.retrievedAt), desc(term.id))
@@ -158,8 +165,11 @@ export const chamberComposition = defineCapability({
       };
     });
 
+    const today = day?.today ?? new Date().toISOString().slice(0, 10);
+    const asOf = day?.roster ?? today;
     return {
-      asOf: day?.today ?? new Date().toISOString().slice(0, 10),
+      asOf,
+      awaitingRoster: congressOfDate(today) === congressOfDate(asOf) ? null : congressOfDate(today),
       partyOrder: PARTY_ORDER_RULE,
       chambers,
       provenance: latest ? withProvenance(latest).provenance : null,

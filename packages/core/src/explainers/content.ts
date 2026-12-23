@@ -72,13 +72,26 @@ export const EXPLAINERS: readonly Explainer[] = [
     question: 'What is a roll call?',
     answer: [
       "A roll call records individual members' positions in the House or Senate. The ledger groups them as yea, nay, present or not voting. Actions decided without a recorded individual vote cannot establish how a particular member voted.",
-      'The ledger\'s vote counts come from Voteview, which compiles every roll call from the official House and Senate records. "Missed votes" is the share of a member\'s roll calls recorded as not voting in their latest Congress with votes.',
+      'The ledger\'s vote counts come from Voteview, which compiles every roll call from the official House and Senate records. "Missed votes" is the share of a member\'s roll calls recorded as not voting in one Congress: the latest in which each chamber has held 100 roll calls, or the nearest one the member voted in.',
     ],
     source: {
       name: 'Congress.gov: Roll call votes',
       url: 'https://www.congress.gov/roll-call-votes',
     },
     appearsIn: ['Missed votes', 'Roll calls', 'Votes', 'At a glance'],
+  },
+  {
+    id: 'missed-rate',
+    question: 'Why do some members have no missed-vote rate?',
+    answer: [
+      "A rate is given when the record can support one. It needs at least 100 roll calls, so that one vote moves it by a point at most, and it needs the source to list a position on at least 95% of the roll calls held in the member's chamber while they served. The counts are shown either way.",
+      'Two groups fall short in the House. The Speaker is not required to vote in ordinary proceedings (Rule I, clause 7), and a roll call the Speaker sits out carries no entry for them, not even "not voting". Counting only the votes on record would show close to 0% missed. Delegates and the Resident Commissioner of Puerto Rico vote in the Committee of the Whole (Rule III, clause 3) but not when the full House votes, so they have a position on far fewer roll calls than other members.',
+    ],
+    source: {
+      name: 'Rules of the House of Representatives, 119th Congress (PDF)',
+      url: 'https://rules.house.gov/sites/evo-subsites/rules.house.gov/files/documents/houserules119thupdated.pdf',
+    },
+    appearsIn: ['Missed votes', 'Votes', 'Explore'],
   },
   {
     id: 'framework',
