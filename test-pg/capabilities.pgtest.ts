@@ -105,6 +105,7 @@ beforeAll(async () => {
       { a, b },
       { a, b, chamber: 'house', congress: 119 },
     ],
+    'votes.record': [{ slug: a }, { slug: b, congress: 119 }],
     'states.get': [{ state: 'ZV' }],
     'states.pairs': [{}],
     'chamber.composition': [{}],

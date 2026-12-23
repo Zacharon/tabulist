@@ -78,6 +78,13 @@
       "when": 1797827590370,
       "tag": "0010_term_how",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797900756305,
+      "tag": "0011_member_elect",
+      "breakpoints": true
     }
   ]
 }

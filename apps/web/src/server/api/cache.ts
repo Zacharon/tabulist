@@ -37,6 +37,7 @@ export const CACHE_CLASS: Partial<Record<CapabilityName, CacheClass>> = {
   'money.summary': 'data',
   'votes.list': 'data',
   'votes.attendance': 'data',
+  'votes.record': 'data',
   'votes.shared': 'data',
   'states.get': 'data',
   'states.pairs': 'data',

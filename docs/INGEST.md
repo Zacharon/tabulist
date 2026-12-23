@@ -15,7 +15,7 @@ Each source joins rows loaded by the ones before it, so a full refresh runs in t
 | 2 | `voteview` | `--congress 119` | HS119 members / rollcalls / votes CSV | 11 MB | 106 s |
 | 3 | `fec-bulk` | `--cycle 2026` | cn, cm, ccl, weball, pas2 zips + IE CSV + candidate summary CSV | 20 MB | 80 s |
 | 4 | `govinfo-billstatus` | `--congress 119` | 8 BILLSTATUS type zips | 54 MB | 89 s |
-| 5 | `curated` | none (all) | `data/curated/**` YAML | <1 MB | 33 s |
+| 5 | `curated` | none (all) | `data/curated/**` YAML (includes the House winners in `members_elect/`) | <1 MB | 33 s |
 | 6 | `census-boundaries` | none (all) | Census `cb_2025_us_cd119_500k.zip` + `cb_2025_us_state_500k.zip` (shapefiles) | 10 MB | 13 s with the files on disk; 66 s with the 10 MB of downloads, both 2026-10-20 (the 66 s on a loaded machine) |
 | 7 | `member-photos` | none (all) | GitHub tree listing + `225x275` and `450x550` JPEG per member in scope (1,078 files) | 106 MB stored (117 MB downloaded) | first load ~12 min, rerun ~4 min (2026-10-20, PGlite, machine shared with other builds; see below) |
 

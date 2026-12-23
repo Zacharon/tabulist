@@ -5,6 +5,7 @@ import {
   type CuratedFrameworkFile,
   type CuratedIndustryMapFile,
   type CuratedKind,
+  type CuratedMembersElectFile,
   type CuratedPlatformsFile,
   type CuratedPolicyAreasFile,
   type CuratedPromisesFile,
@@ -18,7 +19,8 @@ export type CuratedRecord =
   | { kind: 'industry_map'; file: string; data: CuratedIndustryMapFile }
   | { kind: 'frameworks'; file: string; data: CuratedFrameworkFile }
   | { kind: 'promises'; file: string; data: CuratedPromisesFile }
-  | { kind: 'platforms'; file: string; data: CuratedPlatformsFile };
+  | { kind: 'platforms'; file: string; data: CuratedPlatformsFile }
+  | { kind: 'members_elect'; file: string; data: CuratedMembersElectFile };
 
 /** Load order: vocabularies before the rows that reference them. */
 const LOAD_ORDER: readonly CuratedKind[] = [
@@ -27,6 +29,7 @@ const LOAD_ORDER: readonly CuratedKind[] = [
   'frameworks',
   'promises',
   'platforms',
+  'members_elect',
 ];
 
 /** Every `<kind>/<name>.yaml` under the curated root, as forward-slash relative paths. */
@@ -75,5 +78,7 @@ function toRecord(kind: CuratedKind, file: string, raw: unknown): CuratedRecord 
       return { kind, file, data: CURATED_FILE_SCHEMAS.promises.parse(raw) };
     case 'platforms':
       return { kind, file, data: CURATED_FILE_SCHEMAS.platforms.parse(raw) };
+    case 'members_elect':
+      return { kind, file, data: CURATED_FILE_SCHEMAS.members_elect.parse(raw) };
   }
 }

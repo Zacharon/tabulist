@@ -10,7 +10,6 @@ import {
   cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -31,14 +30,12 @@ import { webDir } from '../site/bundle';
 import { bundleClient, bundleWorker } from './client-bundle';
 import { writeConnectorData } from './connector-data';
 import { llmsText, openApi } from './connector-docs';
+import { fileRoom, roomText, savedFiles } from './file-room';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
-/** Cloudflare's limits for one Worker version's static assets (free plan). */
-const MAX_FILES = 20_000;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
 const CLIENT_PAGES = ['/explore', '/compare', '/directory', '/committees', '/payments'];
 const VARIANT_PATHS = /^\/(races|policy|frameworks)(\/|$)/;
@@ -78,6 +75,7 @@ for (const scope of ['current', 'all'] as const) {
   const facets = await dispatch('explore.facets', { scope }, ctx);
   write(`_data/facets-${scope}.json`, JSON.stringify(facets));
 }
+write('_data/senate-pairs.json', JSON.stringify(await dispatch('states.pairs', {}, ctx)));
 write('_data/sources.json', JSON.stringify(await dispatch('sources.status', {}, ctx)));
 const current = rows.filter((r) => r.isCurrent).map((r) => r.slug);
 // Every term ends with its Congress (next on January 3, 2027), so an older archive exported after
@@ -171,11 +169,13 @@ function clean(html: string, path: string): string {
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<link\b(?=[^>]*\bas="script")[^>]*>/g, '')
     .replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g, '');
-  // A comparison carried in the address has to reach the profile's compare button.
-  if (path.startsWith('/people/'))
-    return out.replace('</head>', '<script defer src="/_static/profile.js"></script></head>');
-  if (/ data-(finder|share)[= ]/.test(out))
-    return out.replace('</head>', '<script type="module" src="/_static/page.js"></script></head>');
+  const tags = [
+    // A comparison carried in the address has to reach the profile's compare button.
+    path.startsWith('/people/') && '<script defer src="/_static/profile.js"></script>',
+    / data-(finder|share)[= ]/.test(out) &&
+      '<script type="module" src="/_static/page.js"></script>',
+  ].filter(Boolean);
+  if (tags.length) return out.replace('</head>', `${tags.join('')}</head>`);
   if (!CLIENT_PAGES.includes(path)) return out;
   return out.replace(
     '</head>',
@@ -355,23 +355,16 @@ write(
   }),
 );
 
-const files: { path: string; bytes: number }[] = [];
-const walk = (dir: string) => {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path);
-    else files.push({ path, bytes: statSync(path).size });
-  }
-};
-walk(dist);
-const total = files.reduce((sum, f) => sum + f.bytes, 0);
+const files = savedFiles(dist);
+const mebibytes = files.reduce((sum, f) => sum + f.bytes, 0) / 1048576;
 console.log(
-  `Static copy: ${files.length} files, ${(total / 1048576).toFixed(0)} MiB, ${saved} pages (${Object.keys(variants).length} filtered), ${assets.size} portraits.`,
+  `Static copy: ${files.length} files, ${mebibytes.toFixed(0)} MiB, ${saved} pages (${Object.keys(variants).length} filtered), ${assets.size} pictures and tables.`,
 );
-const large = files.filter((f) => f.bytes > MAX_FILE_BYTES);
-if (files.length > MAX_FILES || large.length > 0) {
+const room = fileRoom(files);
+console.log(roomText(room));
+if (room.state === 'over' || room.tooLarge.length > 0) {
   console.error(
-    `Over Cloudflare's asset limits: ${files.length} files; too large: ${large.map((f) => f.path).join(', ') || 'none'}`,
+    `Over Cloudflare's free plan: ${room.total} files; too large: ${room.tooLarge.join(', ') || 'none'}`,
   );
   process.exit(1);
 }

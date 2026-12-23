@@ -1,4 +1,3 @@
-import { ChevronDown } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { ScrollRegion } from '@/components/scroll-region';
 import {
@@ -42,23 +41,19 @@ export function AttendanceStrip({ attendance }: { attendance: Attendance }) {
       <p className="mt-1 max-w-3xl text-sm text-ink-2" data-attendance-summary>
         {attendanceSummary(attendance)}
       </p>
-      <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-2">
-        <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="vote-key vote-not-voting" />
-          Not voting: the filled part of each bar
-        </li>
-        <li className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className="vote-key vote-present" />
-          Present: counted separately, not a missed vote
-        </li>
-      </ul>
-      {/* Up to 24 cells: folded on phones, where the summary above already gives the totals. */}
-      <input id="attendance-months" type="checkbox" className="fold-toggle sr-only" />
-      <label htmlFor="attendance-months" className="fold-label mt-4">
-        Show each month
-        <ChevronDown aria-hidden="true" strokeWidth={1.75} className="fold-chevron size-4" />
-      </label>
-      <div className="fold-body">
+      {/* Up to 24 cells, folded: the summary above already gives the totals. */}
+      <details className="disclosure mt-4" data-attendance-months>
+        <summary>Show each month</summary>
+        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-2">
+          <li className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="vote-key vote-not-voting" />
+            Not voting: the filled part of each bar
+          </li>
+          <li className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="vote-key vote-present" />
+            Present: counted separately, not a missed vote
+          </li>
+        </ul>
         <ol
           aria-label={`Attendance by month, ${ordinal(congress)} Congress`}
           className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6"
@@ -67,7 +62,7 @@ export function AttendanceStrip({ attendance }: { attendance: Attendance }) {
             <MonthCell key={m.month} m={m} />
           ))}
         </ol>
-      </div>
+      </details>
       <details className="disclosure mt-4">
         <summary>Attendance by month as a table</summary>
         <ScrollRegion label="Attendance by month table" className="mt-2">

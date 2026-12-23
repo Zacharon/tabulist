@@ -159,6 +159,25 @@ describe('operator incident drafts', () => {
     expect(blueprint).toContain('connectionPool: none');
     expect(blueprint).toContain('ipAllowList: []');
   });
+  it('uploads the public site only from main, only once the owner switches it on', async () => {
+    const text = await readFile(
+      new URL('../../../.github/workflows/refresh-site.yml', import.meta.url),
+      'utf8',
+    );
+    const gate = /^ {6}UPLOAD: (.+)$/m.exec(text)?.[1] ?? '';
+    expect(gate).toContain("vars.CIVIC_SNAPSHOT_REFRESH == 'true' &&");
+    expect(gate).toContain("&& github.ref == 'refs/heads/main'");
+    // Every step that names a secret or deploys carries the gate.
+    const steps = text.split(/^ {6}- /m).slice(1);
+    const live = steps.filter((step) => /secrets\.|pages deploy|\$SITE/.test(step));
+    expect(live).toHaveLength(2);
+    for (const step of live) expect(step).toContain("if: env.UPLOAD == 'true'");
+    // Low room under the file limit is reported after the upload, never in place of it.
+    expect(steps.at(-1)).toContain('scripts/static/file-room.ts');
+    expect(steps.at(-1)).not.toMatch(/^ +if:/m);
+    // A run started by hand is a trial unless somebody ticks the box.
+    expect(text).toMatch(/upload:\n(?: {8}.+\n)*? {8}default: false/);
+  });
 });
 
 describe('monitor probe headers', () => {

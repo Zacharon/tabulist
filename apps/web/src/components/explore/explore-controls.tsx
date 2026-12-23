@@ -384,7 +384,7 @@ export function ExploreControls({
               }}
               className="field w-full sm:max-w-[19rem]"
             >
-              <option value="">State, then name (default)</option>
+              <option value="">State, then name</option>
               <option value="name.asc">Name, A to Z</option>
               <option value="name.desc">Name, Z to A</option>
               <option value="party.asc">{IDENTITY_SORTS.party.label}, A to Z</option>

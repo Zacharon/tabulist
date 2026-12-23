@@ -292,7 +292,9 @@ test.describe('attendance by month', () => {
         slug: MID,
       },
     );
-    const summary = page.locator('#votes [data-attendance] summary');
+    const summary = page
+      .locator('#votes [data-attendance] summary')
+      .filter({ hasText: 'Attendance by month as a table' });
     await summary.focus();
     await expect(summary).toBeFocused();
     await page.keyboard.press('Enter');

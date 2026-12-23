@@ -1,4 +1,5 @@
 import { directoryPhotoCoverage } from '@civic-ledger/core';
+import { ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PortraitThumb } from '@/components/portrait-thumb';
@@ -35,12 +36,26 @@ export default async function Directory({
         </Link>
       </section>
     );
-  const { total, retrieved, states } = result.data;
+  const { total, retrieved } = result.data;
+  const states = result.data.states
+    .map((code) => ({ code, name: STATE_NAMES[code] ?? code }))
+    .sort((a, b) => a.name.localeCompare(b.name));
   // With no filter the full list is tens of thousands of mixed records in name order, which
   // helps nobody find a person: the page offers the states and the search instead.
   const browsing = query.size > 0;
+  const officials = query.get('kind') === 'Officeholder';
+  // Filters beyond the search box and the state stay folded away until one is in use.
+  const narrowed = ['level', 'year', 'sort'].some((k) => query.has(k)) || (browsing && !officials);
   const items = browsing ? result.data.items : [];
   const next = browsing ? result.data.next : null;
+  const place =
+    result.data.items.length > 0 && officials ? STATE_NAMES[query.get('state') ?? ''] : null;
+  const everything = (() => {
+    const url = new URLSearchParams(query);
+    url.delete('kind');
+    url.delete('offset');
+    return url.size > 0 ? `/directory?${url}` : '/directory?level=State';
+  })();
   function page(n: number) {
     const url = new URLSearchParams(query);
     url.set('offset', String(n));
@@ -48,292 +63,160 @@ export default async function Directory({
   }
   return (
     <section className="page-frame records-page py-4 sm:py-8">
-      <div className="grid gap-3 pb-4 sm:gap-5 sm:pb-7 lg:grid-cols-[3fr_2fr] lg:items-end">
-        <div>
-          <Link href="/" className="text-sm font-semibold text-accent underline">
-            Tabulist home
-          </Link>
-          <h1 className="page-title mt-4">State and local records</h1>
-          <p className="mt-3 hidden sm:block max-w-xl text-lg text-ink-2">
-            Find your state legislators, local officials and campaign filings.
-          </p>
-        </div>
-        <aside className="border-l-2 border-accent pl-5 text-sm leading-relaxed">
-          <strong>Base records · {retrieved}</strong>
-          <p>
-            All 50 state rosters, selected mayors, councils, county boards and school boards. Denver
-            and San Francisco appear under both city and county filters. This directory includes
-            Washington filings for 2025 and 2026. Choose Filing to search additional state and local
-            indexes.
-          </p>
-          <p className="mt-2">
-            <Link href="/explore" className="link-quiet underline">
-              Congress
-            </Link>{' '}
-            ·{' '}
-            <Link href="/races" className="link-quiet underline">
-              Federal races
-            </Link>{' '}
-            ·{' '}
-            <Link className="underline" href="/committees">
-              PACs and parties
-            </Link>{' '}
-            ·{' '}
-            <Link className="link" href="/payments?source=WA">
-              Campaign payments
-            </Link>
-          </p>
-        </aside>
-      </div>
+      <header className="max-w-3xl">
+        <h1 className="page-title">
+          {place ? `Who holds office in ${place}` : 'Who holds state and local office'}
+        </h1>
+        <p className="mt-3 text-ink-2">
+          Legislators and statewide officials in all 50 states, plus the mayors, councils, county
+          boards and school boards on file.
+        </p>
+      </header>
       <form
         key={query.toString()}
         action="/directory"
-        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-3 border-t-2 border-ink bg-accent-wash p-3 sm:p-4 lg:grid-cols-[2fr_1fr_1.25fr_1fr_1.5fr_auto] lg:items-end"
+        className="mt-6 max-w-4xl border-t-2 border-ink pt-5"
       >
         {query.has('place') && (
-          <label className="col-span-full">
+          <label className="mb-3 block text-sm font-semibold">
             Exact jurisdiction{' '}
             <input className="field" name="place" defaultValue={query.get('place') ?? ''} />
           </label>
         )}
         {query.has('district') && (
-          <label className="col-span-full">
+          <label className="mb-3 block text-sm font-semibold">
             District{' '}
             <input className="field" name="district" defaultValue={query.get('district') ?? ''} />
           </label>
         )}
-        <label className="col-span-2 text-sm font-semibold lg:col-span-1">
-          Name, place or office
-          <input
-            type="search"
-            name="q"
-            maxLength={100}
-            defaultValue={query.get('q') ?? ''}
-            placeholder="Try King County"
-            className="field mt-1 block h-11 w-full bg-surface text-base font-normal"
-          />
-        </label>
-        {(
-          [
-            ['state', 'State', states],
-            [
-              'kind',
-              'Record',
-              ['Officeholder', 'Candidate', 'Committee', 'Filing', 'Election', 'Historical'],
-            ],
-            ['year', 'Year or cycle', ['2026', '2025', '2024', '2022']],
-            [
-              'level',
-              'Government',
-              ['State', 'County', 'City', 'City and county', 'School board', 'Other'],
-            ],
-          ] as const
-        ).map(([key, label, choices]) => (
-          <label key={key} className="min-w-0 text-sm font-semibold">
-            {label}
-            <select
-              name={key}
-              defaultValue={query.get(key) ?? ''}
-              className="field mt-1 block h-11 w-full bg-surface px-1 text-base font-normal"
-            >
-              <option value="">All</option>
-              {choices.map((v) => (
-                <option key={v} value={v}>
-                  {v === 'City and county' ? 'City-county' : v}
-                </option>
-              ))}
-            </select>
+        <div className="grid gap-3 sm:grid-cols-[2fr_1fr_auto] sm:items-end">
+          <label className="text-sm font-semibold">
+            Name, place or office
+            <input
+              type="search"
+              name="q"
+              maxLength={100}
+              defaultValue={query.get('q') ?? ''}
+              placeholder="Try King County"
+              className="field mt-1 block h-11 w-full bg-surface text-base font-normal"
+            />
           </label>
-        ))}
-        <button
-          type="submit"
-          className="btn btn-primary order-last lg:order-none col-span-2 h-11 px-5 lg:col-span-1"
-        >
-          Search
-        </button>
-        <label className="col-span-full flex flex-wrap items-center gap-2 text-sm font-semibold">
-          Order by
-          <select
-            name="sort"
-            defaultValue={query.get('sort') ?? ''}
-            className="field max-w-full bg-surface text-base font-normal"
-          >
-            <option value="">Name</option>
-            <option value="received">Most contributions ($)</option>
-            <option value="spent">Most expenditures ($)</option>
-          </select>
-          <span className="font-normal text-ink-2">
-            Only reported amounts appear in money rankings.
-          </span>
-        </label>
-      </form>
-      <div className="mt-4 border-l-2 border-accent pl-4 text-sm leading-relaxed">
-        <p>
-          <Link
-            className="link"
-            href={`/directory?kind=Election&state=${query.get('state') ?? ''}`}
-          >
-            State candidates
-          </Link>{' '}
-          · 2026 except New Jersey (2025). A listing does not establish victory or campaign income.
-        </p>
-        <p>
-          Names and contests adapted from{' '}
-          <a className="link" href="https://www.callthemap.com/results">
-            Call the Map
-          </a>{' '}
-          (
-          <a className="link" href="https://creativecommons.org/licenses/by/4.0/">
-            CC BY 4.0
-          </a>
-          ) and{' '}
-          <a className="link" href="https://civicapi.org">
-            civicAPI
-          </a>
-          , with official lists from Vermont and New Jersey.
-        </p>
-        <p>
-          <Link
-            className="link"
-            href={`/directory?kind=Historical&state=${query.get('state') ?? ''}`}
-          >
-            Historical legislative candidates
-          </Link>{' '}
-          · 2022 or 2024 cycle from Adam Bonica’s{' '}
-          <a className="link" href="https://data.stanford.edu/dime">
-            DIME 4.0, Stanford University Libraries
-          </a>
-          .
-        </p>
-        {query.has('state') && (
-          <Link className="link" href={`/committees?state=${query.get('state')}`}>
-            Federal committees with a {query.get('state')} mailing address
-          </Link>
-        )}
-      </div>
-      {result.data.filingPortals.length > 0 && (
-        <details className="border-b border-rule py-4 text-sm" open={query.has('state')}>
-          <summary className="font-semibold cursor-pointer text-accent">
-            Campaign records by state ({result.data.filingPortals.length})
+          <Choice name="state" label="State" value={query.get('state')} all="All states">
+            {states.map(({ code, name }) => [code, name])}
+          </Choice>
+          <button type="submit" className="btn btn-primary h-11 px-5">
+            Search
+          </button>
+        </div>
+        <details className="group mt-2" open={narrowed}>
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-accent [&::-webkit-details-marker]:hidden">
+            Candidates, filings and other filters
+            <ChevronDown
+              aria-hidden="true"
+              strokeWidth={1.75}
+              className="size-4 group-open:rotate-180"
+            />
           </summary>
-          <p className="mt-2 max-w-3xl">
-            State websites link to original reports. Indexed records come from the sources linked in
-            each row. Arizona, Oregon and Wisconsin cover selected cities. Michigan, North Carolina
-            and Ohio show candidate or ballot listings, with Ohio limited to Franklin County. Idaho
-            entries are spending chart labels and may include surnames alone.
-          </p>
-          <ul className="grid gap-3 mt-4 md:grid-cols-2">
-            {result.data.filingPortals.map((p) => (
-              <li key={p.state}>
-                <a href={p.url} className="link">
-                  {p.state} · {p.publisher} ↗
-                </a>
-                {result.data.filingCounts[p.state] ? (
-                  <p>
-                    <Link className="link" href={`/directory?kind=Filing&state=${p.state}`}>
-                      Browse {result.data.filingCounts[p.state]?.toLocaleString('en-US')} indexed
-                      records
-                    </Link>
-                  </p>
-                ) : (
-                  <p className="text-ink-2 text-xs">
-                    {p.checked} ·{' '}
-                    {p.evidence === 'search index'
-                      ? 'Found via search. Direct access unconfirmed.'
-                      : p.evidence === 'application shell'
-                        ? 'Requires JavaScript'
-                        : 'Publisher page checked'}
-                  </p>
-                )}
-              </li>
-            ))}
-          </ul>
+          <div className="mt-1 grid grid-cols-2 gap-3 pb-2 lg:grid-cols-4">
+            <Choice
+              name="kind"
+              label="Record"
+              // This page is about who holds office, so a first search starts there.
+              value={browsing ? query.get('kind') : 'Officeholder'}
+              all="All records"
+            >
+              {['Officeholder', 'Candidate', 'Committee', 'Filing', 'Election', 'Historical'].map(
+                (v) => [v, v],
+              )}
+            </Choice>
+            <Choice name="year" label="Year or cycle" value={query.get('year')} all="All years">
+              {['2026', '2025', '2024', '2022'].map((v) => [v, v])}
+            </Choice>
+            <Choice name="level" label="Government" value={query.get('level')} all="All levels">
+              {['State', 'County', 'City', 'City and county', 'School board', 'Other'].map((v) => [
+                v,
+                v,
+              ])}
+            </Choice>
+            <Choice name="sort" label="Order by" value={query.get('sort')} all="Name">
+              {[
+                ['received', 'Most contributions ($)'],
+                ['spent', 'Most expenditures ($)'],
+              ]}
+            </Choice>
+          </div>
+          <p className="text-sm text-ink-2">Only reported amounts appear in money rankings.</p>
         </details>
-      )}
+      </form>
       {query.size === 0 ? (
-        <section aria-labelledby="by-state" className="mt-6 border-t-2 border-ink pt-5">
+        <section aria-labelledby="by-state" className="mt-8">
           <h2 id="by-state" className="section-title">
-            Officials by state
+            Choose your state
           </h2>
-          <p className="mt-1 max-w-3xl text-ink-2">
-            Choose a state to see its legislators, statewide officials and the local officials on
-            file, or search by name above.
-          </p>
           <ul className="mt-4 grid grid-cols-2 gap-x-6 sm:grid-cols-3 lg:grid-cols-5">
             {states
-              .filter((code) => STATE_NAMES[code])
-              .map((code) => (
+              .filter(({ code }) => STATE_NAMES[code])
+              .map(({ code, name }) => (
                 <li key={code} className="border-b border-rule">
                   <Link
                     className="link-quiet flex min-h-11 items-center"
                     href={`/directory?${new URLSearchParams({ state: code, kind: 'Officeholder' })}`}
                   >
-                    {STATE_NAMES[code]}
+                    {name}
                   </Link>
                 </li>
               ))}
           </ul>
         </section>
       ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink py-4">
-        <strong className="num">
-          {items.length ? `${offset + 1}–${offset + items.length} of ` : ''}
-          {total.toLocaleString('en-US')} records
-          {browsing ? '' : ' on file. Choose a state or search to list them.'}
-        </strong>
-        {browsing ? (
-          <Link className="text-sm underline" href="/directory">
-            Clear filters
-          </Link>
-        ) : null}
-      </div>
-      <details className="border-b border-rule py-3 text-sm text-ink-2">
-        <summary className="cursor-pointer font-semibold">What counts as a record?</summary>
-        <p className="mt-2 max-w-3xl">
-          Filing indexes show publisher records, which may include historical registrations. Filing
-          year filters apply only to dated filings. Rosters may lag office changes. A filing can
-          include a withdrawn candidate and does not establish who won. Contributions and
-          expenditures are reported by campaigns or committees, not personal income. Unavailable
-          means a report or amount is missing.
-        </p>
-        <p className="mt-2 max-w-3xl">
-          A combined government appears once and matches both city and county filters where
-          identified. Other includes special districts and filings without a clear level. Filing
-          year excludes officeholders. Missing places have no confirmed coverage here.
-        </p>
-        {STATIC_BUILD ? (
-          <p className="mt-2 max-w-3xl">This static copy leaves out state officeholder photos.</p>
-        ) : DEMO_BUILD ? null : (
-          <PhotoCoverage />
-        )}
-      </details>
+      {browsing ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-b-2 border-ink py-3">
+          <strong className="num">
+            {items.length ? `${offset + 1}–${offset + items.length} of ` : ''}
+            {total.toLocaleString('en-US')} {officials ? 'officeholders' : 'records'}
+          </strong>
+          <span className="flex flex-wrap gap-x-5 text-sm">
+            {officials ? (
+              <Link className="link inline-flex min-h-11 items-center" href={everything}>
+                Include candidates and filings
+              </Link>
+            ) : null}
+            <Link className="link inline-flex min-h-11 items-center" href="/directory">
+              Start over
+            </Link>
+          </span>
+        </div>
+      ) : null}
       {browsing && !items.length && (
         <p className="py-10">
-          No records on this page. Try fewer filters or{' '}
-          <Link href="/directory" className="underline">
-            browse all records
-          </Link>
-          .
+          {officials
+            ? 'No officeholder on file matches. Local rosters cover only some places, so this does not mean the office is empty.'
+            : 'No records on this page. Try fewer filters.'}
         </p>
       )}
       <ul>
         {items.map((r) => (
           <li
             key={r.id}
-            className="grid gap-3 border-b border-rule py-5 hover:bg-surface md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-6"
+            className="grid gap-2 border-b border-rule py-4 hover:bg-surface md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)] md:gap-6"
           >
             <div className={r.kind === 'Officeholder' ? 'flex min-w-0 gap-4' : 'min-w-0'}>
               {r.kind === 'Officeholder' ? (
-                <PortraitThumb url={r.photo?.url ?? null} size="md" />
+                // No photo on file leaves the space empty, not an empty frame.
+                <span className="w-12 shrink-0">
+                  {r.photo ? <PortraitThumb url={r.photo.url} size="md" /> : null}
+                </span>
               ) : null}
               <div className="min-w-0">
-                <div className="text-sm font-semibold text-accent">
-                  {r.kind} {r.year} · {r.state}
-                </div>
-                <h2 className="mt-1 text-xl leading-tight font-semibold wrap-anywhere">{r.name}</h2>
+                {officials ? null : (
+                  <div className="mb-1 text-sm font-semibold text-accent">
+                    {r.kind} {r.year} · {r.state}
+                  </div>
+                )}
+                <h2 className="text-xl leading-tight font-semibold wrap-anywhere">{r.name}</h2>
                 <a
                   href={r.url}
-                  className="mt-2 inline-block text-sm text-ink-2 underline underline-offset-4"
+                  className="mt-1 inline-block text-sm text-ink-2 underline underline-offset-4"
                 >
                   {r.source === 'pdc'
                     ? `WA disclosure · ${r.id}`
@@ -367,10 +250,11 @@ export default async function Directory({
                 ) : null}
               </div>
             </div>
-            <div>
+            <div className={r.kind === 'Officeholder' ? 'pl-16 md:pl-0' : undefined}>
               <div className="font-medium">{r.office}</div>
               <p className="text-sm text-ink-2">
                 {r.level}
+                {officials && !query.has('state') ? ` · ${STATE_NAMES[r.state] ?? r.state}` : null}
                 {r.place !== r.state && (
                   <>
                     {' '}
@@ -405,9 +289,9 @@ export default async function Directory({
                 )}
               </div>
             ) : r.kind === 'Officeholder' ? (
-              <p className="text-sm text-ink-2">
-                {r.term ? `Listed term ends ${r.term}` : 'Roster entry'}
-              </p>
+              r.term ? (
+                <p className="pl-16 text-sm text-ink-2 md:pl-0">Listed term ends {r.term}</p>
+              ) : null
             ) : (
               <dl className="text-sm">
                 {[
@@ -439,7 +323,154 @@ export default async function Directory({
           </Link>
         )}
       </nav>
+      <section aria-labelledby="about-records" className="mt-10 border-t border-rule pt-6">
+        <h2 id="about-records" className="subsection-title mb-3">
+          About these records
+        </h2>
+        <div className="max-w-3xl space-y-3 text-sm text-ink-2">
+          <p>
+            {total.toLocaleString('en-US')} {browsing ? 'matching records' : 'records on file'},
+            last gathered {retrieved}: all 50 state rosters, and selected mayors, councils, county
+            boards and school boards. Washington filings cover 2025 and 2026. A missing place has no
+            confirmed coverage here.
+          </p>
+          <p>
+            <Link
+              className="link"
+              href={`/directory?kind=Election&state=${query.get('state') ?? ''}`}
+            >
+              State candidates
+            </Link>{' '}
+            · 2026 except New Jersey (2025). A listing does not establish victory or campaign
+            income.
+          </p>
+          <p>
+            Names and contests adapted from{' '}
+            <a className="link" href="https://www.callthemap.com/results">
+              Call the Map
+            </a>{' '}
+            (
+            <a className="link" href="https://creativecommons.org/licenses/by/4.0/">
+              CC BY 4.0
+            </a>
+            ) and{' '}
+            <a className="link" href="https://civicapi.org">
+              civicAPI
+            </a>
+            , with official lists from Vermont and New Jersey.
+          </p>
+          <p>
+            <Link
+              className="link"
+              href={`/directory?kind=Historical&state=${query.get('state') ?? ''}`}
+            >
+              Historical legislative candidates
+            </Link>{' '}
+            · 2022 or 2024 cycle from Adam Bonica’s{' '}
+            <a className="link" href="https://data.stanford.edu/dime">
+              DIME 4.0, Stanford University Libraries
+            </a>
+            .
+          </p>
+          {query.has('state') && (
+            <Link className="link" href={`/committees?state=${query.get('state')}`}>
+              Federal committees with a {query.get('state')} mailing address
+            </Link>
+          )}
+        </div>
+        {result.data.filingPortals.length > 0 && (
+          <details className="border-b border-rule py-4 text-sm" open={query.has('state')}>
+            <summary className="font-semibold cursor-pointer text-accent">
+              Campaign records by state ({result.data.filingPortals.length})
+            </summary>
+            <p className="mt-2 max-w-3xl">
+              State websites link to original reports. Indexed records come from the sources linked
+              in each row. Arizona, Oregon and Wisconsin cover selected cities. Michigan, North
+              Carolina and Ohio show candidate or ballot listings, with Ohio limited to Franklin
+              County. Idaho entries are spending chart labels and may include surnames alone.
+            </p>
+            <ul className="grid gap-3 mt-4 md:grid-cols-2">
+              {result.data.filingPortals.map((p) => (
+                <li key={p.state}>
+                  <a href={p.url} className="link">
+                    {p.state} · {p.publisher} ↗
+                  </a>
+                  {result.data.filingCounts[p.state] ? (
+                    <p>
+                      <Link className="link" href={`/directory?kind=Filing&state=${p.state}`}>
+                        Browse {result.data.filingCounts[p.state]?.toLocaleString('en-US')} indexed
+                        records
+                      </Link>
+                    </p>
+                  ) : (
+                    <p className="text-ink-2 text-xs">
+                      {p.checked} ·{' '}
+                      {p.evidence === 'search index'
+                        ? 'Found via search. Direct access unconfirmed.'
+                        : p.evidence === 'application shell'
+                          ? 'Requires JavaScript'
+                          : 'Publisher page checked'}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+        <details className="border-b border-rule py-3 text-sm text-ink-2">
+          <summary className="cursor-pointer font-semibold">What counts as a record?</summary>
+          <p className="mt-2 max-w-3xl">
+            Filing indexes show publisher records, which may include historical registrations.
+            Filing year filters apply only to dated filings. Rosters may lag office changes. A
+            filing can include a withdrawn candidate and does not establish who won. Contributions
+            and expenditures are reported by campaigns or committees, not personal income.
+            Unavailable means a report or amount is missing.
+          </p>
+          <p className="mt-2 max-w-3xl">
+            A combined government, such as Denver or San Francisco, appears once and matches both
+            city and county filters. Other includes special districts and filings without a clear
+            level. Filing year excludes officeholders.
+          </p>
+          {STATIC_BUILD ? (
+            <p className="mt-2 max-w-3xl">This static copy leaves out state officeholder photos.</p>
+          ) : DEMO_BUILD ? null : (
+            <PhotoCoverage />
+          )}
+        </details>
+      </section>
     </section>
+  );
+}
+
+function Choice({
+  name,
+  label,
+  value,
+  all,
+  children,
+}: {
+  name: string;
+  label: string;
+  value: string | null;
+  all: string;
+  children: readonly (readonly string[])[];
+}) {
+  return (
+    <label className="min-w-0 text-sm font-semibold">
+      {label}
+      <select
+        name={name}
+        defaultValue={value ?? ''}
+        className="field mt-1 block h-11 w-full bg-surface px-1 text-base font-normal"
+      >
+        <option value="">{all}</option>
+        {children.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

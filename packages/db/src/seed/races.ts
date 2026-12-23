@@ -9,6 +9,8 @@
  * cycle the rest of the seed uses.
  */
 
+import { SEED_PARTIES } from './catalog';
+
 export const SEED_RACE_CYCLE = 2026;
 
 export interface SeedCandidate {
@@ -105,6 +107,44 @@ const money = (
   cashOnHandCents: cashOnHand * 100,
   coverageEndDate: '2026-09-30',
 });
+
+export interface SeedWinner {
+  state: string;
+  district: number;
+  /** Seeded person who won; null = a newcomer with no person row. */
+  slug: string | null;
+  fullName: string;
+  party: string;
+}
+
+/**
+ * Three of the House winners, not all of them, so pages must cope with a list that is not
+ * complete. One sitting member and two newcomers with no person row, as in a real list
+ * published before the new Congress is sworn in.
+ */
+export const SEED_WINNERS: readonly SeedWinner[] = [
+  {
+    state: 'ZV',
+    district: 1,
+    slug: null,
+    fullName: 'Theodore Ashgrove Jr.',
+    party: SEED_PARTIES.prairie,
+  },
+  {
+    state: 'ZW',
+    district: 3,
+    slug: 'morgan-mossgrave',
+    fullName: 'Morgan Mossgrave',
+    party: SEED_PARTIES.harbor,
+  },
+  {
+    state: 'ZZ',
+    district: 3,
+    slug: null,
+    fullName: 'Juno Bramblewick',
+    party: SEED_PARTIES.harbor,
+  },
+];
 
 /** Candidates without an entry here have no money report on file. */
 export const SEED_RACE_MONEY: readonly SeedRaceMoney[] = [

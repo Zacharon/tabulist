@@ -7,7 +7,7 @@ import { Figure } from './section';
 type Money = CapabilityOutput<'money.summary'>;
 
 /** Industries drawn as bars before the fold; the rest are summed in one row and listed. */
-const SHOWN = 10;
+const SHOWN = 6;
 
 /**
  * PAC money by industry on gross contributions (before refunds), so bars and shares stay

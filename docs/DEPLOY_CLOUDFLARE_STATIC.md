@@ -46,8 +46,24 @@ Connect page and in the agent card.
 Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/api/v1/*`, `/mcp` and
 `/a2a` once they are open.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
-account shares. Everything else is a plain file. The export fails if the result passes the free
-plan's 20,000 files or 25 MiB per file.
+account shares. Everything else is a plain file.
+
+## File limit
+
+Cloudflare's free plan takes 20,000 files a site and 25 MiB a file. `scripts/static/file-room.ts`
+holds both numbers and guards them twice:
+
+- **Over 20,000:** the export fails, so nothing is uploaded and the copy online stays.
+- **Over 18,000:** the last step of the daily refresh fails after the new copy is up. The site keeps
+  updating, and GitHub reports the failed run. A trial run fails the same way, so run one before
+  merging a change that saves more files.
+
+Every export prints the count and what the files are. The copy built on 2026-12-22 had 16,942 files,
+so there was room for 3,058 more.
+
+Most files are pages of former members, one each since 1789, so one more file per member would not
+fit. Put new per-member data in shared files, as `/data/v1/former/` does. If room runs short, start
+with the filtered pages: without a saved file, the worker shows the unfiltered page and says so.
 
 ## API, MCP and A2A
 
@@ -91,12 +107,18 @@ Restoring any of these needs a server or a data service.
 ## Refreshing the data
 
 Run the commands above again, or let `.github/workflows/refresh-site.yml` do it every day at 10:17
-UTC. It builds from the official sources on a GitHub runner, uploads to Cloudflare Pages and checks
-the live pages, API and MCP server. A failed build uploads nothing. It is off until the owner:
+UTC. It builds from the official sources on a GitHub runner, serves the new copy there and checks it
+(`scripts/static/check.ts`), uploads it to Cloudflare Pages and runs the same checks on the live site.
+One of them compares the load date, so a site that still serves the old copy fails the run. A failed
+build uploads nothing. It is off until the owner:
 
 1. Creates a Cloudflare API token with one permission, Account > Cloudflare Pages > Edit.
 2. Adds the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and the variable
    `CIVIC_SNAPSHOT_REFRESH` = `true`.
+
+**Trial run.** Actions > Refresh the public site > Run workflow, with "Upload" left off, does
+everything except the upload. It needs no secret and works from any branch:
+`gh workflow run refresh-site.yml --ref <branch>`.
 
 Who counts as a current member is fixed when the copy is built. The copy online keeps showing the
 last Congress after January 3 until a new one is uploaded, and the export refuses an older archive

@@ -16,7 +16,9 @@ import {
   profileHref,
 } from '@/lib/compare-list';
 import { allColumns, COLUMN_GROUPS, type ColumnDef } from '@/lib/explore-columns';
-import { chamberLabel, formatNumber, formerLabel, seatLabel } from '@/lib/format';
+import { chamberLabel, formatNumber, formatShare, formerLabel, seatLabel } from '@/lib/format';
+import { ENOUGH_VOTES, lowestAgreement, outOfVotes, possessive } from '@/lib/state-finding';
+import { STATE_NAMES } from '@/lib/states';
 import { read } from '@/server/capabilities';
 
 export const metadata: Metadata = {
@@ -39,18 +41,29 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
     redirect(compareHref([...ids, candidates[0].slug]));
   }
 
-  const comparison = ids.length >= 2 ? await compare(ids) : null;
+  // With nobody chosen the page opens on a real comparison, picked by the home page's rule.
+  const pairs = ids.length < 2 ? (await read('states.pairs', {})).items : [];
+  const full = pairs.filter((p) => p.senators.length === 2);
+  const example = ids.length === 0 ? lowestAgreement(full) : null;
+  const shown = example ? example.senators.map((s) => s.slug) : ids;
+  const comparison = shown.length >= 2 ? await compare(shown) : null;
   const scorecards = (await read('explore.table', { limit: 1 })).scorecardColumns;
-  const columns = allColumns(scorecards);
+  // A row nobody has a value for compares nothing: it is named under the table instead.
+  const people = comparison && 'people' in comparison ? comparison.people : [];
+  const [columns, empty] = partition(allColumns(scorecards), (c) =>
+    people.some((p) => !['null', '[]'].includes(metricValue(c, p))),
+  );
   const single = ids.length === 1 && ids[0] ? await profileName(ids[0]) : null;
+  const home = full.find((p) => p.senators.some((s) => s.slug === ids[0]));
+  const partner = home?.senators.find((s) => s.slug !== ids[0]);
 
   return (
     <div className="page-frame pt-8 sm:pt-10">
       <header className="max-w-3xl">
         <h1 className="page-title">Compare members</h1>
         <p className="mt-3 text-ink-2">
-          Two to four members in aligned columns, every row from the same table. Vote agreement
-          counts only roll calls where both voted yea or nay.
+          How often any two members voted the same way, then their money and records side by side.
+          Choose two to four.
         </p>
       </header>
 
@@ -121,26 +134,22 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
         </div>
       ) : null}
 
-      {ids.length < 2 ? (
-        <div className="mt-10 grid gap-x-10 gap-y-4 border-t-2 border-ink border-b border-b-rule py-6 md:grid-cols-[1fr_auto] md:items-center">
-          <div>
-            <h2 className="subsection-title">
-              {ids.length === 0 ? 'Choose two to four members' : 'Add one more member to compare'}
-            </h2>
-            <p className="mt-2 max-w-prose text-ink-2">
-              Search by name above, or browse the table, open a profile and choose “Add to
-              comparison”.
-              {single ? (
-                <>
-                  {' '}
-                  Chosen so far: <span className="font-semibold text-ink">{single}</span>.
-                </>
-              ) : null}
-            </p>
-          </div>
-          <Link href={exploreHref(ids)} className="btn btn-secondary justify-self-start">
-            Browse the table
-          </Link>
+      {ids.length === 1 ? (
+        <div className="mt-10 border-y border-t-2 border-t-ink border-b-rule py-6">
+          <h2 className="subsection-title">Add one more member to compare</h2>
+          <p className="mt-2 max-w-prose text-ink-2">
+            {single ? `${single} is chosen. ` : ''}Add another name above
+            {partner && home ? (
+              <>
+                , or compare with{' '}
+                <Link className="link" href={compareHref([...ids, partner.slug])}>
+                  {partner.fullName}
+                </Link>
+                , the other senator from {STATE_NAMES[home.state] ?? home.state}
+              </>
+            ) : null}
+            .
+          </p>
         </div>
       ) : comparison && 'missing' in comparison ? (
         <div role="alert" className="mt-10 rounded-panel border border-control bg-surface p-6">
@@ -152,9 +161,10 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
         </div>
       ) : comparison ? (
         <>
+          <Agreement comparison={comparison} example={example !== null} />
           <ComparePhone
             people={comparison.people}
-            ids={ids}
+            ids={shown}
             groups={COLUMN_GROUPS.map((group) => ({
               id: group.id,
               label: group.label,
@@ -184,7 +194,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
                     >
                       <PortraitThumb url={p.portraitUrl} size="md" />
                       <Link
-                        href={profileHref(p.slug, ids)}
+                        href={profileHref(p.slug, shown)}
                         className="link-quiet compare-name mt-2 block"
                       >
                         {p.fullName}
@@ -197,7 +207,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
                         <span className="mt-1 block text-sm text-ink-3">{formerLabel(p)}</span>
                       )}
                       <Link
-                        href={compareHref(ids.filter((id) => id !== p.slug))}
+                        href={compareHref(shown.filter((id) => id !== p.slug))}
                         className="mt-2 inline-flex min-h-9 items-center gap-1 text-ink-3 hover:text-ink"
                       >
                         <X aria-hidden="true" strokeWidth={1.75} className="size-3.5" />
@@ -216,7 +226,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
                       <th
                         scope="colgroup"
                         colSpan={comparison.people.length + 1}
-                        className="sticky left-0 border-b border-rule bg-sunk px-4 pt-5 pb-1.5 text-left text-xs font-semibold tracking-wide text-ink-2 uppercase"
+                        className="sticky left-0 border-b border-rule bg-paper px-4 pt-7 pb-2 text-left text-base font-semibold"
                       >
                         {group.label}
                       </th>
@@ -252,57 +262,149 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
               })}
             </table>
           </section>
-
-          <section aria-labelledby="agreement" className="mt-12 max-w-3xl">
-            <h2 id="agreement" className="section-title">
-              How often they voted alike
-            </h2>
-            <p className="mt-1.5 text-sm text-ink-2">
-              Share of roll calls where both cast a yea or nay and the positions matched.
+          {empty.length > 0 ? (
+            <p className="mt-4 max-w-prose text-sm text-ink-2" data-empty-columns>
+              No data yet for any of them: {empty.map((c) => c.label).join(', ')}.
             </p>
-            <ul className="mt-4 divide-y divide-rule border-y border-rule">
-              {comparison.voteAgreement.map((pair) => {
-                const find = (slug: string) => comparison.people.find((p) => p.slug === slug);
-                const name = (slug: string) => find(slug)?.fullName ?? slug;
-                const crossChamber = find(pair.a)?.chamber !== find(pair.b)?.chamber;
-                return (
-                  <li
-                    key={`${pair.a}-${pair.b}`}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                    data-pair={`${pair.a},${pair.b}`}
-                    data-value={JSON.stringify([pair.agreed, pair.sharedVotes, pair.rate])}
-                  >
-                    <span>
-                      {name(pair.a)} <span className="text-ink-3">and</span> {name(pair.b)}
-                    </span>
-                    <span className="flex items-center gap-4 text-sm text-ink-2">
-                      {pair.sharedVotes === 0 ? (
-                        crossChamber ? (
-                          'Different chambers, so no shared roll calls'
-                        ) : (
-                          'No shared roll calls'
-                        )
-                      ) : (
-                        <>
-                          <span className="num">
-                            {formatNumber(pair.agreed)} of {formatNumber(pair.sharedVotes)}
-                          </span>
-                          <ShareBar share={pair.rate} />
-                        </>
-                      )}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          ) : null}
         </>
+      ) : null}
+
+      {ids.length === 0 && full.length > 0 ? (
+        <section aria-labelledby="by-state" className="mt-14">
+          <h2 id="by-state" className="section-title">
+            Compare a state’s two senators
+          </h2>
+          <ul className="mt-4 flex flex-wrap gap-1.5">
+            {full.map((p) => (
+              <li key={p.state}>
+                <Link
+                  href={compareHref(p.senators.map((s) => s.slug))}
+                  className="state-tile"
+                  title={STATE_NAMES[p.state] ?? p.state}
+                >
+                  <b>{p.state}</b>
+                  <span className="sr-only">
+                    {` ${STATE_NAMES[p.state] ?? p.state}: ${p.senators.map((s) => s.fullName).join(' and ')}`}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
     </div>
   );
 }
 
-type ComparedPerson = Awaited<ReturnType<typeof read<'people.compare'>>>['people'][number];
+function partition<T>(items: readonly T[], keep: (item: T) => boolean): [T[], T[]] {
+  return [items.filter(keep), items.filter((item) => !keep(item))];
+}
+
+type Comparison = Awaited<ReturnType<typeof read<'people.compare'>>>;
+type ComparedPerson = Comparison['people'][number];
+
+/** The answer first: how often they voted alike, as a sentence for two and a list for more. */
+function Agreement({ comparison, example }: { comparison: Comparison; example: boolean }) {
+  const find = (slug: string) => comparison.people.find((p) => p.slug === slug);
+  const name = (slug: string) => find(slug)?.fullName ?? slug;
+  const pairs = comparison.voteAgreement;
+  const [only] = pairs;
+  const value = (p: (typeof pairs)[number]) => JSON.stringify([p.agreed, p.sharedVotes, p.rate]);
+  const crossChamber = (p: (typeof pairs)[number]) => find(p.a)?.chamber !== find(p.b)?.chamber;
+  const rule =
+    'Counts every roll call where both cast a yea or nay, including nominations, amendments and procedure.';
+
+  if (pairs.length === 1 && only) {
+    const [a, b] = [find(only.a), find(only.b)];
+    const state =
+      a?.isCurrent && b?.isCurrent && a.chamber === 'senate' && b.chamber === 'senate'
+        ? a.state === b.state
+          ? a.state
+          : null
+        : null;
+    return (
+      <section
+        aria-labelledby="agreement"
+        className="mt-10 max-w-3xl border-t-2 border-ink pt-6"
+        data-pair={`${only.a},${only.b}`}
+        data-value={value(only)}
+      >
+        {example && state ? (
+          <p className="mb-3 text-ink-2">
+            One to start with: {possessive(STATE_NAMES[state] ?? state)} senators agree less often
+            than any other state’s, among pairs with at least {ENOUGH_VOTES} shared votes.
+          </p>
+        ) : null}
+        <h2 id="agreement" className="finding-title">
+          {name(only.a)} and {name(only.b)}{' '}
+          {only.sharedVotes === 0 ? (
+            crossChamber(only) ? (
+              'sit in different chambers, so they never vote on the same roll call.'
+            ) : (
+              'have not both voted on a roll call yet.'
+            )
+          ) : (
+            <>
+              voted the same way on <strong>{outOfVotes(only.agreed, only.sharedVotes)}</strong>.
+            </>
+          )}
+        </h2>
+        {only.sharedVotes > 0 ? (
+          <p className="mt-3 text-ink-2">
+            That is {formatShare(only.rate)}. {rule}
+            {state ? (
+              <>
+                {' '}
+                <Link className="link" href={`/state/${state.toLowerCase()}`}>
+                  See every vote
+                </Link>
+              </>
+            ) : null}
+          </p>
+        ) : null}
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="agreement" className="mt-10 max-w-3xl">
+      <h2 id="agreement" className="section-title">
+        How often they voted alike
+      </h2>
+      <p className="mt-1.5 text-sm text-ink-2">{rule}</p>
+      <ul className="mt-4 divide-y divide-rule border-y border-rule">
+        {pairs.map((pair) => (
+          <li
+            key={`${pair.a}-${pair.b}`}
+            className="flex flex-wrap items-center justify-between gap-3 py-3"
+            data-pair={`${pair.a},${pair.b}`}
+            data-value={value(pair)}
+          >
+            <span>
+              {name(pair.a)} <span className="text-ink-3">and</span> {name(pair.b)}
+            </span>
+            <span className="flex items-center gap-4 text-sm text-ink-2">
+              {pair.sharedVotes === 0 ? (
+                crossChamber(pair) ? (
+                  'Different chambers, so no shared roll calls'
+                ) : (
+                  'No shared roll calls'
+                )
+              ) : (
+                <>
+                  <span className="num">
+                    {formatNumber(pair.agreed)} of {formatNumber(pair.sharedVotes)}
+                  </span>
+                  <ShareBar share={pair.rate} />
+                </>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 /**
  * Phones: every member stays on screen. Names stick to the top of the window, each metric's
@@ -364,9 +466,7 @@ function ComparePhone({
       {groups.map((group) =>
         group.rows.length === 0 ? null : (
           <div key={group.id}>
-            <p className="border-b border-rule px-0 pt-5 pb-1.5 text-xs font-semibold tracking-wide text-ink-2 uppercase">
-              {group.label}
-            </p>
+            <p className="border-b border-rule px-0 pt-6 pb-2 font-semibold">{group.label}</p>
             <dl>
               {group.rows.map((c) => (
                 <div

@@ -50,7 +50,7 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
     serializeExplore('/explore', { ...state, page: page === 1 ? null : page });
 
   return (
-    <div className="page-frame pt-8 sm:pt-10">
+    <div className="page-frame explore-page pt-8 sm:pt-10">
       <header className="max-w-3xl">
         <h1 className="page-title">
           {scope === 'all'
@@ -167,7 +167,12 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
                 />
               </div>
               <div className="md:hidden">
-                <ExploreCards rows={result.data.rows} columns={columns} compare={state.compare} />
+                <ExploreCards
+                  rows={result.data.rows}
+                  columns={columns}
+                  sortedBy={state.sort?.[0]?.id}
+                  compare={state.compare}
+                />
               </div>
               <div className="mt-4">
                 <Pagination

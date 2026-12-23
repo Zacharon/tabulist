@@ -22,7 +22,7 @@ import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
 import { ProfileSection } from './section';
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 
 export async function VotesSection({
   slug,
@@ -92,7 +92,10 @@ export async function VotesSection({
       ) : null}
 
       {votes.total > 0 || activeArea ? (
-        <>
+        <details className="disclosure" open={activeArea !== null}>
+          <summary>
+            {activeArea ? `Showing ${activeArea.name}. Change the area` : 'Pick a policy area'}
+          </summary>
           <nav
             aria-label="Filter votes by policy area"
             className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
@@ -108,13 +111,7 @@ export async function VotesSection({
                 </AreaLink>
               ))}
           </nav>
-
-          <p className="mt-6 max-w-3xl text-sm text-ink-3">
-            “How each party voted” under a roll call counts its recorded positions by each member’s
-            party on the vote date, from their term records; the party lines add up to the “All
-            parties” line, the roll call’s total.
-          </p>
-        </>
+        </details>
       ) : null}
 
       {votes.items.length === 0 ? (
@@ -231,6 +228,13 @@ export async function VotesSection({
             label="Vote pages"
           />
         </div>
+      ) : null}
+
+      {votes.items.length > 0 ? (
+        <p className="mt-4 max-w-3xl text-sm text-ink-3">
+          “How each party voted” counts each member under the party they belonged to on the day of
+          the vote.
+        </p>
       ) : null}
 
       <SourceList notes={notes} />

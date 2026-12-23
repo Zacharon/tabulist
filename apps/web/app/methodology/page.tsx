@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { safeHref } from '@/lib/format';
+import { ENOUGH_VOTES } from '@/lib/state-finding';
 import { read } from '@/server/capabilities';
 
 export const metadata: Metadata = {
@@ -11,7 +12,8 @@ export const metadata: Metadata = {
 
 const SECTIONS = [
   { id: 'principles', title: 'Principles' },
-  { id: 'at-a-glance', title: 'At a glance' },
+  { id: 'leading-sentences', title: 'The sentence at the top of a page' },
+  { id: 'find-by-address', title: 'Find by address' },
   { id: 'plain-language', title: 'Terms explained' },
   { id: 'money', title: 'Money' },
   { id: 'industry-coding', title: 'Industry coding' },
@@ -61,24 +63,37 @@ export default async function MethodologyPage() {
               key, the ingest run that loaded it and when it was retrieved.
             </p>
           </Part>
-          <Part id="at-a-glance" title="At a glance">
+          <Part id="leading-sentences" title="The sentence at the top of a page">
             <p>
-              The profile overview uses fixed sentence templates over the same sourced records as
-              the detailed sections. It does not generate a political verdict or infer motives.
-              Campaign receipts are campaign finances, not personal pay, and contributions do not
-              establish why a member voted a particular way.
+              Each page opens with one count that anyone can repeat. The sentence is a fixed
+              template filled from the same records the page lists below it. Nothing is written by
+              hand for a member or a state, and no sentence says whether a number is good or bad.
             </p>
             <p>
-              Money uses the latest loaded cycle. The PAC share and individual contribution shares
-              retain their own FEC filing periods and should not be added across files.
-              Participation uses the latest Congress with recorded votes; a DW-NOMINATE estimate can
-              cover a different Congress. Platform counts cover all loaded campaigns, with up to
-              three of the newest reviewed entries shown. Missing records are coverage gaps.
+              Two senators voted the same way when both voted yes or both voted no on the same roll
+              call. Votes where either was absent or voted “present” are left out. The count covers
+              every kind of roll call, including nominations and procedural votes, so it shows how
+              often two senators voted alike, not how alike their views are.
             </p>
             <p>
-              Each overview links to its full profile records. Source notes identify individual
-              records; a vote-count source note is an example, with all underlying roll calls in
-              Votes. The JSON API and agent tools receive the same facts, sentences and links.
+              The home page leads with the state whose two senators agreed on the smallest share of
+              votes, among pairs with at least {ENOUGH_VOTES} votes together. The rule picks the
+              state. If the numbers change, the state on the home page changes with them.
+            </p>
+            <p>
+              A member voted against most of their party when they took the opposite side from the
+              larger group of their own party, in the same chamber, on that roll call. Party is the
+              member’s party on the day of the vote. Ties within the party are left out. An
+              independent has no party majority to compare with, and the page says so.
+            </p>
+          </Part>
+          <Part id="find-by-address" title="Find by address">
+            <p>
+              Your browser sends the address straight to the U.S. Census Bureau’s geocoder, which
+              answers with a House district. Tabulist never receives, stores or logs it, and it does
+              not appear in the page address. A ZIP code is looked up on your own device, in a
+              Census list of ZIP code areas and districts. Those areas are close to, but not the
+              same as, the ones the Postal Service delivers to.
             </p>
           </Part>
           <Part id="plain-language" title="Terms explained">

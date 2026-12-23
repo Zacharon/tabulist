@@ -287,14 +287,6 @@
     outline-offset: -1px;
   }
 
-  /* Evidence panel: real source access near the top of a record. */
-  .evidence-panel {
-    background: var(--surface);
-    border-top: 3px solid var(--accent);
-    border-bottom: 1px solid var(--rule);
-    padding: 1.25rem 1.25rem 1rem;
-  }
-
   /* District locator map (components/district-locator.tsx): neutral ink, no party or vote colour. */
   .district-locator {
     margin: 1rem 0 0;
@@ -338,7 +330,7 @@
   .profile-header {
     display: grid;
     grid-template-columns: 6.5rem minmax(0, 1fr);
-    grid-template-rows: auto repeat(5, auto) 1fr;
+    grid-template-rows: auto repeat(4, auto) 1fr;
     column-gap: 1rem;
   }
   @media (min-width: 640px) {
@@ -350,29 +342,26 @@
   .profile-header > * {
     grid-column: 2;
   }
-  .profile-header > nav,
-  .profile-header > dl,
-  .profile-header > dl ~ * {
+  .profile-header > nav {
     grid-column: 1 / -1;
   }
   .profile-header > .member-portrait {
     grid-column: 1;
-    grid-row: 2 / 8;
-    margin-top: 1.5rem;
+    grid-row: 2 / 7;
+    margin-top: 1.25rem;
     align-self: start;
   }
   /*
-   * Phones: the eyebrow and the name take the full width, so a long single-word surname never
+   * Phones: the name takes the full width, so a long single-word surname never
    * pushes the page sideways; the portrait sits beside the lines under the name instead.
    */
   @media (max-width: 639.98px) {
-    .profile-header > .eyebrow,
     .profile-header > .page-title {
       grid-column: 1 / -1;
     }
     .profile-header > .member-portrait {
-      grid-row: 4 / 8;
-      margin-top: 1.25rem;
+      grid-row: 3 / 7;
+      margin-top: 1rem;
     }
   }
   .member-portrait-frame {
@@ -802,38 +791,6 @@
     }
   }
 
-  /*
-   * Source records on a member record: the same fold, until 1024px. Below that width the panel
-   * stacks between the header and the section links, so it starts closed.
-   */
-  .evidence-fold-body {
-    display: none;
-  }
-  .evidence-fold-toggle:checked ~ .evidence-fold-body {
-    display: block;
-  }
-  .evidence-fold-toggle:checked + .fold-label .fold-chevron {
-    transform: rotate(180deg);
-  }
-  .evidence-fold-toggle:focus-visible + .fold-label {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-  @media (min-width: 768px) {
-    .evidence-fold-label {
-      display: flex;
-    }
-  }
-  @media (min-width: 1024px) {
-    .evidence-fold-toggle,
-    .evidence-fold-label {
-      display: none;
-    }
-    .evidence-fold-body {
-      display: block;
-    }
-  }
-
   /* Phone masthead menu: the summary sits on the wordmark row, the list opens in the page flow. */
   .nav-menu > summary {
     position: absolute;
@@ -974,6 +931,12 @@
   }
   select.field {
     padding-right: 2rem;
+  }
+  /* Two selects and a button share a phone row: the words need the room more than the arrow. */
+  @media (max-width: 639.98px) {
+    .explore-page select.field {
+      padding-inline: 0.5rem 0.25rem;
+    }
   }
 
   /*
@@ -1220,7 +1183,7 @@ body:has(.home-grid) .site-search {
   display: none;
 }
 @media (max-width: 1023.98px) {
-  body:has(.records-page) .site-search {
+  body:has(:is(.records-page, .explore-page)) .site-search {
     display: none;
   }
 }
@@ -1416,6 +1379,35 @@ body:has(.home-grid) .site-search {
 }
 .finding-how p {
   max-width: 65ch;
+}
+
+/* A member's plain facts: what it is on the left, the figure on the right. */
+.member-facts {
+  align-self: start;
+  border-top: 2px solid var(--ink);
+}
+.member-facts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 0.875rem;
+}
+.member-fact-value {
+  flex: none;
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.member-vote {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  border-bottom: 1px solid var(--rule);
+  padding-block: 0.875rem;
+}
+.member-vote-said {
+  text-transform: capitalize;
 }
 
 /* A reader's own members. */

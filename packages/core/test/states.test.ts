@@ -106,6 +106,75 @@ describe('votes.shared@1', () => {
   });
 });
 
+describe('votes.record@1', () => {
+  const record = (slug: string) => dispatch('votes.record', { slug }, db.ctx());
+  const senators = async () =>
+    (await dispatch('people.search', { chamber: 'senate', limit: 100 }, db.ctx())).items;
+
+  it('gives the party split that votes.list gives, for every member', async () => {
+    let checked = 0;
+    for (const { slug } of await senators()) {
+      const { votes, chamber } = await record(slug);
+      const listed = await dispatch('votes.list', { slug, limit: 100 }, db.ctx());
+      const byId = new Map(
+        listed.items.map((i) => [`${i.rollcall.chamber}.${i.rollcall.number}`, i]),
+      );
+      for (const vote of votes) {
+        const item = byId.get(`${chamber}.${vote.rollcall.number}`);
+        const mine = item?.byParty?.find((p) => p.party === vote.party);
+        if (!mine) continue;
+        expect(vote.partyTally).toEqual({ yea: mine.yea, nay: mine.nay });
+        checked++;
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
+  it('counts a vote as with the party only when it matches the larger side', async () => {
+    for (const { slug } of await senators()) {
+      const { votes, compared, withParty, rate } = await record(slug);
+      for (const v of votes) {
+        const tally = v.partyTally;
+        const comparable = tally && tally.yea !== tally.nay && tally.yea + tally.nay >= 5;
+        expect(v.same).toBe(
+          comparable ? v.position === (tally.yea > tally.nay ? 'yea' : 'nay') : null,
+        );
+      }
+      expect(compared).toBe(votes.filter((v) => v.same !== null).length);
+      expect(withParty).toBe(votes.filter((v) => v.same === true).length);
+      expect(rate).toBe(compared === 0 ? null : withParty / compared);
+    }
+  });
+
+  it('leaves out absences and "present", and lists the rest oldest first', async () => {
+    const slug = (await senators())[0]?.slug ?? '';
+    const before = await record(slug);
+    const number = before.votes[0]?.rollcall.number ?? 0;
+    const set = (position: string) =>
+      exec(sql`update vote_position v set position = ${position}
+        from person p, rollcall r where p.id = v.person_id and r.id = v.rollcall_id
+        and p.slug = ${slug} and r.chamber = 'senate' and r.number = ${number}`);
+    await set('not_voting');
+    try {
+      const after = await record(slug);
+      expect(after.votes).toHaveLength(before.votes.length - 1);
+      const dates = after.votes.map((v) => v.rollcall.voteDate);
+      expect(dates).toEqual([...dates].sort());
+      expect(after.votes.every((v) => v.provenance.sourceKey.length > 0)).toBe(true);
+    } finally {
+      await set(before.votes[0]?.position ?? '');
+    }
+  });
+
+  it('does not compare a vote with a party that cast fewer than five', async () => {
+    const votes = [];
+    for (const { slug } of await senators()) votes.push(...(await record(slug)).votes);
+    const few = votes.filter((v) => v.partyTally && v.partyTally.yea + v.partyTally.nay < 5);
+    expect(few.length).toBeGreaterThan(0);
+    expect(few.every((v) => v.same === null)).toBe(true);
+  });
+});
+
 describe('states.pairs@1', () => {
   it('gives the same numbers as votes.shared for every state', async () => {
     const pairs = await dispatch('states.pairs', {}, db.ctx());

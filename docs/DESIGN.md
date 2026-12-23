@@ -156,7 +156,8 @@ never encode a vote; `src/lib/vote.ts` is the only mapping):
 Dark: worst adjacent CVD ΔE 8.9, normal-vision 16.5, all ≥ 3:1 on dark `--surface`.
 
 **Chamber seat chart** (home, "Who serves now"; `SeatChart`): the one chart where party color
-fills a mark, approved by the owner on 2026-10-20 for this chart only. A waffle, not a
+fills a mark, approved by the owner on 2026-10-20 for this chart only. (Since 2026-12-21 Races
+uses the same chart for the House as elected; see the log.) A waffle, not a
 hemicycle: a Swiss grid of squares (House 29 x 15 = 435, Senate 10 x 10 = 100), one square per
 voting member, filled left to right and row by row. Democrat and Republican squares use the
 chip inks (`--party-dem-ink`, `--party-rep-ink`) at 70% over the surface so large areas stay
@@ -219,7 +220,8 @@ GPO Member Guide; stored by `member-photos`, DECISIONS A81) appears in the heade
 name in lists of members (component `PortraitThumb`).
 
 - **Where, and where not.** The member record header, and since 2026-12-16 (owner request) the
-  Explore table and phone cards, the Home "Congress at a glance" table and Compare headers. Every row
+  Explore table and phone cards, Compare headers, and since
+  2026-12-21 Home and the state and district pages. Every row
   in those lists is a member of Congress whose official portrait comes from the same public-domain
   collection, so no row gains weight others cannot have; a member with no file gets the same
   frame with the words "No photo". **Never on race pages**: most challengers have no official photo, so showing only
@@ -281,7 +283,7 @@ under 2 s with 600 members.
 | Navigation progress | `src/components/navigation-progress.tsx` | The 2px accent line described under Motion. Decorative for assistive technology; gives up after 15 seconds. |
 | Member portrait | `src/components/member-portrait.tsx` | 4:5 official portrait (or the neutral tile) floated left of the identity lines in the record header; see "Portraits". |
 | Portrait thumbnail | `src/components/portrait-thumb.tsx` | List-size portrait beside a member's name in Explore, the Home table and Compare, and (`md`) beside state officeholders in the directory; decorative; see "Portraits". Never on race pages. |
-| Record header + evidence | `app/people/[slug]/page.tsx` | Identity, status pill, party chip, seat, actions and summary facts in 8 columns; **Source records** aside in 4 (external identifiers + header footnotes). Each summary figure's label links to the section that explains it. From 1024px a "Jump to" list of the sections ends the header; below 1024px the external record links are folded below the district map ("Show record links", the same no-script fold, `.evidence-fold-*` classes) so the sticky section nav follows the header closely. The header footnotes stay outside the fold, so every source mark in the header reaches a visible entry at every width. |
+| Record header + finding | `app/people/[slug]/page.tsx`, `components/profile/party-finding.tsx` | Portrait, name, status, party chip, seat and actions, then one finding in a full sentence with its votes. **Source records** (external identifiers, header footnotes) is the last section, `#records`. |
 | District locator | `components/district-locator.tsx` (+ `components/profile/member-district-map.tsx`) | Below 640px the map sits beside its caption. Inline-SVG map of a state with one district or the whole state highlighted (`districts.shape@1`). State `--surface-sunk` + `--line-control` outline, highlight `--ink-2` + `--ink` outline: never party or vote colour. `role="img"` named "Map of Georgia with congressional district 10 highlighted"; caption states publisher, vintage and as-of date; intrinsic `width`/`height` (no layout shift), scales down with `max-width: 100%`, outline stays 1 px (`vector-effect`); no animation. First item of the Source records panel; reusable by other pages. Which seats get a map is decided in core (`districts.shape` member mode, A80); the wrapper renders nothing for a seat without one and for any failure. |
 | Section nav | `.section-nav` | Horizontal anchor links under a record header (all widths; fades while scrolled). Sticks to the top of the window so a long record stays navigable. Anchors, not tabs. |
 | Record status | `.record-status` | Current (tint) / Former (`.record-status-plain`). Text always present. |
@@ -376,3 +378,8 @@ JavaScript on the fallback, and would turn a missing member's 404 into a 200.
 | 2026-12-21 | A list-size portrait tile with no file says "No photo"; a vacant seat's tile stays empty | Representative Begich, first in the default Explore order, showed an empty box that looked broken. |
 | 2026-12-21 | Agreement marks (same way, opposite ways) use ink and paper, never party or vote colors | Agreement is not good or bad, and two senators of one party must not look different from two of different parties. |
 | 2026-12-21 | Main nav cut to five: Explore, Compare, Races, State and local, Sources; the rest moved to the footer. The beta notice is one line | Eight links and a four-line notice pushed the page down on every phone screen. |
+| 2026-12-21 | Member page order: one finding, votes, money, promises, career, scores, source records. Lists open with 10 votes and 6 industries. No empty figures in the header | Owner request: lead with what the person did, in plain words; move ids and technical scores to the bottom. Replaces the summary figures and the Source records column beside the header. |
+| 2026-12-21 | Races opens with the House as elected, drawn with the seat chart and its party colors, then the winner of each seat; the FEC notes follow the results | The page named no winner after election day and opened with five lines of caveats. Same chart, same party colors and same seat order as "Who serves now", so this widens the 2026-10-20 approval from one chart to one chart form. The owner can refuse it: neutral squares need no other change. |
+| 2026-12-21 | Compare opens with worked pairs to look at instead of a blank form | An empty form showed nothing until two names were typed. |
+| 2026-12-21 | Explore on a phone shows one short row per member; State and local opens on the state chooser, with the filters behind one control | 100 tall cards made a page of about 11,000px, and six controls came before any result. |
+| 2026-12-21 | On phones, Explore hides the header's name search | Explore has its own name filter, so one phone screen showed two name boxes. |

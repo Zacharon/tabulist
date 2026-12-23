@@ -71,6 +71,6 @@ test('Explore shows current members by default and can include former members', 
   await page.getByRole('link', { name: 'Include former members' }).click();
   await expect(page).toHaveURL(/scope=all/);
   await page.getByRole('link', { name: 'Philippa Wrenfield' }).first().click();
-  await expect(page.getByText('Former member', { exact: true })).toBeVisible();
+  await expect(page.getByText('Former member.', { exact: false })).toBeVisible();
   await expect(page.getByText(/Served 2001–2019/)).toBeVisible();
 });
