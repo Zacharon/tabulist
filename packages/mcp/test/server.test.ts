@@ -1,6 +1,6 @@
 import { createDb, type DbHandle, publicCapabilities } from '@civic-ledger/core';
-import { runMigrations } from '@civic-ledger/db/migrate';
 import { seedDevData } from '@civic-ledger/db/seed';
+import { migratedDb } from '@civic-ledger/db/testing';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,8 +16,7 @@ const closers: Array<() => Promise<void>> = [];
 let shared: DbHandle;
 
 beforeAll(async () => {
-  shared = createDb({ kind: 'pglite' });
-  await runMigrations(shared);
+  shared = await migratedDb();
   await seedDevData(shared.db);
 });
 

@@ -59,8 +59,26 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
       - run: pnpm build
+
+  # `pnpm test`, split across machines. Together the shards run every file exactly once.
+  test:
+    name: test (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test --shard=${{ matrix.shard }}/3
 
   audit:
     runs-on: ubuntu-latest
@@ -113,10 +131,20 @@ jobs:
 
   # Playwright: AI-free workflows, axe, keyboard, URL state, before-hydration actions,
   # UI = /api/v1 = MCP on one Postgres (shared-values), then the performance budget.
-  # `test:e2e` builds first; each Next server seeds its own throwaway PGlite.
+  # Each Next server seeds its own throwaway PGlite. The entries together run what
+  # `pnpm test:e2e` runs; the performance budget gets a machine to itself, so it needs no
+  # `desktop` run before it.
   e2e:
+    name: e2e (${{ matrix.suite.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: desktop-1, args: '--project=desktop --shard=1/2' }
+          - { name: desktop-2, args: '--project=desktop --shard=2/2' }
+          - { name: performance, args: '--project=performance --no-deps' }
     services:
       postgres:
         image: postgres:17
@@ -144,12 +172,13 @@ jobs:
       - run: pnpm --filter @civic-ledger/web exec playwright install --with-deps chromium
       - name: Seed check (fictional dev data, PGlite)
         run: pnpm db:seed
-      - run: pnpm --filter @civic-ledger/web test:e2e
+      - run: pnpm --filter @civic-ledger/web build
+      - run: pnpm --filter @civic-ledger/web exec playwright test ${{ matrix.suite.args }}
       - name: Playwright traces on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.suite.name }}
           path: apps/web/test-results
           retention-days: 7
 

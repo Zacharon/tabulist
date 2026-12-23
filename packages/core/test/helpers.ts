@@ -1,6 +1,6 @@
-import { createDb, type DbHandle } from '@civic-ledger/db';
-import { runMigrations } from '@civic-ledger/db/migrate';
+import type { DbHandle } from '@civic-ledger/db';
 import { seedDevData } from '@civic-ledger/db/seed';
+import { migratedDb } from '@civic-ledger/db/testing';
 import { afterAll, beforeAll, expect } from 'vitest';
 import type { CapabilityContext } from '../src/capability';
 import { CapabilityError, type ErrorCode } from '../src/errors';
@@ -9,8 +9,7 @@ import { CapabilityError, type ErrorCode } from '../src/errors';
 export function useSeededDb(): { ctx: () => CapabilityContext; handle: () => DbHandle } {
   let handle: DbHandle | undefined;
   beforeAll(async () => {
-    handle = createDb({ kind: 'pglite' });
-    await runMigrations(handle);
+    handle = await migratedDb();
     await seedDevData(handle.db);
   });
   afterAll(() => handle?.close());
