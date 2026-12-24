@@ -30,7 +30,7 @@ The [state and local directory](DIRECTORY.md) is a separate dated publication.
 
 | Name@version | Class | Human control | Agent invocation |
 |---|---|---|---|
-| `people.search@1` | read | Search box, Explore filters | `GET /api/v1/people.search`, MCP `people_search` |
+| `people.search@1` | read | Search page, Compare's "Add a member", the address box (names) | `GET /api/v1/people.search`, MCP `people_search` |
 | `people.get@1` | read | Profile page | `GET /api/v1/people.get`, MCP `people_get` |
 | `people.portrait@1` | read (binary) | Member profile header image (`/people/<slug>/portrait`) | `GET /api/v1/people.portrait`, MCP `people_portrait` (image block) |
 | `people.glance@1` | read | Profile overview and its evidence links | `GET /api/v1/people.glance`, MCP `people_glance` |
@@ -43,6 +43,7 @@ The [state and local directory](DIRECTORY.md) is a separate dated publication.
 | `races.get@1` | read | Race page (`/races/<cycle>/<seat>`) | `GET /api/v1/races.get`, MCP `races_get` |
 | `money.summary@1` | read | Profile → Money | `GET /api/v1/money.summary`, MCP `money_summary` |
 | `votes.list@1` | read | Profile → Votes, Policy page (roll calls with "How each party voted") | `GET /api/v1/votes.list`, MCP `votes_list` |
+| `votes.search@1` | read | Search page → Bills, resolutions and nominees | `GET /api/v1/votes.search`, MCP `votes_search` |
 | `votes.shared@1` | read | State page → How often the two senators voted alike, share card, CSV | `GET /api/v1/votes.shared`, MCP `votes_shared` |
 | `states.get@1` | read | State and district pages (who represents a place) | `GET /api/v1/states.get`, MCP `states_get` |
 | `states.pairs@1` | read | Home (the leading finding and the state squares) | `GET /api/v1/states.pairs`, MCP `states_pairs` |
@@ -102,6 +103,24 @@ these capabilities, so the page, `/api/v1` and MCP return the same values.
 
 All three are anonymous public reads with strict schemas, no writes, no approval step and no
 idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or external effect).
+
+### Search and what a vote was on (2026-12-24)
+
+- **`people.search@1` `q`** matches a name as typed (whole words or their start), by nickname or by
+  initials. If nobody fits, it returns the nearest spellings with `closeMatch: true` (DECISIONS
+  A122).
+- **`votes.search@1`** `{q?, congress?}` -> one item per bill, resolution or nominee with a roll
+  call, newest vote first: `title`, `otherTitles`, `bill`, `policyArea`, `rollcalls` (how many) and
+  `latest`. Every word but the common ones ("bill", "act") must start a word of the titles or the
+  policy area; "HR 1" finds the bill with that number, not one that mentions it. Votes on nothing with a
+  name, such as to adjourn, are left out.
+- **`votes.list@1`** items carry `description` (the source's words for what was voted on) and
+  `officialUrl`. `nominations` is `include` (default), `exclude` or `only`: Senate votes on nominees
+  (A124).
+- **`explore.facets@1` `curated`** counts the promises, platform positions, scorecard scores and
+  frameworks on file for anyone; 0 means the site does not show the feature yet (A125).
+
+All are anonymous public reads with strict schemas and no writes.
 
 ### Which Congress, and who has a rate (2026-12-23)
 

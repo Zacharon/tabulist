@@ -45,6 +45,7 @@ describe('registry', () => {
       'votes.attendance',
       'votes.list',
       'votes.record',
+      'votes.search',
       'votes.shared',
     ]);
     expect(exposed.every((c) => c.kind === 'read')).toBe(true);

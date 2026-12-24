@@ -134,12 +134,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
   const query = await searchParams;
   const slug = safeSlug(rawSlug);
   const chosen = parseCompareIds(firstParam(query.compare));
-  const [profile, record, sources, compared, promises, races] = await Promise.all([
+  const [profile, record, sources, compared, promises, { curated }, races] = await Promise.all([
     readOrNotFound('people.get', { slug }),
     readOrNotFound('votes.record', { slug }),
     sourceInfos(),
     comparedNames(chosen),
     readOrNotFound('promises.list', { slug }),
+    read('explore.facets', {}),
     // The member's election-cycle races (registered there, or sitting there with the seat up).
     read('races.list', { person: slug }).catch((error: unknown) => {
       // The race link is extra: fail soft, but never silently.
@@ -166,9 +167,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
               label: `Add to comparison (${ids.length + 1} of ${COMPARE_MAX})`,
             };
   const { person, card, terms, candidacies, identifiers, platform } = profile;
-  // Nothing curated in either: one line, not two empty sections.
+  // Nothing curated in either: one line, not two empty sections. For nobody at all: no line.
   const saidNothing = promises.summary.total === 0 && platform.length === 0;
-  const sections = saidNothing ? SECTIONS.filter((s) => s.id !== 'platform') : SECTIONS;
+  const tracked = curated.promises + curated.platformPositions > 0;
+  const sections = SECTIONS.filter(
+    (s) => !(s.id === 'platform' && saidNothing) && !(s.id === 'promises' && !tracked),
+  );
   const cycle = Number.parseInt(firstParam(query.cycle) ?? '', 10);
   const votesPage = Number.parseInt(firstParam(query.vpage) ?? '', 10);
   const area = firstParam(query.area) ?? null;
@@ -388,13 +392,14 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
             area={area}
             page={Number.isInteger(votesPage) && votesPage > 0 ? votesPage : 1}
             congress={Number.isInteger(congress) ? congress : null}
+            nominees={firstParam(query.nominees) === '1'}
             member={{ name, state: card.state }}
           />
         </Boundary>
         <Boundary fallback={<SectionFallback id="money" title="Money" />}>
           <MoneySection slug={slug} cycle={Number.isInteger(cycle) ? cycle : null} />
         </Boundary>
-        {saidNothing ? (
+        {!tracked ? null : saidNothing ? (
           <ProfileSection id="promises" title="Promises and platform">
             <p className="text-ink-2" data-promises data-value="[0,0,0,null]">
               No campaign promises have been curated for this member yet.{' '}

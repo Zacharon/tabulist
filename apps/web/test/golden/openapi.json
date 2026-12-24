@@ -1218,7 +1218,7 @@
     "/api/v1/people.search": {
       "get": {
         "operationId": "people_search",
-        "summary": "Find current and former members by name, chamber, state or party. Ordered by name; current members first.",
+        "summary": "Find current and former members by name, chamber, state or party. Current members first, then the closest name.",
         "tags": [
           "people"
         ],
@@ -1357,6 +1357,10 @@
                         "additionalProperties": false
                       }
                     },
+                    "closeMatch": {
+                      "type": "boolean",
+                      "description": "True when nobody matched `q` as typed and `items` are the nearest spellings"
+                    },
                     "total": {
                       "type": "integer",
                       "minimum": 0,
@@ -1375,6 +1379,7 @@
                   },
                   "required": [
                     "items",
+                    "closeMatch",
                     "total",
                     "limit",
                     "offset"
@@ -1433,7 +1438,7 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Name contains (case-insensitive)",
+            "description": "A name or part of one. Accents, common nicknames (Bernie, Chuck) and initials (AOC) work",
             "schema": {
               "type": "string",
               "minLength": 1,
@@ -5818,6 +5823,40 @@
                       "additionalProperties": false,
                       "description": "People in the scope with a value (not \"no data\") for each Explore field"
                     },
+                    "curated": {
+                      "type": "object",
+                      "properties": {
+                        "promises": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "platformPositions": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "scorecardScores": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "From publishers whose terms are cleared"
+                        },
+                        "frameworks": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "promises",
+                        "platformPositions",
+                        "scorecardScores",
+                        "frameworks"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Hand-checked records on file for anyone, in any scope; 0 = none added yet"
+                    },
                     "votes": {
                       "type": "object",
                       "properties": {
@@ -5858,6 +5897,7 @@
                     "districts",
                     "total",
                     "withData",
+                    "curated",
                     "votes"
                   ],
                   "additionalProperties": false
@@ -6897,6 +6937,25 @@
                             ],
                             "additionalProperties": false
                           },
+                          "description": {
+                            "description": "What was voted on, in the source's words: a nominee and the post, what an amendment does, or a bill's title. Null when the source gives none (most House amendments)",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "officialUrl": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The chamber's own page for this roll call; null when its number is not on file"
+                          },
                           "bill": {
                             "anyOf": [
                               {
@@ -7110,6 +7169,8 @@
                         },
                         "required": [
                           "rollcall",
+                          "description",
+                          "officialUrl",
                           "bill",
                           "policyArea",
                           "position",
@@ -7237,6 +7298,433 @@
                 "house",
                 "senate"
               ]
+            }
+          },
+          {
+            "name": "nominations",
+            "in": "query",
+            "required": false,
+            "description": "Senate votes on people the President has nominated, including the votes to end debate on them",
+            "schema": {
+              "default": "include",
+              "type": "string",
+              "enum": [
+                "include",
+                "exclude",
+                "only"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100000
+            }
+          },
+          {
+            "name": "input",
+            "in": "query",
+            "required": false,
+            "description": "The whole input as one JSON object; cannot be combined with other query parameters. Use it for arrays of objects such as the explore.table sort (or indexed keys: sort.0.column=state).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/votes.search": {
+      "get": {
+        "operationId": "votes_search",
+        "summary": "Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Most recently voted on first.",
+        "tags": [
+          "votes"
+        ],
+        "x-capability": "votes.search@1",
+        "responses": {
+          "200": {
+            "description": "Capability output",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Echo of the caller id or a generated one",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "ETag": {
+                "description": "Validator for If-None-Match (GET only)",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string",
+                            "description": "The bill's title, else the source's description of the vote"
+                          },
+                          "otherTitles": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "Other titles the source gives it, often the everyday one"
+                          },
+                          "congress": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200
+                          },
+                          "bill": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "congress": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  },
+                                  "billType": {
+                                    "type": "string"
+                                  },
+                                  "number": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "title": {
+                                    "type": "string"
+                                  },
+                                  "url": {
+                                    "type": "string",
+                                    "format": "uri"
+                                  }
+                                },
+                                "required": [
+                                  "congress",
+                                  "billType",
+                                  "number",
+                                  "title",
+                                  "url"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "policyArea": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string"
+                                  },
+                                  "name": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "name"
+                                ],
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "rollcalls": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Roll calls on it, including amendments and procedure"
+                          },
+                          "latest": {
+                            "type": "object",
+                            "properties": {
+                              "rollcall": {
+                                "type": "object",
+                                "properties": {
+                                  "congress": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 200
+                                  },
+                                  "chamber": {
+                                    "type": "string",
+                                    "enum": [
+                                      "house",
+                                      "senate"
+                                    ]
+                                  },
+                                  "number": {
+                                    "type": "integer",
+                                    "exclusiveMinimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Stable key: the source sequence number (Voteview), not the official roll number"
+                                  },
+                                  "session": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Session of the official roll call; null when unknown"
+                                  },
+                                  "clerkNumber": {
+                                    "anyOf": [
+                                      {
+                                        "type": "integer",
+                                        "exclusiveMinimum": 0,
+                                        "maximum": 9007199254740991
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "Official clerk roll-call number within the session; null when unknown"
+                                  },
+                                  "voteDate": {
+                                    "type": "string",
+                                    "format": "date",
+                                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                                  },
+                                  "question": {
+                                    "type": "string"
+                                  },
+                                  "result": {
+                                    "type": "string"
+                                  },
+                                  "provenance": {
+                                    "type": "object",
+                                    "properties": {
+                                      "sourceId": {
+                                        "type": "string"
+                                      },
+                                      "sourceKey": {
+                                        "type": "string"
+                                      },
+                                      "ingestRunId": {
+                                        "type": "integer",
+                                        "minimum": -9007199254740991,
+                                        "maximum": 9007199254740991
+                                      },
+                                      "retrievedAt": {
+                                        "type": "string",
+                                        "format": "date-time",
+                                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                      }
+                                    },
+                                    "required": [
+                                      "sourceId",
+                                      "sourceKey",
+                                      "ingestRunId",
+                                      "retrievedAt"
+                                    ],
+                                    "additionalProperties": false,
+                                    "description": "Where this fact came from; resolve `sourceId` with sources.status."
+                                  }
+                                },
+                                "required": [
+                                  "congress",
+                                  "chamber",
+                                  "number",
+                                  "session",
+                                  "clerkNumber",
+                                  "voteDate",
+                                  "question",
+                                  "result",
+                                  "provenance"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "sourceTally": {
+                                "type": "object",
+                                "properties": {
+                                  "yea": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  "nay": {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "yea",
+                                  "nay"
+                                ],
+                                "additionalProperties": false
+                              },
+                              "officialUrl": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uri"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rollcall",
+                              "sourceTally",
+                              "officialUrl"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "otherTitles",
+                          "congress",
+                          "bill",
+                          "policyArea",
+                          "rollcalls",
+                          "latest"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "offset": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "total",
+                    "limit",
+                    "offset"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified (If-None-Match matched)"
+          },
+          "400": {
+            "description": "invalid_input: the input failed validation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: unknown capability or no such record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: see Retry-After",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Words from a title, a policy area or a nominee's name, or a number (\"HR 1\")",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "congress",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
             }
           },
           {

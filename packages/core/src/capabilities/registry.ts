@@ -11,6 +11,7 @@ import { exploreTable } from './explore';
 import { exploreFacets } from './facets';
 import { frameworksEvaluate, frameworksList } from './frameworks';
 import { peopleGlance } from './glance';
+import { votesSearch } from './measures';
 import { moneySummary } from './money';
 import { paymentsList } from './payments';
 import { peopleCompare, peopleGet, peopleSearch } from './people';
@@ -43,6 +44,7 @@ export const registry = {
   'explore.facets': exploreFacets,
   'money.summary': moneySummary,
   'votes.list': votesList,
+  'votes.search': votesSearch,
   'votes.attendance': votesAttendance,
   'votes.record': votesRecord,
   'votes.shared': votesShared,

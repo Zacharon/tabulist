@@ -43,8 +43,8 @@ Connect page and in the agent card.
 
 | Part | How it is served |
 |---|---|
-| Home, profiles, races, policy areas, frameworks, sources, methodology | HTML saved from the running snapshot build, with the framework scripts removed |
-| Explore, Compare, State and local, PACs and parties, Campaign payments | The same page components, run in the browser (`apps/web/static-copy/client.tsx`) |
+| Home, profiles, races, policy areas, sources, methodology, and frameworks once one is published | HTML saved from the running snapshot build, with the framework scripts removed |
+| Explore, Compare, Search, State and local, PACs and parties, Campaign payments | The same page components, run in the browser (`apps/web/static-copy/client.tsx`) |
 | Filtered Races, Policy and Frameworks addresses | One saved file each; `static-copy/worker.ts` maps the query string to it |
 | `/api/v1/*`, `/mcp`, `/a2a` | `static-copy/connector`, from the files in `/data/v1/` |
 | `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
@@ -110,7 +110,7 @@ election cycle with no totals, returns `not_found` with a reason instead of an e
 
 | Feature | In the static copy |
 |---|---|
-| Federal contribution search (Campaign payments, "FEC") | Notice with a link to FEC.gov; state payments work |
+| Federal contribution search (Campaign payments, "FEC") | Not offered; the page opens on Washington's records and links to FEC.gov |
 | `address.lookup` (Campaign payments, API) | Not shown. The address box on Home works: the browser asks the Census geocoder itself (DECISIONS A108) |
 | State officeholder photos | Not shown; the page says so |
 | Building or editing a framework, and filtering its members | Not shown |

@@ -30,6 +30,8 @@ import {
   registry,
 } from '../../packages/core/src';
 import { peopleCompare } from '../../packages/core/src/capabilities/people';
+import { measureText } from '../../packages/core/src/search/measures';
+import { plainText } from '../../packages/core/src/search/names';
 import { membersCsv } from './members-csv';
 
 type Schema = z.core.JSONSchema.JSONSchema;
@@ -42,6 +44,7 @@ const TITLES: Partial<Record<CapabilityName, string>> = {
   'people.compare': 'Compare members',
   'money.summary': "Member's campaign money",
   'votes.list': 'Roll-call votes',
+  'votes.search': 'Find bills and nominees by their votes',
   'votes.attendance': "Member's attendance",
   'scores.list': "Member's third-party scores",
   'promises.list': "Member's campaign promises",
@@ -74,6 +77,7 @@ const pageOf = (size: number) => (p: Properties) => {
 /** Narrows the published input to what the saved records can answer. */
 const NARROWED: Partial<Record<CapabilityName, (properties: Properties) => void>> = {
   'votes.list': pageOf(20),
+  'votes.search': pageOf(20),
   'people.search': pageOf(20),
   'explore.table': (p) => {
     pageOf(10)(p);
@@ -172,11 +176,20 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     );
     areas[id] = inArea.map((item) => lineOf.get(keyOf(item.rollcall)) as number);
   }
+  const nominations = await everyPage((offset) =>
+    read('votes.list', { nominations: 'only', limit: 100, offset }),
+  );
   write('votes-index.json', {
     rollcalls: items.map((i) => [i.rollcall.congress, i.rollcall.chamber]),
     areas,
+    nominations: nominations.map((item) => lineOf.get(keyOf(item.rollcall)) as number),
   } satisfies VotesIndex);
   write('policy-areas.json', policy);
+  const measures = await everyPage((offset) => read('votes.search', { limit: 100, offset }));
+  write(
+    'measures.txt',
+    packList(measures.map((item) => ({ cells: [measureText(item), String(item.congress)], item }))),
+  );
 
   // Read directly: votes.list pages one member at a time, over an hour for the whole roster.
   const positions = new Map<string, string[]>();
@@ -261,7 +274,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     'people-index.txt',
     packList(
       index.map((p) => ({
-        cells: [p.fullName.toLowerCase(), p.isCurrent ? '1' : '0', p.state, p.chamber, p.party],
+        cells: [plainText(p.fullName), p.isCurrent ? '1' : '0', p.state, p.chamber, p.party],
         item: p,
       })),
     ),

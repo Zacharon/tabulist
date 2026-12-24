@@ -38,7 +38,9 @@ const dist = join(webDir, 'dist');
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
-const CLIENT_PAGES = ['/explore', '/compare', '/directory', '/committees', '/payments'];
+const CLIENT_PAGES = [
+  ...['/explore', '/compare', '/directory', '/committees', '/payments', '/search'],
+];
 const VARIANT_PATHS = /^\/(races|policy|frameworks)(\/|$)/;
 
 const manifest = JSON.parse(readFileSync(join(webDir, 'bundle-db.json'), 'utf8'));
@@ -155,7 +157,8 @@ async function ready(origin: string) {
   throw new Error(`${origin} did not start`);
 }
 
-const assets = new Set<string>();
+// The address box looks names up in this list, on the reader's device.
+const assets = new Set<string>(['/member-names.txt']);
 const variants: Record<string, string> = {};
 /** Pages search engines are told about. */
 const listed = new Set<string>();
@@ -186,10 +189,10 @@ function clean(html: string, path: string, filtered = false): string {
   const tags = [
     // A comparison carried in the address has to reach the profile's compare button.
     path.startsWith('/people/') && '<script defer src="/_static/profile.js"></script>',
-    / data-(finder|share)[= ]/.test(out) &&
+    / data-(finder|share|site-search)[= ]/.test(out) &&
       '<script type="module" src="/_static/page.js"></script>',
   ].filter(Boolean);
-  if (tags.length) return out.replace('</head>', `${tags.join('')}</head>`);
+  if (tags.length) out = out.replace('</head>', `${tags.join('')}</head>`);
   if (!CLIENT_PAGES.includes(path)) return out;
   // Asked for at once, not after the code that reads it has arrived.
   const preload =
@@ -272,7 +275,8 @@ async function drain(run: (origin: string, item: string) => Promise<void>, items
 try {
   await Promise.all(origins.map(ready));
   const fixed = [
-    ...['/', '/methodology', '/sources', '/policy', '/races', '/frameworks', '/data'],
+    ...['/', '/methodology', '/sources', '/policy', '/races', '/data'],
+    ...(frameworks.items.length > 0 ? ['/frameworks'] : []),
     ...(PUBLIC_API ? ['/connect'] : []),
   ];
   for (const path of [...fixed, ...CLIENT_PAGES]) add(path);

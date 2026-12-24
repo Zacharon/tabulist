@@ -55,6 +55,9 @@ const checks: Check[] = [
     what: 'is the ZIP code file',
     ok: (res, body) => res.ok && body.length > 100_000 && !body.includes('<html'),
   },
+  { path: '/member-names.txt', what: 'names Tammy Baldwin', ok: has('\tTammy Baldwin\twi\n') },
+  { path: '/search', what: 'has its script', ok: has('/_static/client.js') },
+  { path: '/data/v1/measures.txt', what: 'has bills to search', ok: has('"rollcalls":') },
   { path: '/races', what: `says "${loaded}"`, ok: has(loaded) },
   { path: '/people/tammy-baldwin-b001230', what: 'gives an office phone', ok: has('href="tel:') },
   {

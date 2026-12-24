@@ -29,7 +29,16 @@ const SECTIONS = [
 ];
 
 export default async function MethodologyPage() {
-  const explainers = await read('explainers.list', {});
+  const [explainers, { curated }] = await Promise.all([
+    read('explainers.list', {}),
+    read('explore.facets', {}),
+  ]);
+  // The rules for a feature nobody can see yet would only send readers looking for it.
+  const hidden = new Set([
+    ...(curated.scorecardScores > 0 ? [] : ['scores']),
+    ...(curated.promises + curated.platformPositions > 0 ? [] : ['promises']),
+    ...(curated.frameworks > 0 || !STATIC_BUILD ? [] : ['frameworks']),
+  ]);
   return (
     <div className="page-frame pt-8 sm:pt-10 [&>*]:max-w-5xl">
       <header className="max-w-3xl">
@@ -43,7 +52,7 @@ export default async function MethodologyPage() {
       <div className="mt-10 grid gap-12 lg:grid-cols-[12rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
           <ul className="sticky top-6 space-y-1 border-l border-rule text-sm">
-            {SECTIONS.map((s) => (
+            {SECTIONS.filter((s) => !hidden.has(s.id)).map((s) => (
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}
@@ -211,38 +220,45 @@ export default async function MethodologyPage() {
               https://voteview.com/
             </p>
           </Part>
-          <Part id="scores" title="Scorecards">
-            <p>
-              Interest-group scorecards appear only after the publisher’s terms of use are reviewed
-              and cleared. Until then the publisher is listed with a link and its scores are not
-              copied. Scores are shown on the publisher’s own scale with its self-described
-              orientation. Sorting by a scorecard uses the score rescaled to 0–1 within that
-              publisher’s scale; the displayed number is always the original.
-            </p>
-          </Part>
-          <Part id="promises" title="Promises and platforms">
-            <p>
-              Promises and stated platform positions are curated in the public repository and merged
-              only after human review. Each rating is dated, names its rater and links its evidence.
-              The kept rate counts only promises whose latest rating is kept, compromise or broken;
-              promises in progress, stalled or not yet rated are listed but not counted. Platform
-              positions are shown beside votes in the same policy area without a consistency score.
-            </p>
-          </Part>
-          <Part id="frameworks" title="Frameworks">
-            <p>
-              A framework is a list of roll calls or bills and the position its author considers
-              aligned. Results read “aligned X of Y”: Y counts the framework’s roll calls on which
-              the member voted yea or nay; present and not-voting positions are listed but excluded
-              from both numbers. A bill rule scores the bill’s final-passage roll calls, and each
-              roll call counts once even if several rules reach it. Frameworks are one view, never a
-              neutral score;{' '}
-              <Link className="link" href="/frameworks">
-                build or inspect one
-              </Link>
-              .
-            </p>
-          </Part>
+          {hidden.has('scores') ? null : (
+            <Part id="scores" title="Scorecards">
+              <p>
+                Interest-group scorecards appear only after the publisher’s terms of use are
+                reviewed and cleared. Until then the publisher is listed with a link and its scores
+                are not copied. Scores are shown on the publisher’s own scale with its
+                self-described orientation. Sorting by a scorecard uses the score rescaled to 0–1
+                within that publisher’s scale; the displayed number is always the original.
+              </p>
+            </Part>
+          )}
+          {hidden.has('promises') ? null : (
+            <Part id="promises" title="Promises and platforms">
+              <p>
+                Promises and stated platform positions are curated in the public repository and
+                merged only after human review. Each rating is dated, names its rater and links its
+                evidence. The kept rate counts only promises whose latest rating is kept, compromise
+                or broken; promises in progress, stalled or not yet rated are listed but not
+                counted. Platform positions are shown beside votes in the same policy area without a
+                consistency score.
+              </p>
+            </Part>
+          )}
+          {hidden.has('frameworks') ? null : (
+            <Part id="frameworks" title="Frameworks">
+              <p>
+                A framework is a list of roll calls or bills and the position its author considers
+                aligned. Results read “aligned X of Y”: Y counts the framework’s roll calls on which
+                the member voted yea or nay; present and not-voting positions are listed but
+                excluded from both numbers. A bill rule scores the bill’s final-passage roll calls,
+                and each roll call counts once even if several rules reach it. Frameworks are one
+                view, never a neutral score;{' '}
+                <Link className="link" href="/frameworks">
+                  build or inspect one
+                </Link>
+                .
+              </p>
+            </Part>
+          )}
           {STATIC_BUILD && (
             <Part id="privacy" title="Your privacy">
               <p>

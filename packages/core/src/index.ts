@@ -28,6 +28,7 @@ export * from './capabilities/explore';
 export * from './capabilities/facets';
 export * from './capabilities/frameworks';
 export * from './capabilities/glance';
+export * from './capabilities/measures';
 export * from './capabilities/money';
 export * from './capabilities/people';
 export {

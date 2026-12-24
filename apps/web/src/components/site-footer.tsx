@@ -67,14 +67,9 @@ export function SiteFooter() {
                 Methodology
               </Link>
             </li>
-            <li>
-              <Link
-                className="link inline-flex min-h-11 items-center md:min-h-0"
-                href="/frameworks"
-              >
-                Frameworks
-              </Link>
-            </li>
+            <Boundary fallback={null}>
+              <FrameworksLink />
+            </Boundary>
           </ul>
         </nav>
         {STATIC_BUILD && (
@@ -115,6 +110,18 @@ export function SiteFooter() {
         )}
       </div>
     </footer>
+  );
+}
+
+/** The static copy cannot build a framework, so there it has something to offer only once one is published. */
+async function FrameworksLink() {
+  if (STATIC_BUILD && (await read('explore.facets', {})).curated.frameworks === 0) return null;
+  return (
+    <li>
+      <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/frameworks">
+        Frameworks
+      </Link>
+    </li>
   );
 }
 

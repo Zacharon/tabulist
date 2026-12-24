@@ -35,6 +35,7 @@ export async function bundleClient(outdir: string): Promise<void> {
       ),
     },
     alias: {
+      '@civic-ledger/core/search': join(root, 'packages', 'core', 'src', 'search', 'index.ts'),
       '@civic-ledger/core': shim('core.ts'),
       '@civic-ledger/db': join(root, 'packages', 'db', 'src', 'schema', 'index.ts'),
       'next/link': shim('link.tsx'),

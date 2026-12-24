@@ -1,5 +1,5 @@
 /**
- * Browser entry of the static copy. The five search pages are the same components the server
+ * Browser entry of the static copy. The six search pages are the same components the server
  * renders, run here against `shims/capabilities.ts`.
  */
 import { NuqsAdapter } from 'nuqs/adapters/react';
@@ -18,6 +18,7 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   '/directory': () => import('../app/directory/page'),
   '/explore': () => import('../app/explore/page'),
   '/payments': () => import('../app/payments/page'),
+  '/search': () => import('../app/search/page'),
 };
 
 function searchParams() {

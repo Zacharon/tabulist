@@ -1,5 +1,5 @@
 import { STATE_NAMES } from '../states';
-import { districtId, placeName, stateOfFips } from './places';
+import { districtId, placeHref, placeName, stateOfFips } from './places';
 
 /**
  * Turning what someone typed into a House district, without a server of ours in between.
@@ -11,11 +11,12 @@ export type Question =
   | { kind: 'state'; id: string }
   | { kind: 'zip'; zip: string }
   | { kind: 'address'; address: string }
+  | { kind: 'name'; name: string }
   | { kind: 'help'; text: string };
 
 export type Answer =
-  | { kind: 'place'; id: string }
-  | { kind: 'choices'; text: string; ids: string[] }
+  | { kind: 'go'; href: string }
+  | { kind: 'choices'; text: string; links: { href: string; label: string }[] }
   | { kind: 'help'; text: string };
 
 export const EXAMPLE = '2 E Main St, Madison, WI';
@@ -41,14 +42,19 @@ export function readQuestion(typed: string): Question {
   const zip = /(?:^|[\s,])(\d{5})(?:-\d{4})?$/.exec(text)?.[1];
   // "Madison, WI 53703" has no street, so only its ZIP code can help.
   if (zip && !/\d/.test(text.replace(/\d{5}(-\d{4})?$/, ''))) return { kind: 'zip', zip };
-  if (!/^\d/.test(text))
-    return {
-      kind: 'help',
-      text: `Start with the house number, such as ${EXAMPLE}. A five-digit ZIP code works too.`,
-    };
+  if (!/^\d/.test(text)) return { kind: 'name', name: text };
   if (/^[\d-]+$/.test(text))
     return { kind: 'help', text: 'A ZIP code has five digits. A street address works too.' };
   return { kind: 'address', address: text };
+}
+
+const placeLink = (id: string) => ({ href: placeHref(id), label: placeName(id) });
+export const toPlace = (id: string): Answer => ({ kind: 'go', href: placeHref(id) });
+
+/** The Congress in office on a day; each begins on January 3 of an odd year. */
+export function congressOn(day: Date): number {
+  const before = day.getMonth() === 0 && day.getDate() < 3;
+  return Math.floor((day.getFullYear() - (before ? 1 : 0) - 1789) / 2) + 1;
 }
 
 /** `zip-districts.txt`: the Congress on the first line, then `wi-3 54601 54603 …` per line. */
@@ -72,11 +78,11 @@ export function answerZip(file: string, zip: string, congress: number): Answer {
       kind: 'help',
       text: `No district is listed for ZIP code ${zip}. It may be a post office box or a new code. Type your street address instead.`,
     };
-  if (ids.length === 1) return { kind: 'place', id: ids[0] as string };
+  if (ids.length === 1) return toPlace(ids[0] as string);
   return {
     kind: 'choices',
     text: `ZIP code ${zip} is split between ${ids.length} House districts. Type your street address to find yours, or choose one.`,
-    ids,
+    links: ids.map(placeLink),
   };
 }
 
@@ -130,11 +136,11 @@ export function answerCensus(data: unknown, congress: number): Answer {
       kind: 'help',
       text: 'The Census Bureau found that address but lists no House district for it. Try your ZIP code.',
     };
-  if (more.length === 0) return { kind: 'place', id: only };
+  if (more.length === 0) return toPlace(only);
   return {
     kind: 'choices',
     text: 'More than one place matches that address. Add the city and state or the ZIP code, or choose a district.',
-    ids: [only, ...more],
+    links: [only, ...more].map(placeLink),
   };
 }
 
@@ -142,5 +148,3 @@ export const UNREACHABLE: Answer = {
   kind: 'help',
   text: 'The Census Bureau’s address service did not answer. Try again in a minute, or type your ZIP code, which is checked on this page.',
 };
-
-export const choiceLabel = placeName;

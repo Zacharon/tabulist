@@ -5,6 +5,7 @@
  */
 import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
+import { matchNames, plainText } from '../../../../packages/core/src/search/names';
 import { answer, type Load, type PersonFile, sharedOf } from '../connector/lookup';
 import { exploreTable } from '../explore';
 
@@ -41,7 +42,7 @@ export const record: Load = (path) => {
 };
 const records = new Map<string, Promise<string | null>>();
 const FROM_RECORDS: CapabilityName[] = [
-  ...(['policy.areas', 'votes.list', 'votes.attendance', 'money.summary'] as const),
+  ...(['policy.areas', 'votes.list', 'votes.search', 'votes.attendance', 'money.summary'] as const),
 ];
 
 /** Shared votes with everyone else. Members with no vote on file have no file. */
@@ -73,6 +74,18 @@ async function membersFor(name: CapabilityName, input: Any): Promise<Any> {
   return enough ? serving : data('members');
 }
 
+/** People in office come from the small file Explore opens on; everyone, from the index since 1789. */
+async function searchPeople({ q, scope = 'all', limit = 50, offset = 0 }: Any): Promise<Any> {
+  if (scope !== 'current') return answer(record, 'people.search', { q, scope, limit, offset });
+  const { rows } = await data('members-current');
+  const { order, close } = matchNames(
+    q,
+    rows.map((r: Any) => ({ text: plainText(r.fullName), isCurrent: true })),
+  );
+  const items = order.slice(offset, offset + limit).map((at) => rows[at]);
+  return { items, closeMatch: close, total: order.length, limit, offset };
+}
+
 async function run(name: CapabilityName, input: Any): Promise<Any> {
   // The server's input rule; the in-browser table has no schema to enforce it.
   if (name === 'explore.table' && input.filters?.district !== undefined && !input.filters.state)
@@ -89,6 +102,7 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
   if (name === 'sources.status') return data('sources');
   if (name === 'states.pairs') return data('senate-pairs');
+  if (name === 'people.search') return searchPeople(input);
   if (name === 'explore.facets') return data(`facets-${input.scope ?? 'current'}`);
   const { rows, scorecardColumns } = await membersFor(name, input);
   if (name === 'explore.table') return exploreTable(rows, scorecardColumns, input);
@@ -99,13 +113,6 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
     return row;
   };
   if (name === 'people.get') return { person: { fullName: member(input.slug).fullName } };
-  if (name === 'people.search') {
-    const needle = String(input.q).toLowerCase();
-    const found = rows
-      .filter((r: Any) => r.fullName.toLowerCase().includes(needle))
-      .sort((a: Any, b: Any) => Number(b.isCurrent) - Number(a.isCurrent));
-    return { items: found.slice(0, input.limit ?? 50), total: found.length };
-  }
   if (name === 'people.compare') {
     const slugs: string[] = input.slugs;
     const people = slugs.map(member);

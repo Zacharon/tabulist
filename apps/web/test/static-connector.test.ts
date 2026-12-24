@@ -1,6 +1,8 @@
 import { type CapabilityName, dispatch } from '@civic-ledger/core';
+import { rollcall } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { and, eq } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { writeConnectorData } from '../../../scripts/static/connector-data';
 import { agentCard } from '../static-copy/connector/a2a';
@@ -26,6 +28,13 @@ const get = (name: string, input: Record<string, unknown> = {}) =>
 
 beforeAll(async () => {
   const { ctx } = stack();
+  const { items } = await dispatch('votes.list', { chamber: 'senate', limit: 1 }, ctx);
+  const nominee = items[0]?.rollcall;
+  if (!nominee) throw new Error('The seed has a Senate vote');
+  await ctx.db
+    .update(rollcall)
+    .set({ question: 'On the Nomination', description: 'Ann Example, of Ohio, to be Judge' })
+    .where(and(eq(rollcall.chamber, 'senate'), eq(rollcall.number, nominee.number)));
   const page = await dispatch(
     'explore.table',
     { filters: { scope: 'all' }, sort: [{ column: 'sortName' }], limit: 100 },
@@ -98,8 +107,12 @@ describe('static connector: the API answers like the database', () => {
       { party: 'Republican', limit: 50 },
       { q: 'no such person', limit: 10 },
       { q: '  A ', limit: 5 },
+      { q: everyone[0]?.split('-')[0], limit: 10 },
+      { q: 'ashvael', limit: 10 },
+      { q: 'ashvael', scope: 'current', chamber: 'senate', limit: 10 },
     ])
       await same('people.search', input);
+    expect((await same('people.search', { q: 'ashvael', limit: 10 })).closeMatch).toBe(true);
   });
 
   it('for votes by member, topic, chamber and page', async () => {
@@ -111,6 +124,21 @@ describe('static connector: the API answers like the database', () => {
     for (const slug of current)
       recorded += (await same('votes.list', { slug, limit: 100 })).items.length;
     expect(recorded).toBeGreaterThan(0);
+  });
+
+  it('for votes on nominees, apart from the rest', async () => {
+    const all = await same('votes.list', { limit: 100 });
+    const only = await same('votes.list', { nominations: 'only', limit: 100 });
+    const others = await same('votes.list', { nominations: 'exclude', limit: 100 });
+    expect(only.total).toBeGreaterThan(0);
+    expect(only.total + others.total).toBe(all.total);
+    for (const slug of current) await same('votes.list', { slug, nominations: 'only', limit: 1 });
+  });
+
+  it('for bills by title and number', async () => {
+    const [{ title, bill }] = (await same('votes.search', { limit: 100 })).items;
+    for (const q of [title.slice(0, 100), `${bill.billType} ${bill.number}`, 'act', 'zebra'])
+      await same('votes.search', { q, congress: 119, limit: 5 });
   });
 
   it('for comparisons, including former members', async () => {
