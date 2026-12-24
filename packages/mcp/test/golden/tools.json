@@ -268,7 +268,7 @@
   {
     "name": "people_get",
     "title": "people.get",
-    "description": "Profile header: identity, current card, terms, campaigns and stated platform.",
+    "description": "Profile header: identity, contact details, current card, terms, campaigns and stated platform.",
     "inputSchema": {
       "type": "object",
       "properties": {

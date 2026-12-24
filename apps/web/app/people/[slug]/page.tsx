@@ -1,3 +1,4 @@
+import type { CapabilityOutput } from '@civic-ledger/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -75,6 +76,34 @@ function sameAs(
     bioguide && `https://bioguide.congress.gov/search/bio/${bioguide}`,
     wikidata && `https://www.wikidata.org/wiki/${wikidata}`,
   ].filter((url): url is string => Boolean(url));
+}
+
+/** The top of this page as schema.org facts. */
+function memberFacts(profile: CapabilityOutput<'people.get'>, slug: string) {
+  const { person, card, portrait, identifiers, contact } = profile;
+  const title = memberTitle(card.chamber);
+  return {
+    '@type': 'ProfilePage',
+    mainEntity: {
+      '@type': 'Person',
+      name: person.fullName,
+      url: `${SITE_URL}/people/${slug}`,
+      ...(portrait ? { image: SITE_URL + portrait.url } : {}),
+      ...(card.isCurrent && title ? { jobTitle: title } : {}),
+      ...(card.isCurrent && card.chamber
+        ? {
+            memberOf: {
+              '@type': 'GovernmentOrganization',
+              name:
+                card.chamber === 'senate'
+                  ? 'United States Senate'
+                  : 'United States House of Representatives',
+            },
+          }
+        : {}),
+      sameAs: sameAs(identifiers, contact?.website),
+    },
+  };
 }
 
 const firstParam = (value: string | string[] | undefined) =>
@@ -179,32 +208,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
 
   return (
     <div className="page-frame pt-6 sm:pt-8">
-      {DEMO_BUILD ? null : (
-        <JsonLd
-          data={{
-            '@type': 'ProfilePage',
-            mainEntity: {
-              '@type': 'Person',
-              name: person.fullName,
-              url: `${SITE_URL}/people/${slug}`,
-              ...(profile.portrait ? { image: SITE_URL + profile.portrait.url } : {}),
-              ...(card.isCurrent && title ? { jobTitle: title } : {}),
-              ...(card.isCurrent && card.chamber
-                ? {
-                    memberOf: {
-                      '@type': 'GovernmentOrganization',
-                      name:
-                        card.chamber === 'senate'
-                          ? 'United States Senate'
-                          : 'United States House of Representatives',
-                    },
-                  }
-                : {}),
-              sameAs: sameAs(identifiers, profile.contact?.website),
-            },
-          }}
-        />
-      )}
+      {DEMO_BUILD ? null : <JsonLd data={memberFacts(profile, slug)} />}
       <header className="profile-header min-w-0">
         <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
           <Link href={exploreHref(ids)} className="link">

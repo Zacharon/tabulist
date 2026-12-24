@@ -52,8 +52,6 @@ const seatTheNewCongress = () =>
 async function build(day: string, published: Published) {
   at(day);
   await refreshPersonCard(handle.db);
-  // As the real build does (scripts/snapshot/build.ts): PGlite never updates its own statistics.
-  await pg.exec('analyze');
   const plan = await snapshotPlan(day, published);
   const counts = await countTables(
     (sql) => pg.query<Record<string, unknown>>(sql).then((r) => r.rows),
