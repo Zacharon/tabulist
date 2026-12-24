@@ -93,6 +93,14 @@ export const term = pgTable(
     how: text('how'),
     /** Senate only: 1, 2 or 3. A state's two senators share an office but never a class. */
     senateClass: integer('senate_class'),
+    /**
+     * How to reach the member's Washington office, on a person's latest term only. The source
+     * keeps the details of ended terms too, so readers show them for current members alone.
+     */
+    phone: text('phone'),
+    office: text('office'),
+    website: text('website'),
+    contactForm: text('contact_form'),
     ...provenanceColumns(),
   },
   (t) => [

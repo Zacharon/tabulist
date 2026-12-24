@@ -55,6 +55,18 @@ describe('static copy: Explore in the browser', () => {
           slugs: t.rows.map((r) => r.slug),
         });
         expect(view(actual), JSON.stringify(input)).toEqual(view(expected));
+        // Explore opens on `_data/members-current.json`, which must answer the same.
+        if (filter.scope === 'current')
+          expect(
+            view(
+              exploreTable(
+                rows.filter((r) => r.isCurrent),
+                scorecardColumns,
+                input,
+              ),
+            ),
+            JSON.stringify(input),
+          ).toEqual(view(expected));
       }
   });
 });

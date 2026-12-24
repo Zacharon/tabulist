@@ -1526,7 +1526,7 @@
     "/api/v1/people.get": {
       "get": {
         "operationId": "people_get",
-        "summary": "Profile header: identity, current card, terms, campaigns and stated platform.",
+        "summary": "Profile header: identity, contact details, current card, terms, campaigns and stated platform.",
         "tags": [
           "people"
         ],
@@ -2210,6 +2210,94 @@
                       ],
                       "description": "Official portrait facts and credit, or null when none is published; the image is people.portrait"
                     },
+                    "contact": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "phone": {
+                              "description": "Washington office, as 202-224-3121",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "office": {
+                              "description": "Room and building in Washington",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "website": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uri"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "The member's own site on house.gov or senate.gov"
+                            },
+                            "contactForm": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uri"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Null for most House members: use the website"
+                            },
+                            "provenance": {
+                              "type": "object",
+                              "properties": {
+                                "sourceId": {
+                                  "type": "string"
+                                },
+                                "sourceKey": {
+                                  "type": "string"
+                                },
+                                "ingestRunId": {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                "retrievedAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                                }
+                              },
+                              "required": [
+                                "sourceId",
+                                "sourceKey",
+                                "ingestRunId",
+                                "retrievedAt"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Where this fact came from; resolve `sourceId` with sources.status."
+                            }
+                          },
+                          "required": [
+                            "phone",
+                            "office",
+                            "website",
+                            "contactForm",
+                            "provenance"
+                          ],
+                          "additionalProperties": false,
+                          "description": "How to reach a member's office; given only while they serve"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "identifiers": {
                       "type": "array",
                       "items": {
@@ -2502,6 +2590,7 @@
                     "person",
                     "card",
                     "portrait",
+                    "contact",
                     "identifiers",
                     "terms",
                     "candidacies",
@@ -9450,6 +9539,96 @@
                         "additionalProperties": false
                       },
                       "description": "House members currently serving, by district; 0 is at large"
+                    },
+                    "contacts": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string",
+                        "maxLength": 120,
+                        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                      },
+                      "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                          "phone": {
+                            "description": "Washington office, as 202-224-3121",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "office": {
+                            "description": "Room and building in Washington",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "website": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "The member's own site on house.gov or senate.gov"
+                          },
+                          "contactForm": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ],
+                            "description": "Null for most House members: use the website"
+                          },
+                          "provenance": {
+                            "type": "object",
+                            "properties": {
+                              "sourceId": {
+                                "type": "string"
+                              },
+                              "sourceKey": {
+                                "type": "string"
+                              },
+                              "ingestRunId": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "retrievedAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                              }
+                            },
+                            "required": [
+                              "sourceId",
+                              "sourceKey",
+                              "ingestRunId",
+                              "retrievedAt"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Where this fact came from; resolve `sourceId` with sources.status."
+                          }
+                        },
+                        "required": [
+                          "phone",
+                          "office",
+                          "website",
+                          "contactForm",
+                          "provenance"
+                        ],
+                        "additionalProperties": false,
+                        "description": "How to reach a member's office; given only while they serve"
+                      },
+                      "description": "By member slug"
                     }
                   },
                   "required": [
@@ -9459,7 +9638,8 @@
                     "atLarge",
                     "houseSeats",
                     "senators",
-                    "representatives"
+                    "representatives",
+                    "contacts"
                   ],
                   "additionalProperties": false
                 }

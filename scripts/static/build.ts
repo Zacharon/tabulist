@@ -31,6 +31,7 @@ import { bundleClient, bundleWorker } from './client-bundle';
 import { writeConnectorData } from './connector-data';
 import { llmsText, openApi } from './connector-docs';
 import { fileRoom, roomText, savedFiles } from './file-room';
+import { allowAnalytics, recordOf, robotsTxt, sitemap, withHead } from './head';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
@@ -71,6 +72,11 @@ for (let offset = 0; ; offset += 100) {
   if (rows.length >= page.total || page.rows.length === 0) break;
 }
 write('_data/members.json', JSON.stringify({ rows, scorecardColumns }));
+// Explore opens on these; the whole list since 1789 is about 20 times the size.
+write(
+  '_data/members-current.json',
+  JSON.stringify({ rows: rows.filter((r) => r.isCurrent), scorecardColumns }),
+);
 for (const scope of ['current', 'all'] as const) {
   const facets = await dispatch('explore.facets', { scope }, ctx);
   write(`_data/facets-${scope}.json`, JSON.stringify(facets));
@@ -94,12 +100,12 @@ const operations: Operation[] =
   resume && existsSync(catalogPath)
     ? JSON.parse(readFileSync(catalogPath, 'utf8'))
     : await writeConnectorData({ ctx, rows, scorecardColumns, write, formerLimit: limit });
-// The guides describe the endpoints, so they are published only with them.
+// These two describe the endpoints, so they are published only with them.
 if (PUBLIC_API) {
   write('.well-known/agent-card.json', JSON.stringify(agentCard(operations, SITE_URL)));
   write('api/v1/openapi.json', JSON.stringify(openApi(operations, SITE_URL)));
-  write('llms.txt', llmsText(operations, SITE_URL));
 }
+write('llms.txt', llmsText(PUBLIC_API ? operations : null, SITE_URL));
 await handle.close();
 console.log(`Records: ${rows.length} members, ${current.length} current.`);
 
@@ -151,6 +157,8 @@ async function ready(origin: string) {
 
 const assets = new Set<string>();
 const variants: Record<string, string> = {};
+/** Pages search engines are told about. */
+const listed = new Set<string>();
 const queued = new Set<string>();
 const queue: string[] = [];
 const add = (href: string) => {
@@ -162,13 +170,19 @@ const add = (href: string) => {
 const unescapeHtml = (text: string) => text.replaceAll('&amp;', '&');
 
 /** Plain HTML: no framework scripts, plus the browser entry on the search pages. */
-function clean(html: string, path: string): string {
+function clean(html: string, path: string, filtered = false): string {
   if (/<template id="B:|\$RC\(/.test(html))
     throw new Error(`${path} streamed part of the page; it needs its scripts`);
-  const out = html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, '')
+  let out = html
+    .replace(/<script\b(?![^>]*"application\/ld\+json")[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/<link\b(?=[^>]*\bas="script")[^>]*>/g, '')
     .replace(/<link\b[^>]*rel="modulepreload"[^>]*>/g, '');
+  const file = recordOf(path);
+  const record = file && existsSync(join(dist, file)) ? file : null;
+  // Someone without a record of their own has only a name and terms on file.
+  const list = !filtered && path !== '/404' && (record !== null || !path.startsWith('/people/'));
+  if (list) listed.add(path);
+  out = withHead(out, { path, site: SITE_URL, listed: list, record });
   const tags = [
     // A comparison carried in the address has to reach the profile's compare button.
     path.startsWith('/people/') && '<script defer src="/_static/profile.js"></script>',
@@ -177,9 +191,14 @@ function clean(html: string, path: string): string {
   ].filter(Boolean);
   if (tags.length) return out.replace('</head>', `${tags.join('')}</head>`);
   if (!CLIENT_PAGES.includes(path)) return out;
+  // Asked for at once, not after the code that reads it has arrived.
+  const preload =
+    path === '/explore'
+      ? '<link rel="preload" as="fetch" href="/_data/members-current.json" crossorigin="anonymous"/>'
+      : '';
   return out.replace(
     '</head>',
-    '<script src="/_static/pending.js"></script><script type="module" src="/_static/client.js"></script></head>',
+    `${preload}<script src="/_static/pending.js"></script><script type="module" src="/_static/client.js"></script></head>`,
   );
 }
 
@@ -225,13 +244,15 @@ async function save(origin: string, key: string) {
   const file = name ? `${name}.html` : url.pathname === '/' ? 'index.html' : `${url.pathname}.html`;
   if (name) variants[key] = `/${name}`;
   if (resume && existsSync(join(dist, file))) {
-    discover(readFileSync(join(dist, file), 'utf8'));
+    const html = readFileSync(join(dist, file), 'utf8');
+    discover(html);
+    if (!/<meta name="robots" content="noindex/.test(html)) listed.add(url.pathname);
     saved++;
     return;
   }
   const res = await render(url);
   if (res.status !== 200) throw new Error(`${key} answered ${res.status}`);
-  const html = clean(await res.text(), url.pathname);
+  const html = clean(await res.text(), url.pathname, url.search !== '');
   discover(html);
   write(file, html);
   if (++saved % 1000 === 0) console.log(`${saved} pages, ${queue.length} queued`);
@@ -251,7 +272,7 @@ async function drain(run: (origin: string, item: string) => Promise<void>, items
 try {
   await Promise.all(origins.map(ready));
   const fixed = [
-    ...['/', '/methodology', '/sources', '/policy', '/races', '/frameworks'],
+    ...['/', '/methodology', '/sources', '/policy', '/races', '/frameworks', '/data'],
     ...(PUBLIC_API ? ['/connect'] : []),
   ];
   for (const path of [...fixed, ...CLIENT_PAGES]) add(path);
@@ -282,12 +303,8 @@ try {
     [...assets],
   );
   const [origin = ''] = origins;
-  // Pages carry `noindex`, which a crawler must be allowed to read; assistants asked about a page
-  // may then open it. Filtered pages stay off limits: they use the request quota.
-  write(
-    'robots.txt',
-    ['User-agent: *', 'Allow: /', 'Allow: /api/', 'Disallow: /*?', ''].join('\n'),
-  );
+  write('robots.txt', robotsTxt(SITE_URL));
+  write('sitemap.xml', sitemap(SITE_URL, listed));
   write('404.html', clean(await (await render(new URL(`${origin}/no-such-page`))).text(), '/404'));
 } finally {
   stop();
@@ -316,8 +333,10 @@ write(
   '_headers',
   [
     '/*',
-    ...security.map((h) => `  ${h.key}: ${h.value}`),
-    '  X-Robots-Tag: noindex, nofollow, noarchive',
+    ...security.map(
+      ({ key, value }) =>
+        `  ${key}: ${key === 'Content-Security-Policy' ? allowAnalytics(value) : value}`,
+    ),
     '  x-civic-ledger-data: public-snapshot',
     // Cloudflare joins the values of every matching rule, so the general ones are detached first.
     // It also serves the page without its extension.
@@ -329,10 +348,13 @@ write(
     '  Cache-Control: public, max-age=31536000, immutable',
     '/people/*/portrait',
     '  Content-Type: image/jpeg',
+    // The pages are for search results; the files behind them are not.
+    ...['/_data/*', '/data/v1/*'].flatMap((path) => [path, '  X-Robots-Tag: noindex']),
     // Any page or agent may read the records and the guides to them.
     ...[
       '/data/v1/*',
-      ...(PUBLIC_API ? ['/.well-known/*', '/llms.txt', '/api/v1/openapi.json'] : []),
+      '/llms.txt',
+      ...(PUBLIC_API ? ['/.well-known/*', '/api/v1/openapi.json'] : []),
     ].flatMap((path) => [
       path,
       '  Access-Control-Allow-Origin: *',
@@ -357,6 +379,7 @@ write(
 
 const files = savedFiles(dist);
 const mebibytes = files.reduce((sum, f) => sum + f.bytes, 0) / 1048576;
+console.log(`Search engines are given ${listed.size} pages.`);
 console.log(
   `Static copy: ${files.length} files, ${mebibytes.toFixed(0)} MiB, ${saved} pages (${Object.keys(variants).length} filtered), ${assets.size} pictures and tables.`,
 );

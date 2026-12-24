@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { STATIC_BUILD } from '@/lib/demo';
 import { safeHref } from '@/lib/format';
 import { ENOUGH_VOTES } from '@/lib/state-finding';
 import { read } from '@/server/capabilities';
@@ -23,8 +24,9 @@ const SECTIONS = [
   { id: 'scores', title: 'Scorecards' },
   { id: 'promises', title: 'Promises and platforms' },
   { id: 'frameworks', title: 'Frameworks' },
+  ...(STATIC_BUILD ? [{ id: 'privacy', title: 'Your privacy' }] : []),
   { id: 'missing-data', title: 'Missing data' },
-] as const;
+];
 
 export default async function MethodologyPage() {
   const explainers = await read('explainers.list', {});
@@ -241,6 +243,19 @@ export default async function MethodologyPage() {
               .
             </p>
           </Part>
+          {STATIC_BUILD && (
+            <Part id="privacy" title="Your privacy">
+              <p>
+                There are no accounts, ads or tracking cookies here. A street address you type goes
+                from your browser to the U.S. Census Bureau and never reaches Tabulist. A ZIP code
+                stays on your device.
+              </p>
+              <p>
+                Cloudflare hosts this site and may count page views: which page, how fast it loaded,
+                and the country and kind of browser. It sets no cookie and builds no profile of you.
+              </p>
+            </Part>
+          )}
           <Part id="missing-data" title="Missing data">
             <p>
               Missing data is stated, never shown as zero. Tables print “No data” when a source has

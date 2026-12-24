@@ -314,12 +314,16 @@ async function loadPeople(
   await db
     .insert(s.term)
     .values(
-      data.terms.map((t) => ({
+      data.terms.map((t, i) => ({
         personId: required(personIds, t.slug),
         officeId: required(officeIds, officeKey(t)),
         party: t.party,
         startDate: t.startDate,
         endDate: t.endDate,
+        // 555-01xx numbers and example.org are reserved for fiction.
+        phone: `202-555-01${String(i % 100).padStart(2, '0')}`,
+        office: `${100 + i} Example Building`,
+        website: `https://example.org/members/${t.slug}`,
         ...provenance(`term:${t.slug}:${t.startDate}`),
       })),
     )

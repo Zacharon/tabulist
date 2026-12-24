@@ -314,6 +314,38 @@ describe('congress-legislators terms', () => {
     ]);
   });
 
+  it('keeps the latest office details, only from Congress’s own sites', () => {
+    const term = { type: 'sen' as const, start: '2019-01-03', state: 'WA', party: 'Democrat' };
+    const details = {
+      phone: '202-224-3441',
+      office: '511 Hart Senate Office Building',
+      url: 'https://www.cantwell.senate.gov',
+      contact_form: 'https://www.cantwell.senate.gov/contact',
+    };
+    const contact = (terms: Parameters<typeof toRecord>[0]['terms']) =>
+      toRecord({ ...base, terms }).terms.map((t) => [t.phone, t.office, t.website, t.contactForm]);
+    const none = [null, null, null, null];
+    expect(contact([{ ...term, ...details }, term])).toEqual([none, none]);
+    expect(contact([term, { ...term, ...details, start: '2025-01-03' }])[1]).toEqual([
+      '202-224-3441',
+      '511 Hart Senate Office Building',
+      'https://www.cantwell.senate.gov/',
+      'https://www.cantwell.senate.gov/contact',
+    ]);
+    for (const url of [
+      'https://senate.gov.example.com',
+      'https://notsenate.gov',
+      'http://www.cantwell.senate.gov',
+      'https://a@www.cantwell.senate.gov',
+      'hhttps://bean.house.gov/contact',
+      'javascript:alert(1)',
+      42,
+    ])
+      expect(contact([{ ...term, url, contact_form: url, phone: '1', office: '<b>' }])).toEqual([
+        none,
+      ]);
+  });
+
   it('normalizes district encodings: at-large 0 stays 0, unknown -1 and Senate become null', () => {
     const record = toRecord({
       ...base,

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Boundary } from '@/components/boundary';
+import { ReportMistake } from '@/components/report-mistake';
 import { DEMO_BUILD, SNAPSHOT_BUILD, SNAPSHOT_NOTE, STATIC_BUILD } from '@/lib/demo';
 import { formatDate } from '@/lib/format';
 import { PUBLIC_API } from '@/lib/site';
@@ -76,16 +77,32 @@ export function SiteFooter() {
             </li>
           </ul>
         </nav>
-        {STATIC_BUILD && PUBLIC_API && (
-          <div className="space-y-2">
-            <p className="font-semibold text-ink">Use Tabulist elsewhere</p>
-            <p>
-              Look up these records from Claude, ChatGPT or your own code.{' '}
-              <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/connect">
-                Connect your app
+        {STATIC_BUILD && (
+          <ul className="md:space-y-2">
+            <li>
+              <ReportMistake className="link inline-flex min-h-11 items-center md:min-h-0" />
+            </li>
+            <li>
+              <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/data">
+                Download the records
               </Link>
-            </p>
-          </div>
+            </li>
+            {PUBLIC_API && (
+              <li>
+                <Link className="link inline-flex min-h-11 items-center md:min-h-0" href="/connect">
+                  Use Tabulist in your AI app
+                </Link>
+              </li>
+            )}
+            <li>
+              <Link
+                className="link inline-flex min-h-11 items-center md:min-h-0"
+                href="/methodology#privacy"
+              >
+                Your privacy
+              </Link>
+            </li>
+          </ul>
         )}
         {!STATIC_BUILD && (
           <div className="space-y-2">

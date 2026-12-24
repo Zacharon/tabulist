@@ -7,8 +7,8 @@ const isDev = process.env.NODE_ENV === 'development';
  * Strict CSP without nonces. Scripts are limited to same-origin files; Next's inline RSC
  * bootstrap needs 'unsafe-inline' until a per-request nonce is generated in proxy.ts
  * (which now runs for pages too, but does not set one yet; see docs/DECISIONS.md A25).
- * No third-party origin is allowed anywhere: no CDN fonts, no third-party analytics, no remote images.
- * Vercel Web Analytics loads from this site's own /_vercel/insights path, so 'self' covers it.
+ * No third-party origin is allowed: no CDN fonts, no remote images. The static copy's export adds
+ * Cloudflare's page counter to its own headers and nothing else (scripts/static/head.ts).
  */
 const contentSecurityPolicy = [
   "default-src 'self'",

@@ -1,8 +1,11 @@
+import type { CapabilityOutput } from '@civic-ledger/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Boundary } from '@/components/boundary';
 import { CareerTimeline } from '@/components/charts/career-timeline';
+import { ContactDetails } from '@/components/contact-details';
+import { JsonLd } from '@/components/json-ld';
 import { MemberPortrait } from '@/components/member-portrait';
 import { PartyChip } from '@/components/party-chip';
 import { MemberDistrictMap } from '@/components/profile/member-district-map';
@@ -27,6 +30,7 @@ import {
   serviceYears,
 } from '@/lib/format';
 import { raceHref, raceTitle } from '@/lib/races';
+import { SITE_URL } from '@/lib/site';
 import { outOfVotes, lastName as surname } from '@/lib/state-finding';
 import { cardFigures, congressName, missedFact } from '@/lib/vote-record';
 import { apiLogger } from '@/server/api/runtime';
@@ -60,15 +64,63 @@ const SECTIONS = [
   { id: 'records', label: 'Source records' },
 ] as const;
 
+/** The same person on their own site and in public registers. */
+function sameAs(
+  identifiers: { scheme: string; value: string }[],
+  website: string | null | undefined,
+): string[] {
+  const id = (scheme: string) => identifiers.find((i) => i.scheme === scheme)?.value;
+  const [bioguide, wikidata] = [id('bioguide'), id('wikidata')];
+  return [
+    website,
+    bioguide && `https://bioguide.congress.gov/search/bio/${bioguide}`,
+    wikidata && `https://www.wikidata.org/wiki/${wikidata}`,
+  ].filter((url): url is string => Boolean(url));
+}
+
+/** The top of this page as schema.org facts. */
+function memberFacts(profile: CapabilityOutput<'people.get'>, slug: string) {
+  const { person, card, portrait, identifiers, contact } = profile;
+  const title = memberTitle(card.chamber);
+  return {
+    '@type': 'ProfilePage',
+    mainEntity: {
+      '@type': 'Person',
+      name: person.fullName,
+      url: `${SITE_URL}/people/${slug}`,
+      ...(portrait ? { image: SITE_URL + portrait.url } : {}),
+      ...(card.isCurrent && title ? { jobTitle: title } : {}),
+      ...(card.isCurrent && card.chamber
+        ? {
+            memberOf: {
+              '@type': 'GovernmentOrganization',
+              name:
+                card.chamber === 'senate'
+                  ? 'United States Senate'
+                  : 'United States House of Representatives',
+            },
+          }
+        : {}),
+      sameAs: sameAs(identifiers, contact?.website),
+    },
+  };
+}
+
 const firstParam = (value: string | string[] | undefined) =>
   Array.isArray(value) ? value[0] : value;
 
 export async function generateMetadata({ params }: PageProps<'/people/[slug]'>): Promise<Metadata> {
   const { slug } = await params;
   const profile = await readOrNotFound('people.get', { slug: safeSlug(slug) });
+  const { person, card } = profile;
+  const role = memberTitle(card.chamber);
+  const state = card.state ? placeName(card.state.toLowerCase()) : null;
+  const seat = role && state ? `${card.isCurrent ? '' : 'former '}${role} for ${state}` : null;
   return {
-    title: profile.person.fullName,
-    description: `How ${profile.person.fullName} votes, where the campaign money comes from and what they promised, each linked to its source.`,
+    // Search results cut a title near 60 characters, so the name comes first.
+    title:
+      card.isCurrent && role ? `${person.fullName}, ${role}: votes and money` : person.fullName,
+    description: `${person.fullName}${seat ? `, ${seat}` : ''}: every roll-call vote on file, where the campaign money comes from${profile.contact ? ' and how to reach the office' : ''}. Each figure links to its source.`,
   };
 }
 
@@ -156,6 +208,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
 
   return (
     <div className="page-frame pt-6 sm:pt-8">
+      {DEMO_BUILD ? null : <JsonLd data={memberFacts(profile, slug)} />}
       <header className="profile-header min-w-0">
         <nav aria-label="Breadcrumb" className="text-sm text-ink-2">
           <Link href={exploreHref(ids)} className="link">
@@ -199,6 +252,17 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
             </Link>
           ) : null}
         </p>
+        {profile.contact ? (
+          <div className="mt-3">
+            <ContactDetails contact={profile.contact} name={person.fullName} full />
+            <p className="mt-1 text-sm text-ink-2">
+              This is the member’s own office in Washington. Offices mostly answer the people they
+              represent, so say{' '}
+              {card.chamber === 'senate' ? 'which town you live in' : 'your ZIP code'}.
+              <SourceMark notes={headerNotes} n={termMark} />
+            </p>
+          </div>
+        ) : null}
         <div className="mt-6 flex flex-wrap gap-2">
           <Link
             href={compareAction.href}

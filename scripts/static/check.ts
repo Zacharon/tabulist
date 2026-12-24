@@ -56,6 +56,17 @@ const checks: Check[] = [
     ok: (res, body) => res.ok && body.length > 100_000 && !body.includes('<html'),
   },
   { path: '/races', what: `says "${loaded}"`, ok: has(loaded) },
+  { path: '/people/tammy-baldwin-b001230', what: 'gives an office phone', ok: has('href="tel:') },
+  {
+    path: '/people/tammy-baldwin-b001230',
+    what: 'may be listed by search engines',
+    ok: (res, body) =>
+      res.ok && !body.includes('noindex') && !res.headers.get('x-robots-tag')?.includes('noindex'),
+  },
+  { path: '/sitemap.xml', what: 'lists members', ok: has('/people/tammy-baldwin-b001230</loc>') },
+  { path: '/data', what: 'offers the spreadsheet', ok: has('/data/v1/members.csv') },
+  { path: '/data/v1/members.csv', what: 'has Tammy Baldwin', ok: has('Tammy Baldwin,senate,WI') },
+  { path: '/llms.txt', what: 'leads to the files', ok: has('/data/v1/members.json') },
   ...(apiOpen
     ? [
         {
