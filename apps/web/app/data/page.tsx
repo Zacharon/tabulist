@@ -68,7 +68,15 @@ export default function DataPage() {
                 </a>
               </dt>
               <dd className="max-w-prose text-ink-2">
-                {about}
+                {about.split('`').map((part, i) =>
+                  i % 2 ? (
+                    <code key={part} className="text-ink">
+                      {part}
+                    </code>
+                  ) : (
+                    part
+                  ),
+                )}
                 {example ? ' The link opens one of them.' : ''}
               </dd>
             </div>
