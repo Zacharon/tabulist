@@ -17,6 +17,12 @@ interface Document {
 const doc = buildOpenApiDocument() as unknown as Document;
 
 describe('OpenAPI document', () => {
+  // The published contract, in full. A failure means callers would see a change: review the
+  // diff, then accept it on purpose with `pnpm golden:accept`.
+  it('matches the reviewed contract', async () => {
+    await expect(`${JSON.stringify(doc, null, 2)}\n`).toMatchFileSnapshot('golden/openapi.json');
+  });
+
   it('is OpenAPI 3.1', () => {
     expect(doc.openapi).toBe('3.1.0');
   });

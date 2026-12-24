@@ -205,7 +205,17 @@ tabular figures; every chart states its source and as-of date.
 | Secrets | API keys (Congress.gov, FEC, OpenStates) only via env; `.env*` gitignored; secret scan in CI. | 067 |
 | Health | `/api/health` (readiness) checks DB round-trip, latest ingest run age per source and the rate-limit identity; `/api/live` (liveness) touches nothing. | 056, 057 |
 | Logging | Structured JSON logs (pino) with request id / run id; no PII beyond public-official data. | 059, 066 |
-| CI | Lint, typecheck, unit + integration tests (PGlite), build, dependency audit and the Postgres 17 suite (`pnpm test:pg`) on every pull request and every push to `main`. The secret scan runs on every push to any branch. | 006, 108, 028, 081 |
+| CI | Lint, typecheck, unit + integration tests (PGlite), golden files of the API and MCP contract, complexity limits, build, dependency audit and the Postgres 17 suite (`pnpm test:pg`) on every pull request and every push to `main`. The secret scan runs on every push to any branch. | 006, 108, 028, 081 |
+
+Two checks need a decision when they fail:
+
+- **Golden files** (`apps/web/test/golden/openapi.json`, `packages/mcp/test/golden/tools.json`) hold
+  the published API and MCP contract. Read the diff. Revert an unintended change; run
+  `pnpm golden:accept` only for an intended one, and name the contract change in the PR.
+- **Complexity limits**: 15 per function (cognitive complexity) and callbacks nested at most 5 deep.
+  Files under `overrides` in `biome.json` were over 15 on 2026-12-24 and have a higher cap. Simplify
+  the code instead of raising a cap or adding a file, and lower the cap when a file improves. Do not
+  split code into single-use helpers only to pass.
 
 Write access in v1 is limited to operators (ingest CLI) and git-reviewed curated
 data, so OAuth/JWT/CSRF items are N/A until an account feature exists (recorded with
