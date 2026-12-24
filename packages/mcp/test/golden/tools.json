@@ -1,0 +1,1282 @@
+[
+  {
+    "name": "address_lookup",
+    "title": "address.lookup",
+    "description": "Only with explicit consent, send a US street address to the Census Bureau to identify districts. Returns geographic identifiers only. Do not supply an address without permission.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "address": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 200
+        },
+        "consent": {
+          "type": "boolean",
+          "const": true
+        }
+      },
+      "required": [
+        "address",
+        "consent"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "address.lookup",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "payments_list",
+    "title": "payments.list",
+    "description": "Reported federal committee contributions to candidates in the 2026 cycle, or individual campaign expenditures in WA, CO (filer and category), NY (named entities) and HI in October and November 2026. Amounts are signed cents.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "default": "FEC",
+          "type": "string",
+          "enum": [
+            "FEC",
+            "WA",
+            "NY",
+            "HI",
+            "CO"
+          ]
+        },
+        "month": {
+          "type": "string",
+          "enum": [
+            "2026-10",
+            "2026-11"
+          ]
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "payments.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "committees_list",
+    "title": "committees.list",
+    "description": "Federal Election Commission PAC and party summary, 2025–26. Search by name or FEC ID. Amounts in USD. Money sorts omit unavailable amounts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "q": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "sort": {
+          "default": "name",
+          "type": "string",
+          "enum": [
+            "name",
+            "receipts",
+            "disbursements",
+            "cash",
+            "toCommittees",
+            "independent"
+          ]
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "committees.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "directory_list",
+    "title": "directory.list",
+    "description": "Search state and local rosters, Washington campaign filings and state filing indexes. Use Filing for additional publisher indexes. Amounts are USD strings or unavailable. A filing does not establish election or active status.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "place": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "Officeholder",
+            "Candidate",
+            "Committee",
+            "Filing",
+            "Election",
+            "Historical"
+          ]
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "State",
+            "County",
+            "City",
+            "City and county",
+            "School board",
+            "Other"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "year": {
+          "type": "string",
+          "enum": [
+            "2022",
+            "2024",
+            "2025",
+            "2026"
+          ]
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "sort": {
+          "type": "string",
+          "enum": [
+            "received",
+            "spent"
+          ]
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "directory.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "people_search",
+    "title": "people.search",
+    "description": "Find current and former members by name, chamber, state or party. Ordered by name; current members first.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "description": "Name contains (case-insensitive)",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "scope": {
+          "default": "all",
+          "description": "Default all: search finds former members too; each item says whether it is current",
+          "type": "string",
+          "enum": [
+            "current",
+            "all"
+          ]
+        },
+        "chamber": {
+          "type": "string",
+          "enum": [
+            "house",
+            "senate"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "party": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "people.search",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "people_get",
+    "title": "people.get",
+    "description": "Profile header: identity, current card, terms, campaigns and stated platform.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "people.get",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "people_compare",
+    "title": "people.compare",
+    "description": "Two to four people side by side, with pairwise yea/nay vote agreement.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slugs": {
+          "minItems": 2,
+          "maxItems": 4,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 120,
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        }
+      },
+      "required": [
+        "slugs"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "people.compare",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "people_glance",
+    "title": "people.glance",
+    "description": "Deterministic sourced overview of office, campaign financing, votes and reviewed stated positions, with explicit coverage gaps and no motive judgments.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "people.glance",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "districts_shape",
+    "title": "districts.shape",
+    "description": "Locator-map geometry: a state outline and one congressional district as SVG paths, with the boundary Congress, vintage and as-of date. Ask by member (`slug`: current members only; a House district only when the term began in the boundary Congress) or by place (`state`, `district`).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "description": "Member mode: draw the seat of this member. Only a current member is mapped; a House district is drawn only when the member term began in the Congress the boundaries are for. Do not combine with `state` or `district`.",
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "state": {
+          "description": "Place mode: two-letter state or territory code, e.g. GA",
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "district": {
+          "description": "Place mode: House district number in the boundary Congress. Omit it (a Senate seat) or pass 0 (an at-large seat or a delegate) for the whole state; 0 is refused for a state that has numbered districts.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 99
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "districts.shape",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "people_portrait",
+    "title": "people.portrait",
+    "description": "The official portrait image (JPEG, metadata removed) of a member, 225 or 450 px wide. Public domain, via the unitedstates/images collection; get its credit and facts from people.get.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "size": {
+          "default": 225,
+          "description": "Pixel width: 225 (1x) or 450 (2x)",
+          "type": "number",
+          "enum": [
+            225,
+            450
+          ]
+        },
+        "v": {
+          "description": "Cache-busting key from people.get (the sha256 prefix). It never selects a file; only a key matching the served bytes lets the response be cached as immutable.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{8,64}$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "people.portrait",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "explore_table",
+    "title": "explore.table",
+    "description": "Filter, sort and paginate the multi-axis table of officeholders (person_card). Default scope: current members.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filters": {
+          "default": {
+            "scope": "current"
+          },
+          "type": "object",
+          "properties": {
+            "scope": {
+              "default": "current",
+              "type": "string",
+              "enum": [
+                "current",
+                "all"
+              ],
+              "description": "current = latest term covers today; all = also former members"
+            },
+            "chamber": {
+              "type": "string",
+              "enum": [
+                "house",
+                "senate"
+              ]
+            },
+            "state": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "district": {
+              "description": "House district number within `state` (0 = at-large). Matches that district's representative and the state's senators: the members who represent an address. Requires `state`.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 99
+            },
+            "party": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "q": {
+              "description": "Name contains",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            }
+          },
+          "additionalProperties": false
+        },
+        "sort": {
+          "default": [],
+          "description": "Empty = state, then name. Nulls sort last.",
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "column": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "sortName",
+                      "state",
+                      "chamber",
+                      "party",
+                      "district",
+                      "tenureYears",
+                      "dwNominateDim1",
+                      "dwNominateDim2",
+                      "totalReceiptsCents",
+                      "pacShare",
+                      "smallDollarShare",
+                      "industryCodingCoverage",
+                      "outsideSupportCents",
+                      "outsideOpposeCents",
+                      "missedVoteRate",
+                      "promiseKeptRate"
+                    ]
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^scorecard:[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  }
+                ]
+              },
+              "direction": {
+                "default": "asc",
+                "type": "string",
+                "enum": [
+                  "asc",
+                  "desc"
+                ]
+              }
+            },
+            "required": [
+              "column"
+            ]
+          }
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "explore.table",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "explore_facets",
+    "title": "explore.facets",
+    "description": "Chambers, states and parties present in the Explore table, with person counts per scope.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "scope": {
+          "default": "current",
+          "description": "Which people the counts cover",
+          "type": "string",
+          "enum": [
+            "current",
+            "all"
+          ]
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "explore.facets",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "money_summary",
+    "title": "money.summary",
+    "description": "FEC totals, PAC money by industry (with coding coverage) and outside spending.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "cycle": {
+          "description": "Defaults to the latest cycle with FEC totals",
+          "type": "integer",
+          "minimum": 1976,
+          "maximum": 2100
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "money.summary",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "votes_list",
+    "title": "votes.list",
+    "description": "Rollcalls (newest first) with bill, policy area, tallies and optionally one member’s position.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "description": "Only rollcalls this person was eligible for, with their position",
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "policyArea": {
+          "description": "Policy area id, e.g. \"health\"",
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "congress": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "chamber": {
+          "type": "string",
+          "enum": [
+            "house",
+            "senate"
+          ]
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "votes.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "votes_attendance",
+    "title": "votes.attendance",
+    "description": "Month-by-month eligible, missed (not voting) and present roll-call votes for one member in one Congress, with months that had no votes or before service kept distinct.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "congress": {
+          "description": "Defaults to the Congress behind the Explore missed-vote column (`votesCongress`)",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "votes.attendance",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "votes_record",
+    "title": "votes.record",
+    "description": "Every yes or no vote one member cast in a Congress, and whether most of their party agreed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "congress": {
+          "description": "Default: the Congress the site summarises (100 roll calls in each chamber), else the nearest one they voted in",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "votes.record",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "votes_shared",
+    "title": "votes.shared",
+    "description": "Every roll call where two members both voted yes or no, and whether they agreed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "b": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "chamber": {
+          "description": "Only roll calls in this chamber",
+          "type": "string",
+          "enum": [
+            "house",
+            "senate"
+          ]
+        },
+        "congress": {
+          "description": "Default: the Congress the site summarises (100 roll calls in each chamber), else the nearest one both voted in",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        }
+      },
+      "required": [
+        "a",
+        "b"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "votes.shared",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "states_get",
+    "title": "states.get",
+    "description": "Everyone who currently serves one state or territory in Congress.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "states.get",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "states_pairs",
+    "title": "states.pairs",
+    "description": "How often the two senators from each state voted the same way in one Congress.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "states.pairs",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "chamber_composition",
+    "title": "chamber.composition",
+    "description": "Current House and Senate composition by party: voting members, non-voting delegates counted apart, and vacancies when derivable.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "chamber.composition",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "scores_list",
+    "title": "scores.list",
+    "description": "Independent scores side by side, each with publisher, orientation, year, scale and method.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "scores.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "promises_list",
+    "title": "promises.list",
+    "description": "Campaign promises with dated ratings and evidence links (curated, git-reviewed).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        },
+        "status": {
+          "description": "Filter by the latest rating's status",
+          "type": "string",
+          "enum": [
+            "kept",
+            "compromise",
+            "broken",
+            "in_progress",
+            "stalled",
+            "not_yet_rated"
+          ]
+        }
+      },
+      "required": [
+        "slug"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "promises.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "policy_areas",
+    "title": "policy.areas",
+    "description": "Congress.gov policy areas (the neutral topic base) with bill and rollcall counts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "policy.areas",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "races_list",
+    "title": "races.list",
+    "description": "Seats in an election cycle with FEC registration counts and the member whose term is up, by state and chamber. Ordered by seat, never by money. FEC registration lists everyone who filed paperwork. It does not show who won a primary or who is on the November ballot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "cycle": {
+          "description": "Election year (even). Default: the latest cycle with FEC candidate registrations",
+          "type": "integer",
+          "minimum": 1976,
+          "maximum": 2100
+        },
+        "chamber": {
+          "type": "string",
+          "enum": [
+            "house",
+            "senate"
+          ]
+        },
+        "state": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "person": {
+          "description": "Only seats this member is in: registered there (matched FEC id) or holding the term that is up",
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "races.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "races_get",
+    "title": "races.get",
+    "description": "One seat in an election cycle: every FEC-registered candidate with money as filed and outside support / oppose. Alphabetical unless the caller asks for receipts. FEC registration lists everyone who filed paperwork. It does not show who won a primary or who is on the November ballot.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "seat": {
+          "type": "string",
+          "pattern": "^[a-z]{2}-(?:senate|al|[1-9][0-9]?)$"
+        },
+        "cycle": {
+          "description": "Election year (even). Default: the latest cycle with FEC candidate registrations",
+          "type": "integer",
+          "minimum": 1976,
+          "maximum": 2100
+        },
+        "sort": {
+          "default": "name",
+          "description": "name (default, alphabetical by the name as filed) or receipts (largest first, opt-in; candidates with no report last). Never ordered by money unless asked.",
+          "type": "string",
+          "enum": [
+            "name",
+            "receipts"
+          ]
+        }
+      },
+      "required": [
+        "seat"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "races.get",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "frameworks_list",
+    "title": "frameworks.list",
+    "description": "Pre-built, attributed frameworks with their full rule specs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "frameworks.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "frameworks_evaluate",
+    "title": "frameworks.evaluate",
+    "description": "Score people against a framework spec: \"aligned X of Y\" with the exact votes used.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "framework": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "rules": {
+              "minItems": 1,
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "target": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "rollcall"
+                          },
+                          "congress": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200
+                          },
+                          "chamber": {
+                            "type": "string",
+                            "enum": [
+                              "house",
+                              "senate"
+                            ]
+                          },
+                          "number": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "congress",
+                          "chamber",
+                          "number"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "bill"
+                          },
+                          "congress": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200
+                          },
+                          "billType": {
+                            "type": "string",
+                            "enum": [
+                              "hr",
+                              "s",
+                              "hjres",
+                              "sjres",
+                              "hconres",
+                              "sconres",
+                              "hres",
+                              "sres"
+                            ]
+                          },
+                          "number": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "congress",
+                          "billType",
+                          "number"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Resolves to the bill's final-passage rollcalls"
+                      }
+                    ]
+                  },
+                  "alignedPosition": {
+                    "type": "string",
+                    "enum": [
+                      "yea",
+                      "nay"
+                    ]
+                  },
+                  "weight": {
+                    "default": 1,
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 100
+                  },
+                  "rationale": {
+                    "description": "Shown to readers; ignored by scoring",
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "target",
+                  "alignedPosition"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": [
+            "title",
+            "rules"
+          ],
+          "additionalProperties": false
+        },
+        "people": {
+          "default": {
+            "basis": "current"
+          },
+          "description": "Who to score; default everyone with a recorded vote on a resolved rollcall",
+          "type": "object",
+          "properties": {
+            "slugs": {
+              "minItems": 1,
+              "maxItems": 600,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+              }
+            },
+            "chamber": {
+              "type": "string",
+              "enum": [
+                "house",
+                "senate"
+              ]
+            },
+            "state": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "party": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "basis": {
+              "default": "current",
+              "description": "What chamber/state/party are matched against. 'current' (default, v1): the person's latest term, i.e. people currently in that chamber/state/party, with all their votes. 'at_vote': the member's term for each rollcall (a term in the roll call's chamber only: one covering the vote date (end date exclusive; latest start, then highest id), else one whose recorded end is at most 2 days before the vote; else unattributed); a vote is kept only if cast while in that chamber/state/party (historical membership); an unattributed vote matches no chamber/state/party filter.",
+              "type": "string",
+              "enum": [
+                "current",
+                "at_vote"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "limit": {
+          "default": 100,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "required": [
+        "framework"
+      ],
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "frameworks.evaluate",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "sources_status",
+    "title": "sources.status",
+    "description": "Every data source with terms, latest and latest successful run, check freshness, data coverage dates and industry coverage.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "sources.status",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "explainers_list",
+    "title": "explainers.list",
+    "description": "Plain-language explainers of ledger terms (PAC, small-dollar donors, DW-NOMINATE, outside spending, roll call, framework, industry coding, \"not coded\"), each citing its authoritative source.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "One explainer; omit for all",
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "explainers.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

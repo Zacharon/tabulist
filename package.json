@@ -14,6 +14,7 @@
     "format": "biome check --write .",
     "typecheck": "tsc --noEmit -p tsconfig.json && pnpm -r typecheck",
     "test": "vitest run",
+    "golden:accept": "vitest run apps/web/test/openapi.test.ts packages/mcp/test/server.test.ts --update",
     "test:pg": "vitest run --config vitest.pg.config.ts",
     "build": "pnpm -r --if-present build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",

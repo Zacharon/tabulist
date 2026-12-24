@@ -15,6 +15,7 @@
       "!**/next-env.d.ts",
       "!pnpm-lock.yaml",
       "!**/test/fixtures",
+      "!**/test/golden",
       "!**/screenshots/**/*.json"
     ]
   },
@@ -28,6 +29,15 @@
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 15
+          }
+        },
+        "noExcessiveNestedCallbacks": "error"
+      },
       "suspicious": {
         "noExplicitAny": "error"
       }
@@ -62,5 +72,192 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "apps/web/app/policy/\\[area\\]/page.tsx",
+        "apps/web/app/races/\\[cycle\\]/\\[seat\\]/page.tsx",
+        "apps/web/src/components/charts/career-timeline.tsx",
+        "apps/web/src/components/explore/explore-table.tsx",
+        "apps/web/src/components/navigation-progress.tsx",
+        "apps/web/src/components/profile/party-finding.tsx",
+        "apps/web/src/components/profile/scores-section.tsx",
+        "apps/web/src/server/api/handler.ts",
+        "apps/web/src/server/api/health.ts",
+        "apps/web/static-copy/explore.ts",
+        "apps/web/static-copy/profile.js",
+        "apps/web/test/server-boundary.test.ts",
+        "packages/core/src/capabilities/attendance.ts",
+        "packages/core/src/capabilities/chamber.ts",
+        "packages/core/src/capabilities/races.ts",
+        "packages/core/test/states.test.ts",
+        "packages/db/src/seed/fixtures.ts",
+        "packages/ingest/src/adapters/census-boundaries/parse.ts",
+        "packages/ingest/src/adapters/congress-legislators/load.ts",
+        "packages/ingest/src/adapters/curated/parse.ts",
+        "packages/ingest/src/adapters/govinfo-billstatus/load.ts",
+        "packages/ingest/src/adapters/member-photos/plan.ts",
+        "packages/ingest/src/adapters/voteview/parse.ts",
+        "packages/ingest/src/runtime/shrink-guard.ts",
+        "packages/mcp/src/server.ts",
+        "scripts/backup/storage.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 20
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/components/explore/cell.tsx",
+        "apps/web/src/components/explore/explore-controls.tsx",
+        "apps/web/test/stack.ts",
+        "packages/ingest/src/adapters/census-boundaries/geometry.ts",
+        "packages/ingest/src/adapters/census-boundaries/read.ts",
+        "packages/ingest/src/adapters/fec-bulk/dedupe.ts",
+        "packages/ingest/src/adapters/govinfo-billstatus/parse.ts",
+        "packages/ingest/src/adapters/voteview/load.ts",
+        "packages/ingest/src/runtime/http.ts",
+        "packages/ingest/test/member-photos.test.ts",
+        "scripts/audit/exceptions.ts",
+        "scripts/backup/cli.ts",
+        "scripts/backup/raw.ts",
+        "scripts/static/links.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 25
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/src/lib/explore-pending.ts",
+        "apps/web/src/lib/house-result.ts",
+        "apps/web/src/server/api/query.ts",
+        "apps/web/static-copy/connector/a2a.ts",
+        "apps/web/static-copy/connector/mcp.ts",
+        "packages/core/src/glance/text.ts",
+        "packages/ingest/src/cli.ts",
+        "scripts/monitor/assess.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 30
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/app/payments/page.tsx",
+        "apps/web/app/sources/page.tsx",
+        "packages/core/src/capabilities/directory.ts",
+        "packages/ingest/src/adapters/congress-legislators/parse.ts",
+        "packages/ingest/src/adapters/fec-bulk/load.ts",
+        "packages/ingest/src/adapters/member-photos/load.ts",
+        "packages/ingest/src/adapters/member-photos/parse.ts",
+        "packages/ingest/src/runtime/download.ts",
+        "packages/ingest/src/runtime/run.ts",
+        "scripts/backup/record.ts",
+        "scripts/monitor/cli.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 40
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/app/compare/page.tsx",
+        "apps/web/app/explore/page.tsx",
+        "apps/web/app/frameworks/page.tsx",
+        "apps/web/src/components/profile/votes-section.tsx",
+        "packages/core/src/capabilities/districts.ts",
+        "packages/core/src/capabilities/payments.ts",
+        "packages/ingest/src/adapters/fec-bulk/parse.ts",
+        "scripts/static/connector-data.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 50
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/app/directory/page.tsx",
+        "apps/web/app/people/\\[slug\\]/page.tsx",
+        "apps/web/app/races/page.tsx",
+        "packages/ingest/src/adapters/member-photos/jpeg.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 75
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "apps/web/e2e/support/supplemental-values.ts",
+        "packages/ingest/src/parse/json-array.ts"
+      ],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noExcessiveCognitiveComplexity": {
+              "level": "error",
+              "options": {
+                "maxAllowedComplexity": 95
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }

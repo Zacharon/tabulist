@@ -40,6 +40,14 @@ async function connect(options: Partial<McpServerOptions> = {}, handle: DbHandle
 }
 
 describe('tool catalog', () => {
+  // What an AI client is told about each tool. Review the diff, then accept it on purpose with
+  // `pnpm golden:accept`. Output schemas are left to the OpenAPI golden file and the parity test.
+  it('matches the reviewed catalog', async () => {
+    const { tools } = await (await connect()).listTools();
+    const told = tools.map(({ outputSchema: _, ...rest }) => rest);
+    await expect(`${JSON.stringify(told, null, 2)}\n`).toMatchFileSnapshot('golden/tools.json');
+  });
+
   it('has one read-only tool per public capability with generated schemas', async () => {
     const client = await connect();
     const { tools } = await client.listTools();
