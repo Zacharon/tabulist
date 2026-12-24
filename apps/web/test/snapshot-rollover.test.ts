@@ -35,7 +35,9 @@ const rolls = (congress: number, chamber: string, from: number, to: number, firs
     join term t on t.office_id = o.id and r.vote_date >= t.start_date and r.vote_date < t.end_date
     where r.congress = ${congress} and r.chamber = '${chamber}' and r.number between ${from} and ${to}
       -- Person 1 is the Speaker: no entry at all on one roll call in four.
-      and not (t.person_id = 1 and r.number % 4 = 0);`);
+      and not (t.person_id = 1 and r.number % 4 = 0);
+    -- A bulk load leaves the planner without row counts, and the queries below run far slower.
+    analyze;`);
 
 /** The new Congress's terms, when the source of terms lists them. */
 const seatTheNewCongress = () =>
