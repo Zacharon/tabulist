@@ -167,7 +167,12 @@ export const independentExpenditure = pgTable(
     ...provenanceColumns(),
   },
   (t) => [
-    unique('independent_expenditure_natural_key').on(t.spenderFecCommitteeId, t.fecTransactionId),
+    // Filers reuse transaction ids from one cycle to the next, so the cycle is part of the key.
+    unique('independent_expenditure_natural_key').on(
+      t.spenderFecCommitteeId,
+      t.fecTransactionId,
+      t.cycle,
+    ),
     index('independent_expenditure_spender_idx').on(t.spenderCommitteeId),
     index('independent_expenditure_person_idx').on(t.personId, t.cycle),
     index('independent_expenditure_candidate_idx').on(t.candidateFecId, t.cycle),

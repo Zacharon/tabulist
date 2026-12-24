@@ -20,7 +20,6 @@ import { districtId, placeName } from '@/lib/finder/places';
 import {
   formatCents,
   formatDate,
-  formatNumber,
   formatShare,
   formatYears,
   memberTitle,
@@ -29,6 +28,7 @@ import {
 } from '@/lib/format';
 import { raceHref, raceTitle } from '@/lib/races';
 import { outOfVotes, lastName as surname } from '@/lib/state-finding';
+import { cardFigures, congressName, missedFact } from '@/lib/vote-record';
 import { apiLogger } from '@/server/api/runtime';
 import { read, readOrNotFound } from '@/server/capabilities';
 import { comparedNames } from '@/server/compare-names';
@@ -120,6 +120,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
   const cycle = Number.parseInt(firstParam(query.cycle) ?? '', 10);
   const votesPage = Number.parseInt(firstParam(query.vpage) ?? '', 10);
   const area = firstParam(query.area) ?? null;
+  const congress = Number.parseInt(firstParam(query.congress) ?? '', 10);
 
   const headerNotes = new SourceNotes('summary', sources);
   const personMark = headerNotes.cite(person.provenance);
@@ -139,10 +140,10 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
       ? (await stateRecord(card.state)).shared
       : null;
   const colleague = shared && (shared.a.slug === slug ? shared.b : shared.a);
-  const missed =
-    card.votesEligible && card.missedVoteRate !== null
-      ? Math.round(card.votesEligible * card.missedVoteRate)
-      : null;
+  const missed = missedFact(cardFigures(card), {
+    isCurrent: card.isCurrent,
+    seated: record.seated,
+  });
   const seatName = card.state
     ? placeName(
         card.chamber === 'house' && card.district
@@ -238,6 +239,7 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
         <PartyFinding
           record={record}
           lastName={name}
+          isCurrent={card.isCurrent}
           colleague={
             shared && colleague && shared.sharedVotes > 0 && card.state
               ? {
@@ -253,20 +255,17 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
         <dl className="member-facts">
           <Fact
             label="Votes missed"
-            note={
-              missed !== null && card.votesEligible
-                ? `${formatNumber(missed)} of ${formatNumber(card.votesEligible)} roll calls`
-                : null
-            }
-            value={formatShare(card.missedVoteRate)}
-            empty="No votes on file"
+            note={missed.note}
+            value={missed.value}
+            empty={missed.empty}
+            noteAlways
             raw={['missedVoteRate', card.missedVoteRate]}
             href="#votes"
           />
           {shared && colleague && shared.rate !== null ? (
             <Fact
               label={`Voted the same way as ${colleague.fullName}`}
-              note={`${outOfVotes(shared.agreed, shared.sharedVotes)} both of them cast`}
+              note={`${outOfVotes(shared.agreed, shared.sharedVotes)} both of them cast${shared.congress ? `, ${congressName(shared.congress)}` : ''}`}
               value={formatShare(shared.rate)}
               raw={['sharedVoteRate', shared.rate]}
               href={`/state/${card.state?.toLowerCase()}`}
@@ -324,8 +323,8 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
             slug={slug}
             area={area}
             page={Number.isInteger(votesPage) && votesPage > 0 ? votesPage : 1}
-            missedVoteRate={card.missedVoteRate}
-            votesEligible={card.votesEligible}
+            congress={Number.isInteger(congress) ? congress : null}
+            member={{ name, state: card.state }}
           />
         </Boundary>
         <Boundary fallback={<SectionFallback id="money" title="Money" />}>
@@ -368,7 +367,12 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
           <SourceList notes={careerNotes} />
         </ProfileSection>
         <Boundary fallback={<SectionFallback id="scores" title="Scores" />}>
-          <ScoresSection slug={slug} name={person.fullName} chamber={card.chamber} />
+          <ScoresSection
+            slug={slug}
+            name={person.fullName}
+            chamber={card.chamber}
+            congress={card.ideologyCongress}
+          />
         </Boundary>
         <ProfileSection
           id="records"
@@ -428,6 +432,7 @@ function Fact({
   empty = 'No data',
   raw,
   href,
+  noteAlways = false,
 }: {
   label: string;
   note: string | null;
@@ -436,6 +441,8 @@ function Fact({
   raw: [field: string, value: number | null];
   /** Where the figure is explained and sourced; the label links to it. */
   href: string;
+  /** The note also explains a figure that is not given. */
+  noteAlways?: boolean;
 }) {
   return (
     <div data-fact={raw[0]} data-value={JSON.stringify(raw[1])}>
@@ -443,7 +450,9 @@ function Fact({
         <a href={href} className="link">
           {label}
         </a>
-        {note && raw[1] !== null ? <span className="block text-sm text-ink-2">{note}</span> : null}
+        {note && (noteAlways || raw[1] !== null) ? (
+          <span className="block text-sm text-ink-2">{note}</span>
+        ) : null}
       </dt>
       <dd className={value === null ? 'text-ink-3' : 'num member-fact-value'}>{value ?? empty}</dd>
     </div>

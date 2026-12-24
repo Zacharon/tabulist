@@ -2,8 +2,9 @@ import { refreshPersonCard } from '@civic-ledger/db';
 import { SEED_MID_CONGRESS_START } from '@civic-ledger/db/seed';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { buildMonths, congressStartYear, monthsBetween } from '../src/capabilities/attendance';
+import { buildMonths, monthsBetween } from '../src/capabilities/attendance';
 import { compareSeatParties } from '../src/capabilities/chamber';
+import { congressStartYear } from '../src/congress';
 import { dispatch } from '../src/dispatch';
 import { expectCapabilityError, useSeededDb } from './helpers';
 
@@ -254,7 +255,14 @@ describe('votes.attendance@1', () => {
       db.ctx(),
     );
     expect(none).toMatchObject({ congress: 100, months: [], throughMonth: null });
-    expect(none.totals).toEqual({ eligible: 0, missed: 0, present: 0, voted: 0, missedRate: null });
+    expect(none.totals).toMatchObject({
+      missedRateStatus: 'none',
+      eligible: 0,
+      missed: 0,
+      present: 0,
+      voted: 0,
+      missedRate: null,
+    });
     const former = await dispatch('votes.attendance', { slug: 'cornelius-oakhurst' }, db.ctx());
     expect(former).toMatchObject({ congress: null, months: [] });
   });

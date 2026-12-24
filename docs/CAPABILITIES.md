@@ -81,8 +81,8 @@ these capabilities, so the page, `/api/v1` and MCP return the same values.
   roll-call page here; another stream owns those.
 - **`votes.attendance@1`** `{slug, congress?}` -> `months[]` of `{month, status, rollcallsHeld,
   eligible, missed, present, voted}`, `totals`, `chambers`, `throughMonth`, `definition`,
-  `provenance`. `congress` defaults to the member's latest Congress with votes, the same one
-  behind `person_card`. **Eligible** = the member's recorded positions in the Congress (yea,
+  `provenance`. `congress` defaults to the one behind `person_card` (`votesCongress`, below);
+  `congresses[]` lists the others on file, and the one the member sits in now with 0 when it has none. **Eligible** = the member's recorded positions in the Congress (yea,
   nay, present, not voting); **missed** = `not_voting`; **present** is separate and not missed.
   Totals equal `votesEligible` and `missedVoteRate` on `people.get` / `explore.table` (tested
   for every seeded member). Month status: `served` (any position on file), `no_votes_held`
@@ -102,6 +102,22 @@ these capabilities, so the page, `/api/v1` and MCP return the same values.
 
 All three are anonymous public reads with strict schemas, no writes, no approval step and no
 idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or external effect).
+
+### Which Congress, and who has a rate (2026-12-23)
+
+Two Congresses are on file (DECISIONS A113). `votes.record`, `votes.shared`, `votes.attendance`,
+`states.pairs`, `people.compare` and every member row summarise **one**, and say which in
+`congress` / `votesCongress`: the latest in which each chamber has held 100 roll calls, else the
+nearest one the member or pair voted in (A114). `explore.facets` `votes` gives the default and the
+Congress now seated. `congress` in the input asks for another. `votes.list` still lists every roll call.
+
+Member rows carry `votesHeld`, `votesEligible`, `votesMissed` and `missedRateStatus`.
+`missedVoteRate` is null unless the status is `rated`: `few` is under 100 roll calls, `partial` means
+the source lists a position on under 95% of those held while the member served (delegates, the
+Speaker), `none` means no votes on file (A115). Nulls sort last.
+
+`chamber.composition` `awaitingRoster` names a Congress that has opened but whose members the source
+does not list yet; `asOf` is then the last day of the one before (A116).
 
 ### The member finding (2026-12-21)
 

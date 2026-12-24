@@ -53,8 +53,10 @@ export interface MoneyFacts {
 }
 export interface VotesFacts {
   congress: number | null;
+  votesHeld: number | null;
   votesEligible: number | null;
   votesMissed: number | null;
+  missedRateStatus: 'rated' | 'few' | 'partial' | 'none';
   missedVoteRate: number | null;
   provenance: Provenance | null;
   dwNominate: {
@@ -338,7 +340,7 @@ export function moneyParagraph(money: MoneyFacts | null, fullName: string): Para
 }
 export function votesParagraph(votes: VotesFacts): Paragraph {
   const sentences: Sentence[] = [];
-  if (votes.votesEligible === null || votes.missedVoteRate === null || votes.votesMissed === null) {
+  if (votes.votesEligible === null || votes.votesMissed === null) {
     sentences.push(
       sentence('votes.participation', [
         t('No '),
@@ -362,11 +364,33 @@ export function votesParagraph(votes: VotesFacts): Paragraph {
     parts.push(
       t('; recorded as not voting on '),
       v('votes.votesMissed', votes.votesMissed, count(votes.votesMissed)),
-      t(' ('),
-      v('votes.missedVoteRate', votes.missedVoteRate, percent(votes.missedVoteRate)),
-      t('). The record does not explain absences.'),
     );
+    if (votes.missedVoteRate !== null)
+      parts.push(
+        t(' ('),
+        v('votes.missedVoteRate', votes.missedVoteRate, percent(votes.missedVoteRate)),
+        t(')'),
+      );
+    parts.push(t('. The record does not explain absences.'));
     sentences.push(sentence('votes.participation', parts, votes.provenance));
+    if (votes.missedRateStatus === 'partial' && votes.votesHeld !== null)
+      sentences.push(
+        sentence(
+          'votes.partial',
+          [
+            t('The chamber held '),
+            v('votes.votesHeld', votes.votesHeld, plural(votes.votesHeld, 'roll call')),
+            t(
+              ' while they served. The source lists no position for them on the rest, so no missed-vote rate is given.',
+            ),
+          ],
+          votes.provenance,
+        ),
+      );
+    else if (votes.missedRateStatus === 'few')
+      sentences.push(
+        sentence('votes.few', [t('That is too few votes for a missed-vote rate.')], null),
+      );
   }
   const dw = votes.dwNominate;
   if (!dw)

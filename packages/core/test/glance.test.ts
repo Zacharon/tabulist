@@ -129,6 +129,8 @@ describe('people.glance@1', () => {
       await ctx.db
         .insert(platformPosition)
         .values({ ...oldPosition, cycle: 2022, sourceKey: 'test:older-platform' });
+      // Vote figures come from the read model every load refreshes.
+      await ctx.db.execute(sql`refresh materialized view person_card`);
       const glance = await dispatch('people.glance', { slug: member.slug }, ctx);
       expect(glance.facts.votes.congress).toBe(120);
       expect(glance.facts.votes.votesEligible).toBe(1);

@@ -173,10 +173,25 @@ export default async function MethodologyPage() {
             <p>
               Roll calls and positions come from Voteview. A position is yea, nay, present or not
               voting. <strong>Missed votes</strong> is the share of roll calls marked not voting in
-              the member’s latest Congress with recorded votes. Bills and their policy area come
-              from GovInfo BILLSTATUS, using the Congress.gov policy-area list as a neutral topic
-              base. Vote agreement in Compare counts only roll calls where both members voted yea or
-              nay.
+              one Congress. Bills and their policy area come from GovInfo BILLSTATUS, using the
+              Congress.gov policy-area list as a neutral topic base. Vote agreement in Compare
+              counts only roll calls where both members voted yea or nay, in one Congress.
+            </p>
+            <p>
+              <strong>Which Congress.</strong> The site holds the Congress in office and the one
+              before it. Rates and findings use the latest Congress in which each chamber has held
+              100 roll calls, so for the first months of a new Congress they still count the
+              finished one, and say so. At 100 roll calls one vote moves a rate by a point at most.
+              Someone with no vote in that Congress is shown with the nearest one they voted in, and
+              a new member with none reads “No votes yet”, never 0%.
+            </p>
+            <p>
+              <strong>Who has no missed-vote rate.</strong> Anyone with fewer than 100 roll calls,
+              and anyone the source lists on under 95% of the roll calls held while they served.{' '}
+              <a className="link" href="#explainer-missed-rate">
+                Why the Speaker and delegates have none
+              </a>
+              .
             </p>
           </Part>
           <Part id="dw-nominate" title="DW-NOMINATE">

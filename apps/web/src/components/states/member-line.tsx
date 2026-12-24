@@ -1,16 +1,23 @@
 import Link from 'next/link';
 import { PartyChip } from '@/components/party-chip';
 import { PortraitThumb } from '@/components/portrait-thumb';
-import { formatNumber } from '@/lib/format';
+import { cardFigures, congressName, missedLine } from '@/lib/vote-record';
 import type { StateRecord } from '@/server/state-record';
 
 type Member = StateRecord['senators'][number];
 
 /** One of a reader's own members: who, which seat, since when, and how often they missed. */
-export function MemberLine({ member, seat }: { member: Member; seat: string }) {
-  const { votesEligible, missedVoteRate } = member;
-  const missed =
-    votesEligible && missedVoteRate !== null ? Math.round(votesEligible * missedVoteRate) : null;
+export function MemberLine({
+  member,
+  seat,
+  seated,
+}: {
+  member: Member;
+  seat: string;
+  /** The Congress now in office. */
+  seated: number;
+}) {
+  const line = missedLine(cardFigures(member), { isCurrent: true, seated });
   return (
     <li className="member-line" data-member={member.slug}>
       <PortraitThumb url={member.portraitUrl} size="lg" />
@@ -24,12 +31,15 @@ export function MemberLine({ member, seat }: { member: Member; seat: string }) {
         </p>
         <p className="mt-1 text-sm text-ink-2">
           {member.serviceStart && `In Congress since ${member.serviceStart.slice(0, 4)}. `}
-          {missed !== null && votesEligible && (
-            <Link href={`/people/${member.slug}#votes`} className="link">
-              {missed === 0
-                ? `Missed none of ${formatNumber(votesEligible)} roll calls`
-                : `Missed ${formatNumber(missed)} of ${formatNumber(votesEligible)} roll calls`}
-            </Link>
+          {member.votesCongress === null ? (
+            `${line}.`
+          ) : (
+            <>
+              <Link href={`/people/${member.slug}#votes`} className="link">
+                {line}
+              </Link>
+              {member.votesCongress === seated ? null : `, ${congressName(member.votesCongress)}`}
+            </>
           )}
         </p>
       </div>

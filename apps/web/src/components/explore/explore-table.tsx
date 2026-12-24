@@ -14,6 +14,8 @@ interface Props {
   state: ExploreState;
   sort: SortTerm[];
   caption: string;
+  /** The Congress stated above the table for its vote columns. */
+  votesCongress: number | null;
 }
 
 const startsGroup = (columns: ColumnDef[], i: number) =>
@@ -23,7 +25,7 @@ const startsGroup = (columns: ColumnDef[], i: number) =>
  * The Explore table: server-rendered, sticky header and first column. Every sortable
  * header is a link (works without JavaScript) and carries `aria-sort` when active.
  */
-export function ExploreTable({ rows, columns, state, sort, caption }: Props) {
+export function ExploreTable({ rows, columns, state, sort, caption, votesCongress }: Props) {
   const groups = COLUMN_GROUPS.map((g) => ({
     ...g,
     span: columns.filter((c) => c.group === g.id).length,
@@ -143,7 +145,7 @@ export function ExploreTable({ rows, columns, state, sort, caption }: Props) {
                   data-column={c.id}
                   data-value={metricValue(c, row)}
                 >
-                  <MetricCell column={c} row={row} />
+                  <MetricCell column={c} row={row} votesCongress={votesCongress} />
                 </td>
               ))}
             </tr>

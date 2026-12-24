@@ -6,13 +6,13 @@ import {
   formatDate,
   formatNumber,
   formatShare,
-  ordinal,
   rollCallNumber,
   safeHref,
   shortTitle,
 } from '@/lib/format';
 import { partyMembers, partySentence } from '@/lib/party-record';
 import { ENOUGH_VOTES, outOfVotes } from '@/lib/state-finding';
+import { congressBegan, congressName, noVotesYet } from '@/lib/vote-record';
 
 type Record = CapabilityOutput<'votes.record'>;
 type Vote = Record['votes'][number];
@@ -24,32 +24,59 @@ const HOUSE = { senate: 'Senate', house: 'House' } as const;
 export function PartyFinding({
   record,
   lastName,
+  isCurrent,
   colleague = null,
   sources,
 }: {
   record: Record;
   lastName: string;
+  isCurrent: boolean;
   /** The state's other senator: the comparison to lead with when the party one is not made. */
   colleague?: { name: string; state: string; agreed: number; compared: number } | null;
   sources: readonly SourceInfo[];
 }) {
-  const { person, congress, chamber, party, compared, withParty, rate, votes } = record;
+  const {
+    person,
+    congress,
+    seated,
+    firstOnFile,
+    chamber,
+    party,
+    compared,
+    withParty,
+    rate,
+    votes,
+  } = record;
   if (congress === null || chamber === null) {
     return (
       <section aria-labelledby="finding" className="finding" data-party-finding="none">
         <h2 id="finding" className="finding-title">
-          We have no votes on file for {lastName}.
+          {isCurrent ? `${noVotesYet(seated)}.` : `We have no votes on file for ${lastName}.`}
         </h2>
         <p className="mt-3 max-w-prose text-ink-2">
-          Roll calls here start with the 119th Congress, in January 2025. Members who left before
-          then, or who have just arrived, have none yet.
+          {isCurrent
+            ? `The ${congressName(seated)} began on ${congressBegan(seated)}. ${lastName}’s votes will lead this page once our source, Voteview, publishes them.`
+            : firstOnFile === null
+              ? 'No roll calls are loaded.'
+              : `Roll calls here start with the ${congressName(firstOnFile)}, on ${congressBegan(firstOnFile)}. Members who left before then have none.`}
         </p>
       </section>
     );
   }
   const notes = new SourceNotes('finding', sources);
   const mark = notes.cite(votes.at(-1)?.provenance);
-  const inCongress = `${ordinal(congress)} Congress`;
+  const inCongress = congressName(congress);
+  // The seated Congress has begun, and this sentence still counts the one before it.
+  const waiting = isCurrent && congress < seated && (
+    <>
+      {' '}
+      The {congressName(seated)} has too few votes to count yet;{' '}
+      <a className="link" href={`/people/${person.slug}?congress=${seated}#votes`}>
+        see what it has
+      </a>
+      .
+    </>
+  );
   if (!party || rate === null) {
     return (
       <section aria-labelledby="finding" className="finding" data-party-finding="uncompared">
@@ -70,6 +97,7 @@ export function PartyFinding({
           {inCongress}.
           <SourceMark notes={notes} n={mark} /> We do not compare {lastName} with a party: too few
           members share the same label for “most of the party” to mean anything.
+          {waiting}
         </p>
         <div className="finding-actions">
           <ShareButton path={`/people/${person.slug}`} title={`${person.fullName} on Tabulist`} />
@@ -102,6 +130,7 @@ export function PartyFinding({
         compare.
         <SourceMark notes={notes} n={mark} />
         {compared < ENOUGH_VOTES && ` Only ${formatNumber(compared)}, too few to say much.`}
+        {waiting}
       </p>
       <VoteMarks
         marks={counted.map((v) => ({
@@ -133,19 +162,23 @@ export function PartyFinding({
 
 /** What the member did lately: where they left the party, and how they voted on passing bills. */
 export function LatestVotes({ record, count = 4 }: { record: Record; count?: number }) {
+  if (record.congress === null) return null;
   const newest = [...record.votes].reverse();
+  const inCongress = congressName(record.congress);
   // One line per measure: a bill can take several votes in a row.
   const oncePerTitle = (votes: Vote[]) =>
     votes.filter((v, i) => !v.title || votes.findIndex((o) => o.title === v.title) === i);
   const lists = [
     {
       id: 'split',
-      title: record.party ? `Latest votes against most ${partyMembers(record.party)}` : '',
+      title: record.party
+        ? `Latest votes against most ${partyMembers(record.party)}, ${inCongress}`
+        : '',
       votes: newest.filter((v) => v.same === false),
     },
     {
       id: 'passage',
-      title: 'Latest votes on whether to pass a bill or resolution',
+      title: `Latest votes on whether to pass a bill or resolution, ${inCongress}`,
       votes: newest.filter((v) => v.finalPassage),
     },
   ].filter((list) => list.votes.length > 0);

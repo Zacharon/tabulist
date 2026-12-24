@@ -1,6 +1,13 @@
-import { type Db, personCard, personCardScorecard, personPortrait } from '@civic-ledger/db';
+import {
+  type Db,
+  MISSED_RATE_STATUSES,
+  personCard,
+  personCardScorecard,
+  personPortrait,
+} from '@civic-ledger/db';
 import { and, asc, eq, getViewSelectedFields, inArray, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { rosterDay } from '../congress';
 import {
   CentsSchema,
   ChamberSchema,
@@ -16,20 +23,29 @@ import {
 import { portraitPath, VARIANT_FOR_SIZE } from './portraits';
 
 /**
- * `current`: the person's latest term covers today (start <= today < end; no end = open).
- * Evaluated at query time, so a term that ends between read-model refreshes drops out
- * the same day. `all` adds every former member on record.
+ * `current`: the person's latest term covers the roster day (start <= day < end; no end =
+ * open). That is today, evaluated at query time, so a term that ends between read-model
+ * refreshes drops out the same day; only while a new Congress's terms are not listed yet is it
+ * the old one's last day (`rosterDay`). `all` adds every former member on record.
  */
 export const MemberScopeSchema = z
   .enum(['current', 'all'])
   .describe('current = latest term covers today; all = also former members');
 export type MemberScope = z.infer<typeof MemberScopeSchema>;
 
-export const isCurrentMember = sql<boolean>`coalesce(${personCard.termStart} <= current_date and (${personCard.termEnd} is null or ${personCard.termEnd} > current_date), false)`;
+export const isCurrentMember = sql<boolean>`coalesce(${personCard.termStart} <= ${rosterDay} and (${personCard.termEnd} is null or ${personCard.termEnd} > ${rosterDay}), false)`;
 
 export function scopeWhere(scope: MemberScope): SQL | undefined {
   return scope === 'current' ? isCurrentMember : undefined;
 }
+
+/** Why a missed-vote rate is given or withheld. The counts are always given. */
+export const MissedRateStatusSchema = z
+  .enum(MISSED_RATE_STATUSES)
+  .describe(
+    'rated = missed / eligible is given; few = under 100 roll calls on file, too few for a rate; partial = the source lists a position on under 95% of the roll calls held while they served (delegates, the Speaker), so a rate would not compare with other members; none = no votes on file',
+  );
+export type MissedRateStatus = z.infer<typeof MissedRateStatusSchema>;
 
 export const ScorecardCellSchema = z.object({
   publisherId: z.string(),
@@ -73,8 +89,15 @@ export const PersonCardRowSchema = z.object({
   ),
   outsideSupportCents: CentsSchema.nullable(),
   outsideOpposeCents: CentsSchema.nullable(),
-  votesEligible: z.int().nullable(),
-  missedVoteRate: ShareSchema.nullable(),
+  votesCongress: CongressSchema.nullable().describe('The Congress behind the vote figures'),
+  votesHeld: z
+    .int()
+    .nullable()
+    .describe("Roll calls held in the member's chamber while they served in that Congress"),
+  votesEligible: z.int().nullable().describe('Roll calls where the source lists a position'),
+  votesMissed: z.int().nullable().describe('Of those, recorded as not voting'),
+  missedRateStatus: MissedRateStatusSchema,
+  missedVoteRate: ShareSchema.nullable().describe('Null unless missedRateStatus is rated'),
   promisesRated: z.int().nullable(),
   promiseKeptRate: ShareSchema.nullable(),
   scorecards: z.array(ScorecardCellSchema).describe('Latest score per cleared publisher'),

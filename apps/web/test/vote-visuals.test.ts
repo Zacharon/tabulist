@@ -105,7 +105,15 @@ describe('attendance wording', () => {
     expect(
       attendanceSummary({
         ...attendance,
-        totals: { eligible: 0, missed: 0, present: 0, voted: 0, missedRate: null },
+        totals: {
+          held: 0,
+          eligible: 0,
+          missed: 0,
+          present: 0,
+          voted: 0,
+          missedRateStatus: 'none',
+          missedRate: null,
+        },
       }),
     ).toBe('No eligible roll-call votes are on file for this member.');
   });

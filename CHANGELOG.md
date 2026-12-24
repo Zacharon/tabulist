@@ -9,6 +9,14 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- Two Congresses side by side: the site keeps the votes, bills and campaign money of the Congress
+  before the one in office. A member's Votes section switches between them, findings and rates name
+  the one they count, and members who left keep their record.
+- The daily build works on the day a new Congress opens instead of stopping, and refuses to publish
+  if the previous Congress's history is missing.
+- No missed-vote rate where the record cannot support one: non-voting delegates no longer top the
+  list of missed votes, and the Speaker's record says how many roll calls carry no entry instead of
+  showing 0%.
 - Find your members by address: type a street address, ZIP code or state on the home page and get
   your two senators and House member on one page. The address goes from your browser to the U.S.
   Census Bureau only.
