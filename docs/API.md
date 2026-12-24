@@ -36,6 +36,8 @@ in `packages/core/src/capabilities`):
 | `money.summary` | `smallDollar` `{fecCandidateId, unitemizedIndividualCents, itemizedIndividualCents, totalReceiptsCents, share, coverageEndDate, provenance}` or `null` | FEC candidate summary for its own filing period; `share` is `null` outside [0, 1] or when receipts <= 0; its date can trail `totals.coverageEndDate` |
 | `money.summary` | `outsideSpending` `{supportCents, opposeCents, spenders, itemCount, items}` | `spenders` sums every expenditure per spender and side (largest first); `itemCount` counts all expenditures; `items` lists only the 50 largest |
 | `votes.list` | `items[].byParty[]` `{party, yea, nay, present, notVoting}` | One row per party present, party at the vote date, alphabetical, `Unknown` last; rows sum to `tally` |
+| `people.get` | `contact`: `{phone, office, website, contactForm, provenance}` or `null` | The Washington office, only while the member serves. Any one of the four can be `null` |
+| `states.get` | `contacts`, by member slug | The same `contact`, for everyone the answer lists |
 | `votes.shared` | input `a`, `b` (member slugs), optional `chamber`, `congress`; output `sharedVotes`, `agreed`, `rate`, `definition`, `votes[]` | Counts only roll calls where both voted yea or nay; `rate` is `null` when there are none |
 | `states.get` | input `state`; output `senators[]`, `representatives[]`, `hasSenators`, `atLarge` | Members serving now. Places without senators say so with `hasSenators: false` |
 | `states.pairs` | output `items[]` `{state, sharedVotes, agreed, rate}`, `definition` | Every state in state order, never ranked; `sharedVotes` is 0 when a state has fewer than two senators |

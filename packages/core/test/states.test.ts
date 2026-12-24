@@ -39,6 +39,24 @@ describe('states.get@1', () => {
     expect(result.houseSeats).toBe(Math.max(...districts));
   });
 
+  it('says how to reach each member who serves, as people.get does, and no former one', async () => {
+    const { senators, representatives, contacts } = await dispatch(
+      'states.get',
+      { state: 'ZV' },
+      db.ctx(),
+    );
+    const slugs = [...senators, ...representatives].map((m) => m.slug);
+    expect(Object.keys(contacts).sort()).toEqual([...slugs].sort());
+    for (const slug of slugs) {
+      const { contact } = await dispatch('people.get', { slug }, db.ctx());
+      expect(contact?.phone).toMatch(/^202-555-01\d\d$/);
+      expect(contact).toEqual(contacts[slug]);
+    }
+    const all = await dispatch('people.search', { limit: 100 }, db.ctx());
+    const former = all.items.find((p) => !p.isCurrent)?.slug ?? '';
+    expect((await dispatch('people.get', { slug: former }, db.ctx())).contact).toBeNull();
+  });
+
   it('refuses a state nobody on file serves', async () => {
     await expectCapabilityError(dispatch('states.get', { state: 'QQ' }, db.ctx()), 'not_found');
   });

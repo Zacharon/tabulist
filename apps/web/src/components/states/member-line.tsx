@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { ContactDetails } from '@/components/contact-details';
 import { PartyChip } from '@/components/party-chip';
 import { PortraitThumb } from '@/components/portrait-thumb';
 import { cardFigures, congressName, missedLine } from '@/lib/vote-record';
@@ -9,10 +10,12 @@ type Member = StateRecord['senators'][number];
 /** One of a reader's own members: who, which seat, since when, and how often they missed. */
 export function MemberLine({
   member,
+  contact,
   seat,
   seated,
 }: {
   member: Member;
+  contact: StateRecord['contacts'][string] | undefined;
   seat: string;
   /** The Congress now in office. */
   seated: number;
@@ -42,6 +45,7 @@ export function MemberLine({
             </>
           )}
         </p>
+        {contact && <ContactDetails contact={contact} name={member.fullName} />}
       </div>
     </li>
   );

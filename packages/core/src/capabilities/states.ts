@@ -32,6 +32,7 @@ import {
 } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
 import { NON_VOTING_JURISDICTIONS } from './chamber';
+import { ContactSchema, contactsOf } from './contact';
 import { isCurrentMember, PersonCardRowSchema, selectCards } from './person-card';
 
 const RECORDED = ['yea', 'nay'] as const;
@@ -84,6 +85,7 @@ export const StatesGetOutput = z.object({
   representatives: z
     .array(PersonCardRowSchema)
     .describe('House members currently serving, by district; 0 is at large'),
+  contacts: z.record(SlugSchema, ContactSchema).describe('By member slug'),
 });
 
 export const statesGet = defineCapability({
@@ -117,6 +119,12 @@ export const statesGet = defineCapability({
       houseSeats,
       senators: cards.filter((c) => c.chamber === 'senate'),
       representatives,
+      contacts: Object.fromEntries(
+        await contactsOf(
+          db,
+          cards.map((c) => c.slug),
+        ),
+      ),
     };
   },
 });

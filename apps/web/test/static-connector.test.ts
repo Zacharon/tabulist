@@ -41,6 +41,23 @@ beforeAll(async () => {
   });
 }, 120_000);
 
+describe('static copy: the spreadsheet of members', () => {
+  it('has one row for each member in office, with the figures their page shows', async () => {
+    const [header = '', ...lines] = (files.get('data/v1/members.csv') ?? '').trim().split('\r\n');
+    expect(lines).toHaveLength(current.length);
+    const columns = header.split(',');
+    const slug = current[0] as string;
+    const line = lines.find((l) => l.endsWith(`/people/${slug}`))?.split(',') ?? [];
+    const cell = (name: string) => line[columns.indexOf(name)];
+    const { card, contact } = await dispatch('people.get', { slug }, stack().ctx);
+    expect(cell('phone')).toBe(contact?.phone);
+    expect(cell('votes_missed')).toBe(String(card.votesMissed ?? ''));
+    expect(cell('raised_usd')).toBe(
+      card.totalReceiptsCents === null ? '' : (card.totalReceiptsCents / 100).toFixed(2),
+    );
+  });
+});
+
 describe('static connector: the API answers like the database', () => {
   // Page sizes default lower than the live API's on purpose, so calls that page state a limit.
   // biome-ignore lint/suspicious/noExplicitAny: one helper for every capability's shape.

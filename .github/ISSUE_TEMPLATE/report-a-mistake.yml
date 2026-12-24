@@ -1,0 +1,29 @@
+name: Report a mistake
+description: Something on Tabulist is wrong, missing or out of date.
+title: 'Mistake: '
+labels: [data-correction]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This form is public. Please leave out your address, phone number and other private details.
+        Tabulist is not a member's office: to reach a member, use the phone number on their page.
+  - type: input
+    id: page
+    attributes:
+      label: Which page?
+      placeholder: https://tabulist-by-hatch.pages.dev/people/...
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+      description: Copy the words or the number as you see them.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: What should it say, and where can we check?
+      description: A link to an official record helps us fix it faster.

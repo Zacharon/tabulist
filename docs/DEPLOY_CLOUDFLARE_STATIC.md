@@ -13,9 +13,18 @@ cd apps/web/static-copy
 npx wrangler@4.176.0 pages deploy --branch main
 ```
 
-`apps/web/static-copy/wrangler.jsonc` names the Pages project and the folder to upload. Saved pages
-carry `noindex`, so search engines leave them out; `/robots.txt` allows reading them, so an
-assistant can open a page someone asks about.
+`apps/web/static-copy/wrangler.jsonc` names the Pages project and the folder to upload.
+
+## Search engines and page counts
+
+Search engines may list the site (DECISIONS A117). `scripts/static/head.ts` gives each page its one
+address; filtered pages and former members with no votes or money on file say `noindex`, and
+`/sitemap.xml` lists the rest. To have Google read it sooner, the owner adds the site in Google
+Search Console and submits `/sitemap.xml`.
+
+Page views are not counted until the owner switches it on: Cloudflare dashboard > Workers & Pages >
+tabulist-by-hatch > Metrics > Web Analytics > Enable, then upload again. The security policy already
+allows it (A118).
 
 For a local check, pack an already loaded database instead of ingesting again:
 
@@ -72,9 +81,9 @@ with the filtered pages: without a saved file, the worker shows the unfiltered p
 ## API, MCP and A2A
 
 **Closed for now** (owner, 2026-12-21). Every call would use the daily quota that other sites on the
-same Cloudflare account need. While closed, the three addresses return 404, and `/connect`,
-`/llms.txt`, the agent card and the OpenAPI file are not published. The `/data/v1/` files stay,
-because the profile pages read them and they cost no quota. To open it, build with
+same Cloudflare account need. While closed, the three addresses return 404, and `/connect`, the
+agent card and the OpenAPI file are not published. The `/data/v1/` files stay, because they cost no
+quota: `/data` and `/llms.txt` describe them (A121). To open it, build with
 `NEXT_PUBLIC_TABULIST_API=1`, or set the repository variable `TABULIST_API` to `1` for the daily
 refresh.
 

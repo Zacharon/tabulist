@@ -5,7 +5,7 @@ const DELEGATE_SOURCE = 'https://www.house.gov/the-house-explained';
 
 /** A state's senators and, for one district or a single-seat state, its House member. */
 export function Members({ record, district }: { record: StateRecord; district: number | null }) {
-  const { senators, representatives, hasSenators, atLarge, state } = record;
+  const { senators, representatives, contacts, hasSenators, atLarge, state } = record;
   const seated = finderCongress(record.asOf);
   const showHouse = atLarge || district !== null;
   const member = representatives.find((r) => atLarge || r.district === district);
@@ -20,7 +20,13 @@ export function Members({ record, district }: { record: StateRecord; district: n
     <>
       <ul className="border-t border-rule">
         {senators.map((s) => (
-          <MemberLine key={s.slug} member={s} seat="Senator" seated={seated} />
+          <MemberLine
+            key={s.slug}
+            member={s}
+            contact={contacts[s.slug]}
+            seat="Senator"
+            seated={seated}
+          />
         ))}
         {hasSenators &&
           Array.from({ length: Math.max(0, 2 - senators.length) }, (_, i) => (
@@ -29,7 +35,12 @@ export function Members({ record, district }: { record: StateRecord; district: n
           ))}
         {showHouse &&
           (member ? (
-            <MemberLine member={member} seat={houseSeat} seated={seated} />
+            <MemberLine
+              member={member}
+              contact={contacts[member.slug]}
+              seat={houseSeat}
+              seated={seated}
+            />
           ) : (
             <VacantLine seat={houseSeat} />
           ))}

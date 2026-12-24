@@ -9,6 +9,14 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- Phone number, Washington office, website and contact form for members in office, on their page and
+  on state and district pages.
+- Download the records (`/data`): every current member as a spreadsheet, and the files behind the
+  pages. `/llms.txt` leads AI assistants to the same files.
+- A link on every page to report a mistake, with the page filled in.
+- Search engines may list the site, from a sitemap of the pages worth finding. Cloudflare's
+  cookie-free page counter is allowed and stays off until the owner switches it on.
+- Explore loads the members in office first, not everyone since 1789.
 - Two Congresses side by side: the site keeps the votes, bills and campaign money of the Congress
   before the one in office. A member's Votes section switches between them, findings and rates name
   the one they count, and members who left keep their record.

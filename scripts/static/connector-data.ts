@@ -6,6 +6,7 @@
 import { person, rollcall, votePosition } from '@civic-ledger/db';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { SITE_URL } from '../../apps/web/src/lib/site';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import {
   ANSWERED,
@@ -29,6 +30,7 @@ import {
   registry,
 } from '../../packages/core/src';
 import { peopleCompare } from '../../packages/core/src/capabilities/people';
+import { membersCsv } from './members-csv';
 
 type Schema = z.core.JSONSchema.JSONSchema;
 type Properties = Record<string, Schema>;
@@ -213,6 +215,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   }
 
   // People: a file each when there is something to say, shared files for the rest.
+  const serving: CapabilityOutput<'people.get'>[] = [];
   const shards = new Map<string, Record<string, CapabilityOutput<'people.get'>>>();
   for (let i = 0; i < 256; i++) shards.set(i.toString(16).padStart(2, '0'), {});
   let former = 0;
@@ -246,6 +249,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
       agreement: agreement.get(slug) ?? {},
     };
     promises += file.promises.items.length;
+    if (isCurrent) serving.push(file.profile);
     write(`people/${slug}.json`, file);
   }
   for (const [shard, people] of shards) write(`former/${shard}.json`, people);
@@ -262,6 +266,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
       })),
     ),
   );
+  write('members.csv', membersCsv(serving, SITE_URL));
   write('members.json', { rows: rows.filter((r) => r.isCurrent), scorecardColumns });
 
   const list = await read('races.list', {});

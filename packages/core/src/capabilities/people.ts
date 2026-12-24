@@ -33,6 +33,7 @@ import {
   StateCodeSchema,
 } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
+import { ContactSchema, contactsOf } from './contact';
 import {
   containsPattern,
   countCards,
@@ -123,6 +124,7 @@ export const PeopleGetOutput = z.object({
   portrait: PortraitSchema.describe(
     'Official portrait facts and credit, or null when none is published; the image is people.portrait',
   ),
+  contact: ContactSchema.nullable(),
   identifiers: z.array(z.object({ scheme: z.string(), value: z.string() })),
   terms: z.array(
     SeatSchema.extend({
@@ -155,7 +157,8 @@ export const peopleGet = defineCapability({
   version: 1,
   kind: 'read',
   audience: 'public',
-  summary: 'Profile header: identity, current card, terms, campaigns and stated platform.',
+  summary:
+    'Profile header: identity, contact details, current card, terms, campaigns and stated platform.',
   input: PeopleGetInput,
   output: PeopleGetOutput,
   async handler({ db }, { slug }) {
@@ -180,7 +183,7 @@ export const peopleGet = defineCapability({
       state: office.state,
       district: office.district,
     };
-    const [identifiers, terms, candidacies, platform, portrait] = await Promise.all([
+    const [identifiers, terms, candidacies, platform, portrait, contacts] = await Promise.all([
       db
         .select({ scheme: personIdentifier.scheme, value: personIdentifier.value })
         .from(personIdentifier)
@@ -227,6 +230,7 @@ export const peopleGet = defineCapability({
         .where(eq(platformPosition.personId, row.id))
         .orderBy(desc(platformPosition.cycle), asc(policyArea.name)),
       portraitFacts(db, row.id, row.slug),
+      contactsOf(db, [slug]),
     ]);
 
     const { id: _id, ...personFields } = row;
@@ -234,6 +238,7 @@ export const peopleGet = defineCapability({
       person: withProvenance(personFields),
       card: card.row,
       portrait,
+      contact: contacts.get(slug) ?? null,
       identifiers,
       terms: terms.map(withProvenance),
       candidacies: candidacies.map(withProvenance),

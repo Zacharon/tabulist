@@ -1,4 +1,5 @@
 /** The machine-readable guides to the static copy's endpoints. */
+import { DATA_FILES } from '../../apps/web/src/lib/data-files';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 
 interface Property {
@@ -92,14 +93,20 @@ export function openApi(operations: Operation[], site: string) {
   };
 }
 
-/** https://llmstxt.org: a short Markdown guide for assistants that read the site. */
-export function llmsText(operations: Operation[], site: string): string {
+/**
+ * https://llmstxt.org: a short Markdown guide for assistants that read the site. With the API
+ * closed (`operations` null) it leads to the files, which cost no request quota.
+ */
+export function llmsText(operations: Operation[] | null, site: string): string {
+  const file = (path: string) => `${site}/data/v1/${path}`;
   return `# Tabulist
 
 > Public records on U.S. officeholders: campaign money, roll-call votes, third-party scores, races, and state and local officials. Non-partisan, read-only and free. Every figure names its source.
 
-The records are a dated snapshot, not a live feed. ${site}/data/v1/sources.json says when each source was loaded. null means no data on file, never zero. Scores belong to the publisher named beside them. Cite the page you used.
-
+The records are a dated snapshot, not a live feed: ${file('sources.json')} says when each source was loaded. Members of Congress, money and votes cover the current Congress and the one before it. null means no data on file, never zero. Money in fields ending in Cents is integer US cents, and shares run from 0 to 1. Scores belong to the publisher named beside them. Tabulist does not call a member good, bad, loyal or extreme; please keep to the figures. Link to the page you used.
+${
+  operations
+    ? `
 ## Connect
 
 - [MCP server](${site}/mcp): Streamable HTTP, no sign-in. [Setup steps](${site}/connect)
@@ -109,16 +116,29 @@ The records are a dated snapshot, not a live feed. ${site}/data/v1/sources.json 
 ## Operations
 
 ${operations.map((o) => `- ${o.name}: ${o.description}`).join('\n')}
+`
+    : ''
+}
+## Files
 
-## Files, with no request limit
+Plain GET, no key and no request limit. Any web page may read them too.
 
-- [Current members](${site}/data/v1/members.json): one row each, with the slug used everywhere else
-- ${site}/data/v1/people/<slug>.json: everything on file for one member in office
-- [Races for Congress](${site}/data/v1/races.json), and ${site}/data/v1/races/<seat>.json, for example ga-senate
-- [Roll-call votes](${site}/data/v1/votes.txt): one JSON record per line, newest first
+${DATA_FILES.map(({ path, about, example }) => `- [${path}](${file(example ?? path)}): ${about}`).join('\n')}
+
+## How to answer common questions
+
+- Find a member: search members.json for the name or the state and district, then use its slug.
+- One member's money, votes, phone number or scores: open people/<slug>.json.
+- How a member voted on a bill: find the line of votes.txt that names it. The letter at the same place in \`positions\` is their vote, counting both from 0.
+- Who is running for a seat: open races/<seat>.json. FEC registration does not mean a person is on the ballot.
+- Rank or compare members: use members.csv.
 
 ## Pages
 
+Member and race pages name their own data file in a link with rel="alternate".
+
+- [Find who represents an address](${site}/)
+- ${site}/people/<slug>, ${site}/state/<two letters>, ${site}/district/<state>-<number>
 - [Explore members](${site}/explore)
 - [Races](${site}/races)
 - [State and local](${site}/directory)

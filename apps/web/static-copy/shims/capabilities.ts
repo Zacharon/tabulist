@@ -79,7 +79,14 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (name === 'sources.status') return data('sources');
   if (name === 'states.pairs') return data('senate-pairs');
   if (name === 'explore.facets') return data(`facets-${input.scope ?? 'current'}`);
-  const { rows, scorecardColumns } = await data('members');
+  // Everyone in office is a small file; former members come with the whole list since 1789.
+  const wanted: string[] = input.slugs ?? (input.slug ? [input.slug] : []);
+  const serving = await data('members-current');
+  const enough =
+    name === 'explore.table'
+      ? (input.filters?.scope ?? 'current') === 'current'
+      : wanted.length > 0 && wanted.every((slug) => serving.rows.some((r: Any) => r.slug === slug));
+  const { rows, scorecardColumns } = enough ? serving : await data('members');
   if (name === 'explore.table') return exploreTable(rows, scorecardColumns, input);
   const bySlug = new Map<string, Any>(rows.map((r: Any) => [r.slug, r]));
   const member = (slug: string) => {

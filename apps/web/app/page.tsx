@@ -1,12 +1,14 @@
 import Link from 'next/link';
 import { SeatChart } from '@/components/charts/seat-chart';
 import { AddressFinder } from '@/components/finder/address-finder';
+import { JsonLd } from '@/components/json-ld';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { Finding } from '@/components/states/finding';
 import { StateAgreement } from '@/components/states/state-agreement';
 import { DEMO_BUILD } from '@/lib/demo';
 import { serializeExplore } from '@/lib/explore-params';
 import { formatDate, formatNumber } from '@/lib/format';
+import { SITE_URL } from '@/lib/site';
 import { ENOUGH_VOTES, lowestAgreement } from '@/lib/state-finding';
 import { congressBegan, congressName, congressYears } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
@@ -57,6 +59,9 @@ export default async function HomePage() {
 
   return (
     <>
+      {DEMO_BUILD ? null : (
+        <JsonLd data={{ '@type': 'WebSite', name: 'Tabulist', url: `${SITE_URL}/` }} />
+      )}
       <div className="page-frame home-grid">
         <section aria-labelledby="who" className="home-ask">
           <h1 id="who" className="home-title">

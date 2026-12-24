@@ -24,6 +24,11 @@ const TermSchema = z.object({
   party_affiliations: z
     .array(z.object({ start: DateString, end: DateString, party: z.string().min(1) }))
     .optional(),
+  // A bad detail is left out (`contactOf`) and never fails the load.
+  phone: z.unknown().optional(),
+  office: z.unknown().optional(),
+  url: z.unknown().optional(),
+  contact_form: z.unknown().optional(),
 });
 
 const LegislatorSchema = z.object({
@@ -45,7 +50,14 @@ const LegislatorSchema = z.object({
   terms: z.array(TermSchema).min(1),
 });
 
-export interface LegislatorTerm {
+export interface Contact {
+  phone: string | null;
+  office: string | null;
+  website: string | null;
+  contactForm: string | null;
+}
+
+export interface LegislatorTerm extends Contact {
   chamber: Chamber;
   state: string;
   district: number | null;
@@ -69,6 +81,26 @@ export interface LegislatorRecord {
   termsWithoutParty: number;
   /** Extra term rows created by splitting a term at a mid-term party switch. */
   partySplits: number;
+}
+
+const NO_CONTACT: Contact = { phone: null, office: null, website: null, contactForm: null };
+
+/** Only addresses on Congress's own sites, so an edit upstream cannot send readers elsewhere. */
+function officialUrl(value: unknown): string | null {
+  if (typeof value !== 'string' || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  const official = /(^|\.)(house|senate)\.gov$/.test(url.hostname);
+  return url.protocol === 'https:' && official && !url.username ? url.href : null;
+}
+
+function contactOf(term: z.infer<typeof TermSchema>): Contact {
+  const { phone, office } = term;
+  return {
+    phone: typeof phone === 'string' && /^\d{3}-\d{3}-\d{4}$/.test(phone) ? phone : null,
+    office: typeof office === 'string' && /^[\w .,'-]{3,100}$/.test(office) ? office : null,
+    website: officialUrl(term.url),
+    contactForm: officialUrl(term.contact_form),
+  };
 }
 
 /** Sentinel party for historical terms the source records without one. */
@@ -106,7 +138,8 @@ export function toRecord(raw: z.infer<typeof LegislatorSchema>): LegislatorRecor
   let termsWithoutParty = 0;
   let partySplits = 0;
   const terms: LegislatorTerm[] = [];
-  for (const term of raw.terms) {
+  for (const [n, term] of raw.terms.entries()) {
+    const contact = n === raw.terms.length - 1 ? contactOf(term) : NO_CONTACT;
     const chamber: Chamber = term.type === 'sen' ? 'senate' : 'house';
     // c-l: at-large seats and delegates are district 0; -1 marks an unknown district.
     const district =
@@ -128,6 +161,7 @@ export function toRecord(raw: z.infer<typeof LegislatorSchema>): LegislatorRecor
           end: seg.end,
           // Only the last row ends when the term does (races.ts reads an appointment's end).
           how: i === segments.length - 1 ? how : null,
+          ...(i === segments.length - 1 ? contact : NO_CONTACT),
         });
       continue;
     }
@@ -138,6 +172,7 @@ export function toRecord(raw: z.infer<typeof LegislatorSchema>): LegislatorRecor
       start: term.start,
       end: term.end ?? null,
       how,
+      ...contact,
     });
   }
 
