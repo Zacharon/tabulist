@@ -333,8 +333,11 @@ function load() {
     });
   }
   rows.sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
+  // About 1,800 places cover all 83,000 rows, so each is normalized once here, not per row and call.
+  const places = new Map([...new Set(rows.map((r) => r.place))].map((p) => [p, normalize(p)]));
   const all = rows.map((row) => ({
     row,
+    place: places.get(row.place),
     search: normalize(
       [
         row.name,
@@ -421,9 +424,10 @@ export const directoryList = defineCapability({
     const words = normalize(input.q ?? '')
       .trim()
       .split(/\s+/);
+    const wanted = normalize(input.place ?? '');
     const matches = rows.filter(
-      ({ row, search }) =>
-        (!input.place || normalize(row.place) === normalize(input.place)) &&
+      ({ row, place, search }) =>
+        (!input.place || place === wanted) &&
         (!input.district || row.office.endsWith(` · District ${input.district}`)) &&
         (input.kind
           ? row.kind === input.kind

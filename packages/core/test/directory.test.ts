@@ -33,6 +33,14 @@ describe('directory.list • December public edition', () => {
     expect(totals.reduce((sum, n) => sum + n, 0)).toBe(all.total);
     expect(await find({ state: 'ZZ' })).toMatchObject({ total: 0, items: [], states: all.states });
   });
+  it('matches a whole place name in any case, with or without accents', async () => {
+    const exact = await find({ place: 'Miami-Dade County' });
+    expect(exact.total).toBeGreaterThan(0);
+    expect(await find({ place: ' MIAMI-DÁDE county ' })).toEqual(exact);
+    expect((await find({ place: 'Miami-Dade' })).total).toBe(0);
+    // Only an accent: nothing is left to compare, which is not the same as no filter.
+    expect((await find({ place: '\u0301' })).total).toBe(0);
+  });
   it('keeps city and county roles separate and a combined office unique', async () => {
     const denver = { q: 'Denver', state: 'CO', kind: 'Officeholder' };
     const combined = await find({ ...denver, level: 'City and county' });
