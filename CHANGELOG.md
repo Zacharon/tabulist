@@ -231,6 +231,9 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Docs: OPERATIONS no longer says an app rollback "never changes a contract that
   clients saw": stable `/api/v1` paths are design intent; previous-app and previous-client
   compatibility is unverified (VC-055).
+- A candidate in a state with one House seat is listed once when no seat is on file yet. Short amounts
+  read $1M and $1B, never $1000K or $1000M, and "II", "III" and "IV" after a candidate's name keep
+  their capitals.
 
 ### Security
 

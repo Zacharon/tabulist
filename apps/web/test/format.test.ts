@@ -35,6 +35,12 @@ describe('formatCents (integer cents → dollars)', () => {
     expect(formatCents(512_00, { compact: true })).toBe('$512');
     expect(formatCents(150_000_000_00, { compact: true })).toBe('$150M');
   });
+  it('moves up a unit where the smaller one would read 1000', () => {
+    expect(formatCents(999_499_00, { compact: true })).toBe('$999K');
+    expect(formatCents(999_500_00, { compact: true })).toBe('$1M');
+    expect(formatCents(999_499_999_00, { compact: true })).toBe('$999M');
+    expect(formatCents(-999_600_000_00, { compact: true })).toBe('−$1B');
+  });
   it('uses a true minus sign for negatives', () => {
     expect(formatCents(-500_00)).toBe('−$500');
     expect(formatCents(-2_500_000_00, { compact: true })).toBe('−$2.5M');

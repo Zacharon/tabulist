@@ -90,6 +90,8 @@ describe('formatFecName', () => {
     expect(formatFecName('FIERRO, MARTHA ELENA,')).toBe('Martha Elena Fierro');
     expect(formatFecName('JOHN ARMENIAN')).toBe('John Armenian');
     expect(formatFecName('MADONNA')).toBe('Madonna');
+    expect(formatFecName('JOHN SMITH III')).toBe('John Smith III');
+    expect(formatFecName('SMITH, IV')).toBe('Smith, IV');
     expect(formatFecName('  SMITH,   ')).toBe('Smith');
     expect(formatFecName('')).toBe('');
   });

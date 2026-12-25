@@ -177,7 +177,7 @@ function capitalizeWord(word: string): string {
 
 /** Re-cases one whitespace-delimited token; hyphenated parts are cased separately. */
 function caseToken(token: string): string {
-  if (isInitialism(token)) return token.toUpperCase();
+  if (isInitialism(token) || /^(?:II|III|IV)[.,]*$/iu.test(token)) return token.toUpperCase();
   if (OPENERS.test(token)) {
     // A nickname without a vowel or of two letters or fewer is as likely an initialism.
     const key = letters(token);
