@@ -48,6 +48,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm static:build
+        env:
+          # One per core of this runner. Each needs about 2.5 GB of its 16.
+          STATIC_SERVERS: 4
       - name: Serve the new copy here and check it
         run: |
           (cd apps/web/static-copy && exec npx --yes "$WRANGLER" pages dev --ip 127.0.0.1 --port 8788) &
