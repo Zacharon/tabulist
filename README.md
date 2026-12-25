@@ -66,6 +66,7 @@ pnpm install          # workspace deps (lockfile committed)
 pnpm db:migrate       # apply SQL migrations (PGlite at .pglite/dev, or DATABASE_URL)
 pnpm db:seed          # load the fictional dev dataset (refuses DATABASE_URL without --allow-postgres)
 pnpm --filter @civic-ledger/web dev   # web app on http://127.0.0.1:3000
+pnpm check:changed    # while working: lint, types and unit tests for what this branch changed
 pnpm check            # lint + typecheck + test + build
 ```
 

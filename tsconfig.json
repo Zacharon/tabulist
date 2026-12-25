@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "lib": ["ES2024", "DOM"] },
-  "include": ["vitest.*.ts", "test-pg/**/*.ts"]
+  "include": ["vitest.*.ts", "test-pg/**/*.ts", "scripts/check/*.ts"]
 }
