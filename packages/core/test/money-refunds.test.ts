@@ -1,6 +1,6 @@
 import { refreshPersonCard } from '@civic-ledger/db';
 import { sql } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { industryBreakdown, shareOf } from '../src/capabilities/money';
 import { dispatch } from '../src/dispatch';
 import { useSeededDb } from './helpers';
@@ -10,6 +10,9 @@ import { useSeededDb } from './helpers';
 const db = useSeededDb();
 const REFUNDED = 'avery-ashvale';
 const ONLY_REFUNDS = 'blair-brindlemoor';
+const TIED = 'dana-dunmere';
+
+let tiedIndustry: { id: string; name: string; sector: string };
 
 const exec = (query: ReturnType<typeof sql>) => db.handle().db.execute(query);
 
@@ -24,6 +27,18 @@ async function addContribution(slug: string, committeeFecId: string, cents: numb
     join candidate_cycle_totals t on t.person_id = p.id
     join committee c on c.fec_committee_id = ${committeeFecId}
     where p.slug = ${slug}`);
+}
+
+async function addCommittee(fecId: string, name: string, industryId?: string) {
+  await exec(sql`
+    insert into committee (fec_committee_id, name, source_id, source_key, ingest_run_id, retrieved_at)
+    values (${fecId}, ${name}, 'dev-seed', ${`test:${fecId}`}, 1, now())`);
+  if (!industryId) return;
+  await exec(sql`
+    insert into committee_industry
+      (committee_id, industry_id, method, confidence, source_id, source_key, ingest_run_id, retrieved_at)
+    select id, ${industryId}, 'curated', 1, 'dev-seed', ${`test:${fecId}`}, 1, now()
+    from committee where fec_committee_id = ${fecId}`);
 }
 
 async function codedCommitteeOf(slug: string): Promise<{ fecId: string; cents: number }> {
@@ -58,6 +73,24 @@ beforeAll(async () => {
     sql`delete from committee_contribution where person_id = (select id from person where slug = ${ONLY_REFUNDS})`,
   );
   await addContribution(ONLY_REFUNDS, uncodedId, -500_000, 'test-only-refund');
+
+  // Equal nets, one name on two committees, and a committee that got back more than it gave.
+  // Added in an order that is neither the amount order nor the id order.
+  await exec(
+    sql`delete from committee_contribution where person_id = (select id from person where slug = ${TIED})`,
+  );
+  const industries = await exec(sql`select id, name, sector from industry order by id limit 1`);
+  tiedIndustry = industries.rows[0] as typeof tiedIndustry;
+  await addCommittee('C99TIE03', 'Same Name PAC (fictional)');
+  await addCommittee('C99TIE01', 'Same Name PAC (fictional)', tiedIndustry.id);
+  await addCommittee('C99TIE02', 'Other PAC (fictional)', tiedIndustry.id);
+  await addCommittee('C99TIE04', 'Refunded PAC (fictional)', tiedIndustry.id);
+  await addContribution(TIED, 'C99TIE03', 300_000, 'test-tie-3');
+  await addContribution(TIED, 'C99TIE02', 500_000, 'test-tie-2');
+  await addContribution(TIED, 'C99TIE01', 200_000, 'test-tie-1a');
+  await addContribution(TIED, 'C99TIE01', 100_000, 'test-tie-1b');
+  await addContribution(TIED, 'C99TIE04', 400_000, 'test-tie-4-gift');
+  await addContribution(TIED, 'C99TIE04', -900_000, 'test-tie-4-refund');
 
   // Negative receipts and a negative unitemized amount (both seen in 2026 FEC files).
   await exec(sql`
@@ -149,6 +182,53 @@ describe('share math with refunds', () => {
       topIndustries: [],
     });
     expect(table.rows[0]?.industryCodingCoverage).toBeNull();
+  });
+});
+
+describe('one read of the contributions for industries and top committees', () => {
+  it('orders equal nets by FEC id and keeps committees that share a name apart', async () => {
+    const { topCommittees } = await dispatch('money.summary', { slug: TIED }, db.ctx());
+    const same = { name: 'Same Name PAC (fictional)', amountCents: 300_000 };
+    expect(topCommittees).toEqual([
+      {
+        fecCommitteeId: 'C99TIE02',
+        name: 'Other PAC (fictional)',
+        amountCents: 500_000,
+        industry: tiedIndustry,
+      },
+      { fecCommitteeId: 'C99TIE01', ...same, industry: tiedIndustry },
+      { fecCommitteeId: 'C99TIE03', ...same, industry: null },
+    ]);
+  });
+
+  it('leaves a refund-heavy committee off the list but counts it in its industry', async () => {
+    const result = await dispatch('money.summary', { slug: TIED }, db.ctx());
+    expect(result.topCommittees.map((c) => c.fecCommitteeId)).not.toContain('C99TIE04');
+    expect(result.industries).toEqual([
+      {
+        industry: tiedIndustry,
+        amountCents: 300_000,
+        grossCents: 1_200_000,
+        refundsCents: -900_000,
+        share: 0.8,
+      },
+    ]);
+    expect(result.industryCoding).toMatchObject({ totalCents: 600_000, uncodedCents: 300_000 });
+  });
+
+  it('queries the contributions exactly once', async () => {
+    const handle = db.handle();
+    if (handle.kind !== 'pglite') throw new Error('The default suite runs on PGlite');
+    const query = vi.spyOn(handle.client, 'query');
+    try {
+      const result = await dispatch('money.summary', { slug: TIED }, db.ctx());
+      expect(result.industries).toHaveLength(1);
+      expect(result.topCommittees).toHaveLength(3);
+      const reads = query.mock.calls.filter(([text]) => text.includes('"committee_contribution"'));
+      expect(reads).toHaveLength(1);
+    } finally {
+      query.mockRestore();
+    }
   });
 });
 

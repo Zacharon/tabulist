@@ -145,11 +145,10 @@ export const moneySummary = defineCapability({
       return { person: personRef, cycle, availableCycles, ...emptyMoney() };
     }
 
-    const [totals, smallDollar, industries, topCommittees, outsideSpending] = await Promise.all([
+    const [totals, smallDollar, pacMoney, outsideSpending] = await Promise.all([
       loadTotals(db, who.id, cycle),
       loadSmallDollar(db, who.id, cycle),
-      loadIndustries(db, who.id, cycle),
-      loadTopCommittees(db, who.id, cycle),
+      loadPacMoney(db, who.id, cycle),
       loadOutsideSpending(db, who.id, cycle),
     ]);
     return {
@@ -158,8 +157,7 @@ export const moneySummary = defineCapability({
       availableCycles,
       totals: totals ? { ...totals, smallDollarShare: smallDollar?.share ?? null } : null,
       smallDollar,
-      ...industries,
-      topCommittees,
+      ...pacMoney,
       outsideSpending,
     };
   },
@@ -295,56 +293,71 @@ export function industryBreakdown(rows: readonly IndustryAmounts[]) {
   };
 }
 
-async function loadIndustries(db: Db, personId: number, cycle: number) {
-  const rows = await db
+/**
+ * PAC money by industry and the largest net givers, from one read of the contributions.
+ * Contributions are summed per committee before the joins, so names and industries are looked
+ * up once per committee instead of once per contribution.
+ */
+async function loadPacMoney(db: Db, personId: number, cycle: number) {
+  const given = db
     .select({
-      id: industry.id,
-      name: industry.name,
-      sector: industry.sector,
-      netCents: sumCents,
-      grossCents,
+      committeeId: committeeContribution.committeeId,
+      netCents: sumCents.as('net_cents'),
+      grossCents: grossCents.as('gross_cents'),
     })
     .from(committeeContribution)
-    .leftJoin(
-      committeeIndustry,
-      eq(committeeIndustry.committeeId, committeeContribution.committeeId),
-    )
-    .leftJoin(industry, eq(industry.id, committeeIndustry.industryId))
     .where(
       and(eq(committeeContribution.personId, personId), eq(committeeContribution.cycle, cycle)),
     )
-    .groupBy(industry.id, industry.name, industry.sector);
-  return industryBreakdown(rows);
-}
-
-async function loadTopCommittees(db: Db, personId: number, cycle: number) {
+    .groupBy(committeeContribution.committeeId)
+    .as('given');
   const rows = await db
     .select({
       fecCommitteeId: committee.fecCommitteeId,
       name: committee.name,
-      amountCents: sumCents,
-      industryId: industry.id,
-      industryName: industry.name,
-      industrySector: industry.sector,
+      netCents: given.netCents,
+      grossCents: given.grossCents,
+      industry: { id: industry.id, name: industry.name, sector: industry.sector },
     })
-    .from(committeeContribution)
-    .innerJoin(committee, eq(committee.id, committeeContribution.committeeId))
-    .leftJoin(committeeIndustry, eq(committeeIndustry.committeeId, committee.id))
-    .leftJoin(industry, eq(industry.id, committeeIndustry.industryId))
-    .where(
-      and(eq(committeeContribution.personId, personId), eq(committeeContribution.cycle, cycle)),
-    )
-    .groupBy(committee.fecCommitteeId, committee.name, industry.id, industry.name, industry.sector)
-    .having(sql`sum(${committeeContribution.amountCents}) > 0`)
-    .orderBy(desc(sumCents), committee.fecCommitteeId)
-    .limit(TOP_COMMITTEES);
-  return rows.map((r) => ({
-    fecCommitteeId: r.fecCommitteeId,
-    name: r.name,
-    amountCents: r.amountCents,
-    industry:
-      r.industryId === null || r.industryName === null || r.industrySector === null
-        ? null
-        : { id: r.industryId, name: r.industryName, sector: r.industrySector },
-  }));
+    .from(given)
+    .innerJoin(committee, eq(committee.id, given.committeeId))
+    .leftJoin(committeeIndustry, eq(committeeIndustry.committeeId, given.committeeId))
+    .leftJoin(industry, eq(industry.id, committeeIndustry.industryId));
+  return { ...industryBreakdown(sumByIndustry(rows)), topCommittees: largestGivers(rows) };
+}
+
+interface CommitteeAmounts {
+  fecCommitteeId: string;
+  name: string;
+  netCents: number;
+  grossCents: number;
+  /** null = not coded. */
+  industry: z.infer<typeof IndustryRefSchema> | null;
+}
+
+/** Every committee counts here, also those with a zero or negative net. */
+function sumByIndustry(rows: readonly CommitteeAmounts[]): IndustryAmounts[] {
+  const groups = new Map<string | null, IndustryAmounts>();
+  for (const row of rows) {
+    const { id, name, sector } = row.industry ?? { id: null, name: null, sector: null };
+    const group = groups.get(id) ?? { id, name, sector, netCents: 0, grossCents: 0 };
+    group.netCents += row.netCents;
+    group.grossCents += row.grossCents;
+    groups.set(id, group);
+  }
+  return [...groups.values()];
+}
+
+/** Largest net first; equal amounts by FEC committee id, because committee names repeat. */
+function largestGivers(rows: readonly CommitteeAmounts[]) {
+  return rows
+    .filter((r) => r.netCents > 0)
+    .sort((a, b) => b.netCents - a.netCents || (a.fecCommitteeId < b.fecCommitteeId ? -1 : 1))
+    .slice(0, TOP_COMMITTEES)
+    .map((r) => ({
+      fecCommitteeId: r.fecCommitteeId,
+      name: r.name,
+      amountCents: r.netCents,
+      industry: r.industry,
+    }));
 }
