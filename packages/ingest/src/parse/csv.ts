@@ -1,13 +1,13 @@
-import type { Readable, Transform } from 'node:stream';
+import { pipeline, type Readable, type Transform } from 'node:stream';
 import { parse } from 'csv-parse';
 
 /**
- * `input.pipe(parser)` that also passes on a read error (a damaged zip, a failing disk). `pipe`
- * alone does not, so nothing would catch it and the process would exit.
+ * `input.pipe(parser)` for both directions: a read error (a damaged zip, a failing disk) reaches
+ * the reader of the rows instead of ending the process, and stopping early closes `input`.
  */
 function pipeInto<T extends Transform>(input: Readable, parser: T): T {
-  input.on('error', (error) => parser.destroy(error));
-  return input.pipe(parser);
+  pipeline(input, parser, () => {});
+  return parser;
 }
 
 /**

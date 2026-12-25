@@ -1,10 +1,13 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DbHandle } from '@civic-ledger/db';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawSnapshot } from '../src/adapter';
 import { ADAPTERS } from '../src/adapters/registry';
+import { fecPipeRows } from '../src/parse/csv';
 import { zipEntry } from '../src/parse/zip';
 import type { HttpDeps } from '../src/runtime/http';
 import { runIngest } from '../src/runtime/run';
@@ -85,6 +88,24 @@ describe('streaming FEC parse (H3-05)', () => {
     expect(kinds.indexOf('stats:pas2')).toBeGreaterThanOrEqual(0);
     expect(afterPas2).toBeGreaterThan(0);
   });
+});
+
+it('closes the zip file when a bad row stops the reading, and keeps the reason', async () => {
+  const path = join(await mkdtemp(join(tmpdir(), 'civic-bounded-')), 'long.zip');
+  // Random, so it stays longer than one 64 KiB read once compressed.
+  await writeZip(path, 'long.txt', `${randomBytes(200_000).toString('hex')}\n`.repeat(2));
+  const close = vi.spyOn(fs, 'close');
+  try {
+    const read = async () => {
+      for await (const stream of zipEntry(path, 'long.txt', { maxBytes: 10_000_000 })) {
+        for await (const _ of fecPipeRows(stream, 3));
+      }
+    };
+    await expect(read()).rejects.toThrow(/expected 3 columns, got 1/);
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  } finally {
+    close.mockRestore();
+  }
 });
 
 describe('byte caps (H3-05)', () => {

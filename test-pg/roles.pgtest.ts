@@ -60,8 +60,11 @@ beforeAll(async () => {
   ingestUrl = urlFor(admin, db.database.name, { name: LOADER, password: 'loader-pw' });
 });
 afterAll(async () => {
-  await db?.cleanup();
-  await exec(inject('pgAdminUrl'), `drop role if exists ${WEB}, ${LOADER}`);
+  try {
+    await db?.cleanup();
+  } finally {
+    await exec(inject('pgAdminUrl'), `drop role if exists ${WEB}, ${LOADER}`);
+  }
 });
 
 describe('read-only role (web and MCP)', () => {
