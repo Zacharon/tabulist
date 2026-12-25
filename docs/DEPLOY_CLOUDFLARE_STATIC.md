@@ -34,8 +34,8 @@ pnpm exec tsx scripts/static/build.ts
 cd apps/web/static-copy && npx wrangler@4.176.0 pages dev
 ```
 
-`STATIC_SERVERS` sets how many copies of the app render at once (default 2, about 1 GB of memory
-each). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only. `STATIC_RESUME=1` keeps what
+`STATIC_SERVERS` sets how many copies of the app render at once (default one per processor core, or
+fewer when memory is short; each needs about 2.5 GB at the start). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only. `STATIC_RESUME=1` keeps what
 an interrupted export already saved. `NEXT_PUBLIC_SITE_URL` changes the address printed on the
 Connect page and in the agent card.
 
