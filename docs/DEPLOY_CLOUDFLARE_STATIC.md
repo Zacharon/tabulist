@@ -49,6 +49,7 @@ Connect page and in the agent card.
 | `/api/v1/*`, `/mcp`, `/a2a` | `static-copy/connector`, from the files in `/data/v1/` |
 | `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
 | Portraits | Saved files |
+| Browser code | `/_static/chunks/*` is named after its content and kept by browsers for a year; the other `/_static/` files are checked on every visit |
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
 | Profile votes by policy area, Congress and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
@@ -56,6 +57,10 @@ Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/a
 `/a2a` once they are open.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
 account shares. Everything else is a plain file.
+
+State and local reads one saved list from `/data/v1/local/` for its first view, for one state and
+kind, and for officeholders everywhere (`static-copy/directory.ts`). Any other filter loads the
+whole search engine and its records, about 2.7 MB.
 
 ## File limit
 

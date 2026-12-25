@@ -3,10 +3,42 @@
  * server imports pointed at apps/web/static-copy/shims.
  */
 import { join } from 'node:path';
-import { build } from 'esbuild';
+import { build, type Plugin } from 'esbuild';
 import { root, webDir } from '../site/bundle';
 
 const staticDir = join(webDir, 'static-copy');
+
+/**
+ * Leaves out zod's translations of its error messages, about 260 KB that `import { z }` pulls in
+ * as `z.locales`. Nothing here reads that, and zod imports English on its own. If zod reaches the
+ * output and the translations were not left out (an upgrade may move the file), the build fails.
+ * A bundle without zod has nothing to leave out and passes. Today every bundle has it, even the
+ * worker with the API closed.
+ */
+export function englishOnlyZod(list = /[\\/]zod[\\/]v4[\\/]locales[\\/]index\.js$/): Plugin {
+  return {
+    name: 'english-only-zod',
+    setup(b) {
+      b.initialOptions.metafile = true;
+      let emptied = false;
+      b.onLoad({ filter: list }, () => {
+        emptied = true;
+        return { contents: 'export {};' };
+      });
+      b.onEnd(({ metafile }) => {
+        const zod = Object.values(metafile?.outputs ?? {})
+          .flatMap((output) => Object.entries(output.inputs))
+          .filter(([path, { bytesInOutput }]) => bytesInOutput > 0 && /[\\/]zod[\\/]/.test(path))
+          .map(([path]) => path);
+        const translated = zod.filter((path) => /[\\/]locales[\\/](?!(en|index)\.js$)/.test(path));
+        if (translated.length > 0 || (zod.length > 0 && !emptied))
+          throw new Error(
+            `zod's translations are not left out of the bundle (${translated.length} found). Point englishOnlyZod in scripts/static/client-bundle.ts at zod's list of locales.`,
+          );
+      });
+    },
+  };
+}
 
 export async function bundleClient(outdir: string): Promise<void> {
   const shim = (name: string) => join(staticDir, 'shims', name);
@@ -17,6 +49,9 @@ export async function bundleClient(outdir: string): Promise<void> {
     outdir,
     bundle: true,
     splitting: true,
+    // Named after their content, so build.ts lets browsers keep this folder for a year. The entry
+    // files keep fixed names and must stay outside it.
+    chunkNames: 'chunks/[name]-[hash]',
     format: 'esm',
     minify: true,
     jsx: 'automatic',
@@ -43,6 +78,7 @@ export async function bundleClient(outdir: string): Promise<void> {
       'node:zlib': shim('zlib.ts'),
     },
     plugins: [
+      englishOnlyZod(),
       {
         name: 'static-stubs',
         setup(b) {
@@ -78,5 +114,6 @@ export async function bundleWorker(
     target: 'es2024',
     define: { VARIANTS: JSON.stringify(variants), PUBLIC_API: String(publicApi) },
     alias: { '@civic-ledger/core': join(staticDir, 'shims', 'core.ts') },
+    plugins: [englishOnlyZod()],
   });
 }
