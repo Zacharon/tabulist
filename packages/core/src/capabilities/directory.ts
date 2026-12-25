@@ -273,7 +273,6 @@ function load() {
     }
   }
   for (const [state, archive] of Object.entries(filingEditions)) {
-    if (state === 'payments') continue;
     const entries = z
       .array(
         z.object({
@@ -446,11 +445,7 @@ export const directoryList = defineCapability({
       filingPortals: demo ? [] : publishers.filter((p) => !input.state || input.state === p.state),
       filingCounts: demo
         ? {}
-        : Object.fromEntries(
-            Object.entries(filingEditions)
-              .filter(([k]) => k !== 'payments')
-              .map(([k, v]) => [k, v.count]),
-          ),
+        : Object.fromEntries(Object.entries(filingEditions).map(([k, v]) => [k, v.count])),
       retrieved: edition.retrieved,
       total: matches.length,
       states: data?.states ?? [],

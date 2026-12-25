@@ -1,11 +1,13 @@
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it, vi } from 'vitest';
+import coloradoPayments from '../src/capabilities/colorado-payments.json';
 import {
   directoryPhoto,
   directoryPhotoCoverage,
   directoryPhotoSource,
 } from '../src/capabilities/directory-photos';
 import edition from '../src/capabilities/directory-photos.json';
+import filingEditions from '../src/capabilities/filing-editions.json';
 import { dispatch } from '../src/dispatch';
 import { useSeededDb } from './helpers';
 
@@ -93,6 +95,8 @@ describe('directory.list • December public edition', () => {
     expect(co.total).toBe(1);
     expect(co.items[0]?.publisherId).toBe('20265052176');
     expect(all.filingCounts.CO).toBe(1784);
+    // One Colorado review writes both files, so they carry the same retrieval date.
+    expect(coloradoPayments.retrieved).toBe(filingEditions.CO.retrieved);
     expect(Object.keys(all.filingCounts).sort()).toEqual(
       all.filingPortals.map((p) => p.state).sort(),
     );
