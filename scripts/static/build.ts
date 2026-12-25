@@ -22,6 +22,7 @@ import { districtId, placeHref } from '../../apps/web/src/lib/finder/places';
 import { raceHref } from '../../apps/web/src/lib/races';
 import { PUBLIC_API, SITE_URL } from '../../apps/web/src/lib/site';
 import { STATE_NAMES } from '../../apps/web/src/lib/states';
+import { createReadMemo } from '../../apps/web/src/server/read-memo';
 import { agentCard } from '../../apps/web/static-copy/connector/a2a';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import { variantKey } from '../../apps/web/static-copy/variant-key.js';
@@ -60,7 +61,8 @@ const handle = createDb({
   kind: 'pglite',
   archive: join(webDir, 'bundle-db.tar.gz'),
 });
-const ctx = { db: handle.db };
+// The archive does not change, so loads shared by many records run once.
+const ctx = { db: handle.db, memo: createReadMemo() };
 const rows: CapabilityOutput<'explore.table'>['rows'] = [];
 let scorecardColumns: CapabilityOutput<'explore.table'>['scorecardColumns'] = [];
 for (let offset = 0; ; offset += 100) {

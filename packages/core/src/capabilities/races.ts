@@ -10,10 +10,16 @@ import {
 import { and, desc, eq, exists, gte, inArray, lt, max, or, type SQL, sql } from 'drizzle-orm';
 import { type AnyPgColumn, alias, type PgTable } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
-import { defineCapability } from '../capability';
+import { type CapabilityContext, defineCapability } from '../capability';
 import { notFound } from '../errors';
 import { fecCandidateUrl, INCUMBENCY_LABELS, partyName, STATUS_LABELS } from '../races/fec-codes';
-import { HouseResultSchema, loadHouseWinners, WinnerSchema } from '../races/members-elect';
+import {
+  type HouseResult,
+  HouseResultSchema,
+  loadHouseWinners,
+  type Winner,
+  WinnerSchema,
+} from '../races/members-elect';
 import { formatFecName } from '../races/name';
 import { REGISTRATION_NOTICE } from '../races/notice';
 import { type FiledRow, placeRow, SINGLE_SEAT_STATES } from '../races/placement';
@@ -222,6 +228,47 @@ async function loadIncumbents(
 const filed = (r: { office: string; state: string; district: number | null }): FiledRow => r;
 
 /**
+ * The loads behind every race answer that do not depend on the member or seat asked about. With
+ * `ctx.memo` (a frozen database) each runs once and is shared; without it each call reads the
+ * database. A key names what its load depends on besides the current date, never a member. Results may be
+ * shared, so callers must not change them: the types say read-only.
+ */
+function raceLookups({ db, today, memo }: CapabilityContext) {
+  const once = <T>(name: string, on: unknown[], load: () => Promise<T>): Promise<T> =>
+    memo ? memo.run(`races:${name}:${JSON.stringify(on)}`, load) : load();
+  // JSON writes an unset `today` as null, which no set value can be.
+  return {
+    cycle: (requested: number | undefined): Promise<number> =>
+      requested === undefined
+        ? once('cycle', [], () => resolveCycle(db, undefined))
+        : resolveCycle(db, requested),
+    existingSeats: (cycle: number): Promise<ReadonlySet<string>> =>
+      once('seats', [cycle], () => loadExistingSeats(db, cycle)),
+    incumbents: (
+      cycle: number,
+      { chamber, state }: { chamber?: Chamber; state?: string },
+    ): Promise<readonly Readonly<Incumbent>[]> =>
+      // One shared list for every filter: a list per state and chamber would crowd out other reads.
+      memo
+        ? once('incumbents', [cycle, today], () => loadIncumbents(db, cycle, {}, today)).then(
+            (all) =>
+              all.filter(
+                (i) => (!chamber || i.chamber === chamber) && (!state || i.state === state),
+              ),
+          )
+        : loadIncumbents(db, cycle, { chamber, state }, today),
+    sources: (cycle: number): Promise<Readonly<RaceSources>> =>
+      once('sources', [cycle], () => sourcesFor(db, cycle)),
+    houseWinners: (
+      cycle: number,
+    ): Promise<{
+      readonly winners: ReadonlyMap<string, Readonly<Winner>>;
+      readonly result: Readonly<HouseResult> | null;
+    }> => once('house', [cycle, today], () => loadHouseWinners(db, cycle, today)),
+  };
+}
+
+/**
  * Seats a member is in for `cycle`: registered there (a candidate row matched to the
  * person) or sitting there with the seat up. Used by profiles to link to their race.
  */
@@ -229,8 +276,8 @@ async function seatsOfPerson(
   db: Db,
   slug: string,
   cycle: number,
-  existing: Set<string>,
-  today: string | undefined,
+  existing: ReadonlySet<string>,
+  lookups: ReturnType<typeof raceLookups>,
 ) {
   const [who] = await db.select({ id: person.id }).from(person).where(eq(person.slug, slug));
   if (!who) throw notFound(`No person with slug "${slug}"`);
@@ -249,7 +296,7 @@ async function seatsOfPerson(
           eq(candidate.personId, who.id),
         ),
       ),
-    loadIncumbents(db, cycle, {}, today),
+    lookups.incumbents(cycle, {}),
   ]);
   const keys = new Set<string>();
   const states = new Set<string>();
@@ -395,12 +442,14 @@ export const racesList = defineCapability({
   summary: `Seats in an election cycle with FEC registration counts and the member whose term is up, by state and chamber. Ordered by seat, never by money. ${REGISTRATION_NOTICE}`,
   input: RacesListInput,
   output: RacesListOutput,
-  async handler({ db, today }, input) {
-    const cycle = await resolveCycle(db, input.cycle);
+  async handler(ctx, input) {
+    const { db } = ctx;
+    const lookups = raceLookups(ctx);
+    const cycle = await lookups.cycle(input.cycle);
     const officeFilter = input.chamber ? officeCode(input.chamber) : undefined;
-    const existing = await loadExistingSeats(db, cycle);
+    const existing = await lookups.existingSeats(cycle);
     const mine = input.person
-      ? await seatsOfPerson(db, input.person, cycle, existing, today)
+      ? await seatsOfPerson(db, input.person, cycle, existing, lookups)
       : null;
     const [counts, incumbents, sources, house] = await Promise.all([
       db
@@ -436,9 +485,9 @@ export const racesList = defineCapability({
           ),
         )
         .groupBy(candidate.office, candidate.state, candidate.district),
-      loadIncumbents(db, cycle, { chamber: input.chamber, state: input.state }, today),
-      sourcesFor(db, cycle),
-      loadHouseWinners(db, cycle, today),
+      lookups.incumbents(cycle, { chamber: input.chamber, state: input.state }),
+      lookups.sources(cycle),
+      lookups.houseWinners(cycle),
     ]);
 
     const seats = new Map<
@@ -705,12 +754,14 @@ export const racesGet = defineCapability({
   summary: `One seat in an election cycle: every FEC-registered candidate with money as filed and outside support / oppose. Alphabetical unless the caller asks for receipts. ${REGISTRATION_NOTICE}`,
   input: RacesGetInput,
   output: RacesGetOutput,
-  async handler({ db, today }, input) {
+  async handler(ctx, input) {
+    const { db } = ctx;
+    const lookups = raceLookups(ctx);
     const seat = parseSeatKey(input.seat);
     if (!seat) throw notFound(`No seat "${input.seat}"`);
-    const cycle = await resolveCycle(db, input.cycle);
+    const cycle = await lookups.cycle(input.cycle);
     const code = officeCode(seat.chamber);
-    const existing = await loadExistingSeats(db, cycle);
+    const existing = await lookups.existingSeats(cycle);
     const key = seatKey(seat);
 
     // Rows filed in a single-seat state belong to its at-large seat whatever district was
@@ -764,9 +815,9 @@ export const racesGet = defineCapability({
             districtMatch,
           ),
         ),
-      loadIncumbents(db, cycle, { chamber: seat.chamber, state: seat.state }, today),
-      sourcesFor(db, cycle),
-      loadHouseWinners(db, cycle, today),
+      lookups.incumbents(cycle, { chamber: seat.chamber, state: seat.state }),
+      lookups.sources(cycle),
+      lookups.houseWinners(cycle),
     ]);
     const seatIncumbents = incumbents.filter(
       (i) => seat.chamber === 'senate' || i.district === seat.district,
