@@ -504,8 +504,11 @@ page.
 While working, `pnpm check:changed` lints the files this branch changed, typechecks the folders
 they reach and runs the tests that import them, start programs or read a changed file by name. It
 runs the whole suite when a change could reach tests another way, such as a migration, data,
-a fixture or a dependency. `--list` shows the plan, `--base HEAD` looks only at uncommitted
-work. It does not build and does not replace the checks below.
+a fixture, a dependency or a kind of file it does not know. Changes that the Python tests in
+`scripts/finance` read run those too. It ends with a list of what it did not run, such as the
+build and the Postgres and browser tests. `--list` shows the plan, `--base HEAD` looks only at
+uncommitted work. It checks the files in the folder, not a commit, so it is no proof for a push
+and does not replace the checks below.
 
 `pnpm check` (lint, typecheck, tests, build) and `pnpm test:pg` (the same behaviour on
 real Postgres 17: `embedded-postgres` locally, a `postgres:17` service in CI; set

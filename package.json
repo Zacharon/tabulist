@@ -18,7 +18,7 @@
     "test:pg": "vitest run --config vitest.pg.config.ts",
     "build": "pnpm -r --if-present build",
     "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
-    "check:changed": "tsx scripts/check/changed.ts",
+    "check:changed": "tsx scripts/check/cli.ts",
     "db:generate": "pnpm --filter @civic-ledger/db exec drizzle-kit generate",
     "db:migrate": "tsx packages/db/src/cli/migrate.ts",
     "db:seed": "tsx packages/db/src/cli/seed.ts",

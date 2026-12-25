@@ -18,6 +18,9 @@ const files: Record<string, string> = {
   'packages/db/migrations/0001.sql': '',
   'scripts/static/head.ts': '',
   'docs/API.md': '',
+  'biome.json': '',
+  'scripts/finance/national.py': "open('packages/core/src/capabilities/offices.json')",
+  'packages/core/src/capabilities/offices.json': '',
   'vitest.config.ts': '',
 };
 const workspace = {
@@ -28,7 +31,9 @@ const workspace = {
     'packages/ingest': ['packages/core', 'packages/db'],
   },
   tests: Object.keys(files).filter((file) => file.endsWith('.test.ts')),
-  read: (file: string) => files[file] ?? null,
+  python: ['scripts/finance/national.py'],
+  exists: (file: string) => file in files,
+  read: (file: string) => files[file] ?? '',
 };
 const plan = (...changed: string[]) => planChecks(changed, workspace);
 const startsProgram = 'packages/ingest/test/pipeline.test.ts';
@@ -40,7 +45,9 @@ describe('planChecks', () => {
       lint: ['apps/web/src/lib/format.ts', 'apps/web/app/globals.css'],
       typecheck: ['.', 'apps/web'],
       tests: ['apps/web/src/lib/format.ts', startsProgram, readsCss],
+      python: false,
       why: '',
+      uncovered: [],
     });
   });
 
@@ -56,13 +63,6 @@ describe('planChecks', () => {
     expect(plan('apps/web/src/lib/finder/mount.ts').tests).toContain(
       'apps/web/test/address.test.ts',
     );
-  });
-
-  it('typechecks everything when only the lockfile changes', () => {
-    expect(plan('pnpm-lock.yaml')).toMatchObject({
-      typecheck: ['.', ...Object.keys(workspace.folders)],
-      tests: 'all',
-    });
   });
 
   it('typechecks every folder that uses a changed package', () => {
@@ -83,7 +83,35 @@ describe('planChecks', () => {
   });
 
   it('runs nothing for documents no test names', () => {
-    expect(plan('docs/API.md')).toEqual({ lint: [], typecheck: [], tests: [], why: '' });
+    expect(plan('docs/API.md')).toEqual({
+      lint: [],
+      typecheck: [],
+      tests: [],
+      python: false,
+      why: '',
+      uncovered: ['docs/API.md'],
+    });
+  });
+
+  it('lints pages, pictures and workflows too', () => {
+    const others = [
+      'apps/web/public/lookup.html',
+      'apps/web/app/icon.svg',
+      '.github/workflows/ci.yml',
+    ];
+    expect(planChecks(others, { ...workspace, exists: () => true })).toMatchObject({
+      lint: others,
+      why: '',
+    });
+  });
+
+  it('lints the whole repo, and nothing more, when the lint rules change', () => {
+    expect(plan('biome.json')).toMatchObject({ lint: ['.'], typecheck: [], tests: [] });
+  });
+
+  it('runs the Python tests for their own files and for records they read', () => {
+    expect(plan('scripts/finance/national.py')).toMatchObject({ python: true, uncovered: [] });
+    expect(plan('packages/core/src/capabilities/offices.json').python).toBe(true);
   });
 
   it.each([
@@ -91,10 +119,16 @@ describe('planChecks', () => {
     ['the test settings', 'vitest.config.ts'],
     ['a fixture', 'packages/ingest/test/fixtures/photo.jpg'],
     ['a dependency', 'packages/core/package.json'],
+    ['the lockfile', 'pnpm-lock.yaml'],
     ['a deleted JavaScript module', 'apps/web/gone.mjs'],
     ['a kind of file it does not know', 'packages/core/src/rules.toml'],
-  ])('runs every test for %s', (_what, file) => {
-    expect(plan('apps/web/app/page.tsx', file)).toMatchObject({ tests: 'all' });
+  ])('runs everything for %s', (_what, file) => {
+    expect(plan('apps/web/app/page.tsx', file)).toMatchObject({
+      lint: ['.'],
+      typecheck: ['.', ...Object.keys(workspace.folders)],
+      tests: 'all',
+      python: true,
+    });
     expect(plan('apps/web/app/page.tsx', file).why).toContain(file);
   });
 });
