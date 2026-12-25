@@ -8,6 +8,13 @@ import { downloadToFile, hashFile } from './download';
 import type { HttpDeps } from './http';
 
 const DOWNLOAD_CONCURRENCY = 3;
+/**
+ * From this many files on, per-file download lines go to `debug` and `info` gets progress and
+ * a summary. Smaller sets keep one `info` line per file: a CI log may be the only lasting
+ * record of those hashes.
+ */
+const LARGE_FILE_SET = 100;
+const PROGRESS_EVERY_FILES = 250;
 export const MANIFEST_FILE = 'manifest.json';
 /**
  * Version of the app-owned manifest format (H3-08). v1 = { schema_version, source,
@@ -100,6 +107,9 @@ export async function stageSnapshot(
   const directory = join(sourceRoot, STAGING_DIR, `${runId}-${randomBytes(4).toString('hex')}`);
   const cachePath = join(sourceRoot, 'http-cache.json');
   const cacheBodyDir = join(sourceRoot, HTTP_CACHE_DIR);
+  const total = plan.requests.length;
+  const largeSet = total >= LARGE_FILE_SET;
+  const done = { files: 0, bytes: 0, notModified: 0 };
   await mkdir(directory, { recursive: true });
   try {
     const limit = pLimit(plan.concurrency ?? DOWNLOAD_CONCURRENCY);
@@ -112,7 +122,13 @@ export async function stageSnapshot(
         limit(async (): Promise<SnapshotFile> => {
           if (failure) throw failure.error;
           try {
-            return await fetchOne(request);
+            const file = await fetchOne(request);
+            done.files += 1;
+            done.bytes += file.bytes;
+            if (largeSet && done.files % PROGRESS_EVERY_FILES === 0 && done.files < total) {
+              ctx.logger?.info({ ...done, total }, 'download progress');
+            }
+            return file;
           } catch (error) {
             failure ??= { error };
             throw error;
@@ -120,6 +136,9 @@ export async function stageSnapshot(
         }),
       ),
     );
+    if (largeSet) {
+      ctx.logger?.info({ ...done, total }, failure ? 'download stopped' : 'download complete');
+    }
     if (failure) throw failure.error;
     const files = settled.map((r) => (r as PromiseFulfilledResult<SnapshotFile>).value);
     const snapshot: RawSnapshot = {
@@ -160,6 +179,7 @@ export async function stageSnapshot(
         headers: request.headers,
         signal: ctx.signal,
         logger: ctx.logger,
+        fileLogLevel: largeSet ? 'debug' : 'info',
         gitBlob: request.gitBlob,
         maxBytes:
           request.maxBytes === undefined
@@ -168,6 +188,7 @@ export async function stageSnapshot(
       },
       http,
     );
+    if (file.notModified) done.notModified += 1;
     return { fileName: request.fileName, sha256: file.sha256, bytes: file.bytes };
   }
 }
