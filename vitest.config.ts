@@ -9,12 +9,11 @@ export default defineConfig({
     // worker per core those children starved (a 36 s file took 212 s). Half the cores.
     maxWorkers: '50%',
     // Files share their worker, so the packages load once per worker instead of once per file:
-    // about half the CPU of the whole suite. A file must therefore leave no global state behind.
-    // Vitest undoes spies and stubs; restore the working directory and timers yourself, and call
-    // `vi.resetModules()` before testing something a module does only once.
+    // about half the CPU of the whole suite. vitest.setup.ts and Vitest clean up between files.
+    // A module's own state stays, so call `vi.resetModules()` before testing something it does
+    // only once, and put back anything you change on `process.env` or `globalThis` directly.
     isolate: false,
-    unstubEnvs: true,
-    unstubGlobals: true,
+    setupFiles: ['./vitest.setup.ts'],
     testTimeout: 30_000,
     hookTimeout: 60_000,
   },
