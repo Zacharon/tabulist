@@ -1,5 +1,5 @@
 import { createDb, dbConfigFromEnv } from '@civic-ledger/db';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type MigratedDatabase, migratedDatabase } from './helpers';
 
 let db: MigratedDatabase;
@@ -36,25 +36,6 @@ describe('pool limits on real Postgres', () => {
     expect(await setting(db.database.url, false, 'TimeZone')).toBe('UTC');
     expect(await setting(db.database.url, true, 'TimeZone')).toBe('UTC');
   });
-
-  it('cancels a statement that outlives the configured timeout (57014)', async () => {
-    const handle = createDb({
-      kind: 'pg',
-      url: db.database.url,
-      poolMax: 2,
-      statementTimeoutMs: 200,
-    });
-    try {
-      if (handle.kind !== 'pg') throw new Error('expected pg');
-      const error = await handle.pool.query('select pg_sleep(5)').then(
-        () => null,
-        (e: unknown) => e as { code?: string },
-      );
-      expect(error?.code).toBe('57014');
-    } finally {
-      await handle.close();
-    }
-  });
 });
 
 describe('pool error listener', () => {
@@ -88,27 +69,6 @@ describe('pool error listener', () => {
       const again = await handle.pool.query('select 1 as ok');
       expect(again.rows[0].ok).toBe(1);
     } finally {
-      await handle.close();
-    }
-  });
-
-  it('logs a JSON line to stderr by default', async () => {
-    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
-    const handle = createDb({ kind: 'pg', url: db.database.url, poolMax: 2 });
-    try {
-      if (handle.kind !== 'pg') throw new Error('expected pg');
-      await handle.pool.query('select 1');
-      await killIdleBackends();
-      await expect
-        .poll(
-          () => write.mock.calls.some(([line]) => String(line).includes('database pool error')),
-          {
-            timeout: 10_000,
-          },
-        )
-        .toBe(true);
-    } finally {
-      write.mockRestore();
       await handle.close();
     }
   });

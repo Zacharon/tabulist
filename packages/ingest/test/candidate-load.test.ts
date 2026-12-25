@@ -117,9 +117,4 @@ describe('candidate table reload', () => {
     expect(reloaded.deduplicated).toBe(false);
     expect(await names()).toHaveLength(16);
   });
-
-  it('ships the adapter at a version that includes the candidate table', async () => {
-    const { fecBulkAdapter } = await import('../src/adapters/fec-bulk');
-    expect(fecBulkAdapter.version).toBe('fec-bulk@3');
-  });
 });

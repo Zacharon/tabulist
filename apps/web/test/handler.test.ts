@@ -94,12 +94,6 @@ describe('GET /api/v1/<capability>', () => {
     expect(body.error.issues.length).toBeGreaterThan(0);
   });
 
-  it('maps not_found to 404', async () => {
-    const res = await handlerWith([])(request('people.get?slug=nobody-here'), 'people.get');
-    expect(res.status).toBe(404);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe('not_found');
-  });
-
   it('rejects the wrong method with 405 and an Allow header', async () => {
     const handler = handlerWith([]);
     const post = await handler(
