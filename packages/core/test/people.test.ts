@@ -1,6 +1,7 @@
 import { candidacy, person } from '@civic-ledger/db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { contactsOf } from '../src/capabilities/contact';
 import { dispatch } from '../src/dispatch';
 import { expectCapabilityError, useSeededDb } from './helpers';
 
@@ -49,6 +50,30 @@ describe('people.get@1', () => {
     expect(result.candidacies.some((c) => c.outcome === 'won')).toBe(true);
     expect(result.platform.length).toBeGreaterThan(0);
     expect(result.platform[0]?.provenance.sourceKey).toMatch(/^platform:/);
+  });
+
+  it('looks up contact details only for a member who serves now', async () => {
+    const handle = db.handle();
+    if (handle.kind !== 'pglite') throw new Error('Expected PGlite');
+    const query = vi.spyOn(handle.client, 'query');
+    const get = async (slug: string) => {
+      query.mockClear();
+      const { card, contact } = await dispatch('people.get', { slug }, db.ctx());
+      return { isCurrent: card.isCurrent, contact, queries: query.mock.calls.length };
+    };
+    try {
+      const { items } = await dispatch('people.search', { limit: 100 }, db.ctx());
+      const serving = await get('avery-ashvale');
+      const former = await get(items.find((p) => !p.isCurrent)?.slug ?? '');
+      expect(serving.isCurrent).toBe(true);
+      expect(serving.contact).toEqual(
+        (await contactsOf(handle.db, ['avery-ashvale'])).get('avery-ashvale'),
+      );
+      expect(serving.contact?.phone).toMatch(/^202-555-01\d\d$/);
+      expect(former).toEqual({ isCurrent: false, contact: null, queries: serving.queries - 1 });
+    } finally {
+      query.mockRestore();
+    }
   });
 
   it('returns not_found for an unknown slug', async () => {
