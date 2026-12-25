@@ -48,7 +48,8 @@ Both builds:
   Challenge), which stops these requests at the edge before the proxy runs.
 - **Reuse reads and pages.** Pages render per request, so a bundled-data build keeps each
   capability result in memory for the life of the server process (`src/server/read-memo.ts`,
-  500 entries, keyed by capability, input and UTC date; a failed read is not kept) and lets
+  500 entries, keyed by capability, input and UTC date; a failed read is not kept). The lookups
+  every race answer repeats share the same memo (DECISIONS A126). It also lets
   Vercel's CDN reuse a full page load for an hour (a `Vercel-CDN-Cache-Control` route header
   that `next.config.ts` adds from `src/server/cdn-cache.ts`; not `/api/*`, `/_next/*`, directory photos,
   portraits, client-navigation requests, requests with cookies or credentials, or private
