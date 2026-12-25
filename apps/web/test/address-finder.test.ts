@@ -71,13 +71,16 @@ describe('a name in the address box', () => {
 });
 
 describe('the masthead search', () => {
-  /** Whether the form would be sent to `/search?q=…`, and what the page says when it is not. */
+  /** What a search does: opens a page, sends the form to `/search?q=…`, or says something. */
   function send(typed: string) {
     let submit = (_: { preventDefault(): void }) => {};
     let sent = true;
     const said: string[] = [];
+    const opened: string[] = [];
+    const clicks: (() => void)[] = [];
     const element = () => ({
       append() {},
+      addEventListener: (_: string, click: () => void) => clicks.push(click),
       set textContent(text: string) {
         said.push(text);
       },
@@ -94,13 +97,13 @@ describe('the masthead search', () => {
         submit = listener;
       },
     };
-    mountSiteSearch(form as unknown as HTMLFormElement, () => {});
+    mountSiteSearch(form as unknown as HTMLFormElement, (href) => opened.push(href));
     submit({
       preventDefault: () => {
         sent = false;
       },
     });
-    return { sent, said };
+    return { sent, said, opened, clicks };
   }
 
   it.each([
@@ -109,10 +112,6 @@ describe('the masthead search', () => {
     'Apt 4 12 Broadway',
     'Flat B, 12 High Road',
     '#4, 12 Main St',
-    'PO Box 12, Madison, WI 53703',
-    'P.O.Box 9',
-    'Post Office Box 9',
-    'Jo Doe, PO Box 12',
     'Jo Doe, 12 Fox Run',
     'Jo Doe, 450 Maple Madison WI',
     'Calle Luna 14',
@@ -126,20 +125,89 @@ describe('the masthead search', () => {
     'The White House, 1600 Pennsylvania Avenue NW',
     'Madison 53703 WI',
     'Madison,WI53703',
-    '537031234',
+    // A word from a bill's title does not outweigh a ZIP code, a unit or a grid number.
+    'Apt 4, 12 Act St, Madison, WI 53703',
+    'Jo Doe, 123 Postal Service Rd, Madison, WI 53703',
+    'W123 N456 Postal Service Rd',
+    // "of" and "S" come before a house number too.
+    'Jo Doe of 12 Main St',
+    'Care of 123 Main St',
+    'Jo Doe S 123 Main St',
+    'Jo Doe 12 Main',
+    'Jo Doe 450 Maple Madison WI',
+    'Jo Doe\n12 Main St\nMadison, WI',
+    'Apt B Main St',
+    'RR 2, Madison',
+    'Rural Route 2',
+    'Highway 12, Madison, WI',
+    'US-12, Madison, WI',
+    'County Rd A, Madison, WI',
+    'PMB 123',
+    'PSC 1234, APO AE',
+    'USS Example, FPO AP',
+    'Urbanización Villa Carolina 4',
+    'Carr. 2 Km 45',
+    'Oak Way, Madison, WI',
+    'Elm Cir, Madison, WI',
+    'Pine Ct, Madison, WI',
+    'Oak Pl, Madison, WI',
+    'Fox Trail, Madison, WI',
+    '１２ Main St',
   ])('keeps an address on the page: %s', async (typed) => {
     const { sent, said } = send(typed);
     expect(sent).toBe(false);
     await vi.waitFor(() => expect(said.join(' ')).toContain('the box on the home page'));
   });
 
+  it.each(['PO Box 12, Madison, WI 53703', 'P.O.Box 9', 'Post Office Box 9', 'Jo Doe, PO Box 12'])(
+    'says what works in place of a post office box: %s',
+    async (typed) => {
+      const { sent, said } = send(typed);
+      expect(sent).toBe(false);
+      await vi.waitFor(() =>
+        expect(said.join(' ')).toContain('Your street address or five-digit ZIP code does'),
+      );
+    },
+  );
+
+  it('reads a ZIP code with its last four digits as that ZIP code', () => {
+    for (const typed of ['537031234', '53703 1234', '53703-1234'])
+      expect(readQuestion(typed)).toEqual({ kind: 'zip', zip: '53703' });
+  });
+
+  it('searches for what was held back only once the visitor asks', async () => {
+    const { said, opened, clicks } = send('Two Lane Highway, Ohio & more');
+    await vi.waitFor(() => expect(said).toContain('Not an address? Search for it'));
+    expect(opened).toEqual([]);
+    clicks[0]?.();
+    expect(opened).toEqual(['/search?q=Two+Lane+Highway%2C+Ohio+%26+more&anyway=1']);
+  });
+
+  it('reads very long text in a moment', () => {
+    const start = performance.now();
+    for (const part of ['1 aaaaaaaaaa ', '1', 'calle ', 'x st ', 'a, ', 's 1 '])
+      readQuestion(`a ${part.repeat(50_000 / part.length)}`);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it.each([
     'Bernie Sanders',
     'George Wesley Street, of Virginia, to be Director',
     'Smith, John',
+    'Sarah Lane, California',
+    'George Street, Virginia',
     'TX-10',
+    'FL 10',
+    'fl 1',
+    'Fl. 12',
     'Texas 10th district',
+    'House District 12, Florida',
     'HR 1',
+    'HR 10545',
+    'S10001',
+    'Pub. L. 119-12345',
+    'House Bill 1234, Texas',
+    'Executive Order 14110',
     'H.Con.Res. 14',
     'S. 359 Supreme Court Ethics',
     '1234',
@@ -154,7 +222,7 @@ describe('the masthead search', () => {
     'Duties in Accord With Presidential Proclamation 10414”.',
     'To designate the facility of the United States Postal Service located at 119 Main Street in Plains, Georgia',
   ])('still searches for a name, a place or a bill: %s', (typed) => {
-    expect(send(typed)).toEqual({ sent: true, said: [] });
+    expect(send(typed)).toMatchObject({ sent: true, said: [] });
   });
 });
 

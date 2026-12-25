@@ -2,10 +2,23 @@ import { answerZip, congressOn, isHomeAddress, readQuestion } from './lookup';
 import { type Answer, choose, fetchText, ZIP_FILE } from './mount';
 import { placeHref } from './places';
 
+/** `/search` looks this up whatever it reads like: the visitor said it is not an address. */
+export const anywayHref = (typed: string) =>
+  `/search?${new URLSearchParams({ q: typed.trim(), anyway: '1' })}`;
+
+/** A button, not a link: a link's address can be loaded ahead of the click, and would hold the text. */
+function searchAnyway(typed: string, go: (href: string) => void) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Not an address? Search for it';
+  button.addEventListener('click', () => go(anywayHref(typed)));
+  return button;
+}
+
 /**
  * The masthead's search is an ordinary form that opens `/search?q=…`. This keeps what says where
  * someone lives out of that address: a ZIP code is looked up here, and a street address is sent
- * to the box made for it.
+ * to the box made for it. The visitor can still say that it is not an address.
  */
 export function mountSiteSearch(
   form: HTMLFormElement,
@@ -21,7 +34,10 @@ export function mountSiteSearch(
     if (isHomeAddress(question))
       return {
         kind: 'choices',
-        text: 'Street addresses go in the box on the home page, which sends them only to the U.S. Census Bureau.',
+        text:
+          question.kind === 'help'
+            ? question.text
+            : 'Street addresses go in the box on the home page, which sends them only to the U.S. Census Bureau.',
         links: [{ href: '/', label: 'Find my members' }],
       };
     if (question.kind !== 'zip') return null;
@@ -38,7 +54,10 @@ export function mountSiteSearch(
       text: 'The ZIP code list did not load. Try again in a minute.',
     };
     if (found.kind === 'go') go(found.href);
-    else choose(status, found);
+    else {
+      choose(status, found);
+      status.append(searchAnyway(input.value, go));
+    }
   };
   form.addEventListener('submit', submit);
   form.dataset.ready = '';

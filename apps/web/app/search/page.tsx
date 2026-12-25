@@ -8,6 +8,7 @@ import { type SourceInfo, SourceList, SourceMark, SourceNotes } from '@/componen
 import { isHomeAddress, readQuestion } from '@/lib/finder/lookup';
 import { districtId, placeName } from '@/lib/finder/places';
 import { searchPlaces } from '@/lib/finder/search-places';
+import { anywayHref } from '@/lib/finder/site-search';
 import {
   formatDate,
   formatNumber,
@@ -43,13 +44,22 @@ async function findPeople(q: string, everyone: boolean): Promise<People> {
   return read('people.search', { q, limit: PEOPLE });
 }
 
-export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
-  const query = await searchParams;
+/** What to look up. A home address belongs in the other box, unless the visitor says it is none. */
+function readSearch(query: Awaited<PageProps<'/search'>['searchParams']>) {
   const q = first(query.q);
-  const everyone = first(query.scope) === 'all';
-  // A home address belongs in the other box, which keeps it off this site.
   const question = readQuestion(q);
-  const lookUp = q !== '' && question.kind !== 'zip' && !isHomeAddress(question);
+  const located = question.kind === 'zip' || isHomeAddress(question);
+  return {
+    q,
+    everyone: first(query.scope) === 'all',
+    lookUp: q !== '' && (!located || first(query.anyway) === '1'),
+    href: located ? anywayHref(q) : `/search?q=${encodeURIComponent(q)}`,
+    why: question.kind === 'help' ? question.text : null,
+  };
+}
+
+export default async function SearchPage({ searchParams }: PageProps<'/search'>) {
+  const { q, everyone, lookUp, href, why } = readSearch(await searchParams);
   const [people, measures, sources] = lookUp
     ? await Promise.all([
         findPeople(q, everyone),
@@ -64,7 +74,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
     <div className="page-frame search-page pt-8 sm:pt-10">
       <h1 className="page-title">Search</h1>
       <SearchBox q={q} key={q} />
-      {lookUp && !nothing ? null : <SearchHelp q={q} nothing={nothing} />}
+      {lookUp && !nothing ? null : <SearchHelp q={q} nothing={nothing} why={why} />}
 
       {places.length > 0 ? (
         <Results id="places" title="Places">
@@ -77,7 +87,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
           ))}
         </Results>
       ) : null}
-      {people && people.total > 0 ? <PeopleFound people={people} q={q} /> : null}
+      {people && people.total > 0 ? <PeopleFound people={people} q={q} href={href} /> : null}
       {measures && measures.total > 0 ? (
         <MeasuresFound measures={measures} sources={sources} />
       ) : null}
@@ -86,7 +96,7 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
 }
 
 /** Shown before a search, after one that found nothing, and for a home address. */
-function SearchHelp({ q, nothing }: { q: string; nothing: boolean }) {
+function SearchHelp({ q, nothing, why }: { q: string; nothing: boolean; why: string | null }) {
   return (
     <div className="mt-6 max-w-prose text-ink-2" role={nothing ? 'status' : undefined}>
       {nothing ? (
@@ -96,11 +106,14 @@ function SearchHelp({ q, nothing }: { q: string; nothing: boolean }) {
         </p>
       ) : q ? (
         <p>
-          To find your members by address or ZIP code, use{' '}
+          {why ? `${why} ` : ''}To find your members by address or ZIP code, use{' '}
           <Link className="link" href="/">
             the box on the home page
           </Link>
-          . It keeps where you live off this site.
+          . It keeps where you live off this site.{' '}
+          <Link className="link" href={anywayHref(q)} prefetch={false}>
+            Not an address? Search for it
+          </Link>
         </p>
       ) : null}
       <p className="mt-3">
@@ -143,7 +156,7 @@ function Results({
 const more = (shown: number, total: number) =>
   total > shown ? `The first ${formatNumber(shown)} of ${formatNumber(total)}.` : null;
 
-function PeopleFound({ people, q }: { people: People; q: string }) {
+function PeopleFound({ people, q, href }: { people: People; q: string; href: string }) {
   const onlyCurrent = people.items.every((p) => p.isCurrent);
   return (
     <>
@@ -180,10 +193,7 @@ function PeopleFound({ people, q }: { people: People; q: string }) {
       </Results>
       {onlyCurrent && !people.closeMatch ? (
         <p className="mt-3 text-sm">
-          <Link
-            className="link inline-flex min-h-9 items-center"
-            href={`/search?q=${encodeURIComponent(q)}&scope=all`}
-          >
+          <Link className="link inline-flex min-h-9 items-center" href={`${href}&scope=all`}>
             Search former members too
           </Link>
         </p>
