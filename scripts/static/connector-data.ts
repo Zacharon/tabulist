@@ -27,6 +27,8 @@ import {
   type CapabilityName,
   type CapabilityOutput,
   dispatch,
+  glanceOf,
+  PeopleGlanceOutput,
   registry,
 } from '../../packages/core/src';
 import { peopleCompare } from '../../packages/core/src/capabilities/people';
@@ -249,15 +251,25 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     for (const { congress } of attendance.congresses)
       if (congress !== attendance.congress)
         otherAttendance[congress] = await read('votes.attendance', { slug, congress });
+    const profile = await read('people.get', { slug });
+    const scores = await read('scores.list', { slug });
+    const promised = await read('promises.list', { slug });
+    // Called directly: `people.glance` would read these four again for every member.
+    const glance = await glanceOf(ctx, slug, {
+      profile,
+      money: newest,
+      promises: promised,
+      scores,
+    });
     const file: PersonFile = {
-      profile: await read('people.get', { slug }),
-      glance: await read('people.glance', { slug }),
+      profile,
+      glance: PeopleGlanceOutput.parse(glance),
       money,
       moneyCycle: String(newest.cycle),
       attendance,
       otherAttendance,
-      scores: await read('scores.list', { slug }),
-      promises: await read('promises.list', { slug }),
+      scores,
+      promises: promised,
       positions: (positions.get(slug) ?? noPositions()).join(''),
       agreement: agreement.get(slug) ?? {},
     };
