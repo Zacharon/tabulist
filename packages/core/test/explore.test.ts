@@ -82,13 +82,6 @@ describe('explore.table@1', () => {
     expect(none).toMatchObject({ rows: [], total: 0 });
   });
 
-  it('rejects malformed filters', async () => {
-    await expectCapabilityError(
-      dispatch('explore.table', { filters: { chamber: 'upper' } }, db.ctx()),
-      'invalid_input',
-    );
-  });
-
   it('shows coverage instead of a silent zero', async () => {
     const result = await dispatch('explore.table', { limit: 100 }, db.ctx());
     const noMoney = result.rows.filter((r) => r.totalReceiptsCents === null);

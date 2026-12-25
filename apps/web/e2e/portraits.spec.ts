@@ -113,8 +113,11 @@ test.describe('profile without a portrait', () => {
   test('shows a neutral tile of the same size, with text and no image or initials', async ({
     page,
   }) => {
+    const figureHeight = async () =>
+      (await page.locator('.member-portrait').boundingBox())?.height ?? Number.NaN;
     await page.goto(`/people/${WITH}`);
     const withBox = await frame(page);
+    const withHeight = await figureHeight();
 
     await page.goto(`/people/${WITHOUT}`);
     const figure = page.locator('.member-portrait');
@@ -129,12 +132,7 @@ test.describe('profile without a portrait', () => {
     expect(withoutBox.width).toBeCloseTo(withBox.width, 0);
     expect(withoutBox.height).toBeCloseTo(withBox.height, 0);
     // Same caption height, so the rest of the header lines up with or without a photo.
-    const figureHeight = async () =>
-      (await page.locator('.member-portrait').boundingBox())?.height ?? Number.NaN;
-    const without = await figureHeight();
-    await page.goto(`/people/${WITH}`);
-    expect(Math.abs((await figureHeight()) - without)).toBeLessThanOrEqual(2);
-    await page.goto(`/people/${WITHOUT}`);
+    expect(Math.abs((await figureHeight()) - withHeight)).toBeLessThanOrEqual(2);
 
     // Square corners, sunk paper surface, hairline border, no shadow.
     const style = await page.locator('.member-portrait-frame').evaluate((el) => {

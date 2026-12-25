@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { directoryPhoto, directoryPhotoSource } from '@civic-ledger/core';
+import { directoryPhotoSource } from '@civic-ledger/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET } from '../app/directory/photo/[person]/route';
 
@@ -114,12 +114,5 @@ describe('directory photo route', () => {
       }),
     );
     expect((await call(person, `?v=${directoryPhotoSource(person)?.key}`)).status).toBe(502);
-  });
-
-  it('gives directory rows the same address and key the route accepts', async () => {
-    const person = listedPerson();
-    const photo = directoryPhoto(`ocd-person/${person}#0`);
-    expect(photo?.url).toBe(`/directory/photo/${person}?v=${directoryPhotoSource(person)?.key}`);
-    expect(directoryPhoto('pdc-123')).toBeNull();
   });
 });

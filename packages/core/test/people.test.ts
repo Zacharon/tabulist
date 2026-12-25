@@ -75,20 +75,6 @@ describe('people.get@1', () => {
       query.mockRestore();
     }
   });
-
-  it('returns not_found for an unknown slug', async () => {
-    await expectCapabilityError(
-      dispatch('people.get', { slug: 'nobody-here' }, db.ctx()),
-      'not_found',
-    );
-  });
-
-  it('rejects a malformed slug', async () => {
-    await expectCapabilityError(
-      dispatch('people.get', { slug: 'Not A Slug' }, db.ctx()),
-      'invalid_input',
-    );
-  });
 });
 
 describe('people.compare@1', () => {

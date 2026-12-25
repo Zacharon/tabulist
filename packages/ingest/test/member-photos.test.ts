@@ -36,10 +36,13 @@ function ifMissing<T>(fallback: T): (error: unknown) => T {
 
 const PHOTOS = join(FIXTURES, 'member-photos');
 let handle: DbHandle;
-beforeEach(async () => {
-  handle = await freshDb();
-});
-afterEach(() => handle.close());
+/** Only the tests that load data need a database; the parsing tests run without one. */
+function useFreshDb() {
+  beforeEach(async () => {
+    handle = await freshDb();
+  });
+  afterEach(() => handle.close());
+}
 
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const photoRows = () =>
@@ -306,6 +309,7 @@ describe('repository listing', () => {
 });
 
 describe('member-photos ingest from a snapshot directory', () => {
+  useFreshDb();
   async function load() {
     const rt = await testRuntime(handle);
     expect((await ingestFixture(rt, 'congress-legislators')).status).toBe('succeeded');
@@ -478,6 +482,7 @@ describe('member-photos ingest from a snapshot directory', () => {
 });
 
 describe('member-photos ingest over HTTP (fake server, no network)', () => {
+  useFreshDb();
   const TREE_SHA = 'c'.repeat(40);
   const gitBlobSha = (bytes: Uint8Array) =>
     createHash('sha1').update(`blob ${bytes.length} `).update(bytes).digest('hex');

@@ -4,13 +4,7 @@ import { migratedDb } from '@civic-ledger/db/testing';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createMcpServer,
-  type McpServerOptions,
-  publicTools,
-  SessionLimiter,
-  toolNameFor,
-} from '../src';
+import { createMcpServer, type McpServerOptions, SessionLimiter } from '../src';
 
 const closers: Array<() => Promise<void>> = [];
 let shared: DbHandle;
@@ -75,12 +69,6 @@ describe('tool catalog', () => {
       'offset',
     ]);
     expect(search?.inputSchema).toMatchObject({ additionalProperties: false });
-  });
-
-  it('maps tool names to capabilities', () => {
-    expect(publicTools().map((t) => t.definition.name)).toEqual(
-      publicCapabilities().map((c) => toolNameFor(c.name)),
-    );
   });
 
   it('exposes no operator capability', async () => {

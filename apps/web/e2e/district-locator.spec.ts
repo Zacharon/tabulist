@@ -179,15 +179,14 @@ test('nothing animates, and size is fixed before paint (no layout shift)', async
 for (const colorScheme of ['light', 'dark'] as const) {
   test.describe(`axe (${colorScheme})`, () => {
     test.use({ colorScheme });
-    for (const path of [HOUSE, SENATE]) {
-      test(`${path} with its map has no WCAG 2.2 AA violations`, async ({ page }) => {
-        await page.goto(path);
-        await expect(page.locator('figure.district-locator')).toBeVisible();
-        await page.waitForLoadState('networkidle');
-        const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-        expect(results.violations.map((v) => v.id)).toEqual([]);
-      });
-    }
+    // vote-visuals.spec.ts scans the Senate profile, with its map, in both color schemes.
+    test(`${HOUSE} with its map has no WCAG 2.2 AA violations`, async ({ page }) => {
+      await page.goto(HOUSE);
+      await expect(page.locator('figure.district-locator')).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+      expect(results.violations.map((v) => v.id)).toEqual([]);
+    });
   });
 }
 
