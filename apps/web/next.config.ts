@@ -59,6 +59,11 @@ const securityHeaders = [
 const config: NextConfig = {
   // Workspace packages ship TypeScript source.
   transpilePackages: ['@civic-ledger/core', '@civic-ledger/db'],
+  // Worktrees may share one pnpm store outside the repository (README, "Several worktrees"), and
+  // Turbopack follows links there only with this. No deployment sets the variable.
+  ...(process.env.PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE === 'true' && {
+    experimental: { turbopackDetectGlobalVirtualStore: true },
+  }),
   // Native/WASM database drivers stay as runtime requires on the server.
   serverExternalPackages: ['@electric-sql/pglite', 'pg'],
   // The demo or snapshot build's bundled database (scripts/site/bundle.ts); absent in normal builds.
