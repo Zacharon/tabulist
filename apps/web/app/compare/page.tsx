@@ -492,6 +492,8 @@ function OneChosen({ name, slug, pairs }: { name: string | null; slug?: string; 
   );
 }
 
+const NAMES = new Intl.ListFormat('en-US');
+
 /** What the name typed under "Add a member" found, when that is not one member to add. */
 function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; matches: Matches }) {
   const [chosen, candidates] = partition(matches.items, (m) => ids.includes(m.slug));
@@ -533,7 +535,7 @@ function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; mat
         </>
       ) : chosen.length > 0 ? (
         <p className="text-ink-2">
-          {chosen.map((m) => m.fullName).join(' and ')} {chosen.length === 1 ? 'is' : 'are'} already
+          {NAMES.format(chosen.map((m) => m.fullName))} {chosen.length === 1 ? 'is' : 'are'} already
           chosen.
         </p>
       ) : (

@@ -12,6 +12,7 @@ import {
   type RuleSpec,
   targetKey,
 } from '@/lib/framework-url';
+import { useLeaving } from '@/lib/use-leaving';
 
 export interface CandidateRollcall {
   congress: number;
@@ -68,6 +69,14 @@ export function FrameworkBuilder({ candidates }: { candidates: CandidateRollcall
     () => setStance((typed) => (typed.trim() === urlStance ? typed : urlStance)),
     [urlStance],
   );
+
+  useLeaving(() => {
+    clearTimeout(timer.current);
+    unsaved.current = {};
+    const url = new URLSearchParams(location.search);
+    setTitle(url.get('title') ?? '');
+    setStance(url.get('stance') ?? '');
+  });
 
   const commitText = (key: 'title' | 'stance', value: string) => {
     // Both fields share the wait, so an edit of one must not drop the other's.

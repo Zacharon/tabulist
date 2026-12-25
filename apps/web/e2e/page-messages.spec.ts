@@ -10,6 +10,9 @@ async function ask<N extends CapabilityName>(page: Page, name: N, input: object)
   return (await reply.json()) as CapabilityOutput<N>;
 }
 
+/** Longer than either form waits before it writes what was typed to the URL. */
+const TYPING_WAIT = 900;
+
 test('Compare never adds a guess, and says why a name adds nobody', async ({ page }) => {
   const status = page.getByRole('main').getByRole('status');
   await page.goto('/compare?add=Dunmera');
@@ -23,7 +26,9 @@ test('Compare never adds a guess, and says why a name adds nobody', async ({ pag
   const many = await ask(page, 'people.search', { q: 'a', limit: 1 });
   expect(many.total).toBeGreaterThan(8);
   await page.goto('/compare?add=a');
-  await expect(status).toContainText(`Only some of the ${many.total} matches are listed.`);
+  await expect(status).toContainText(
+    `Only some of the ${many.total.toLocaleString('en-US')} matches are listed.`,
+  );
 });
 
 test('Compare does not count someone who is not on file as chosen', async ({ page }) => {
@@ -45,6 +50,7 @@ test('a member page keeps its votes when an address asks past them', async ({ pa
   await expect(page.locator('#votes [data-rollcall]').first()).toBeVisible();
   await page.goto(`/people/${slug}?vpage=10002`);
   await expect(page.locator('#votes')).toContainText('so this page is empty');
+  await expect(page.getByRole('navigation', { name: 'Vote pages' })).toHaveCount(0);
 });
 
 test('framework results past the last page say so', async ({ page }) => {
@@ -70,8 +76,7 @@ test('typing in Explore keeps its spaces, and a cleared filter stays cleared', a
   await name.fill('dana');
   await page.getByRole('button', { name: 'Clear filters' }).click();
   await expect(page).not.toHaveURL(/chamber=/);
-  // Longer than the box waits before it searches.
-  await page.waitForTimeout(700);
+  await page.waitForTimeout(TYPING_WAIT);
   await expect(page).not.toHaveURL(/q=/);
   await expect(name).toHaveValue('');
 });
@@ -84,4 +89,45 @@ test('the framework builder keeps both of two quick edits, and their spaces', as
   await expect(page).toHaveURL(/stance=favors/);
   await expect(page).toHaveURL(/title=Grid(&|$)/);
   await expect(title).toHaveValue('Grid ');
+});
+
+test('a name still being typed in Explore does not undo Back or a link', async ({ page }) => {
+  await page.goto('/explore');
+  const name = page.getByLabel('Name', { exact: true });
+  await name.pressSequentially('avery');
+  await expect(page).toHaveURL(/q=avery/);
+  await name.fill('dana');
+  await page.goBack();
+  await page.waitForTimeout(TYPING_WAIT);
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(name).toHaveValue('');
+
+  // Another filter is not a move: the name and the chamber both count.
+  await name.fill('dana');
+  await page.getByText('Senate', { exact: true }).first().click();
+  await expect(page).toHaveURL(/q=dana/);
+  await expect(page).toHaveURL(/chamber=senate/);
+
+  await name.fill('avery');
+  await page.getByRole('main').locator('a[href^="/people/"]:visible').first().click();
+  await expect(page).toHaveURL(/\/people\/[^?]+$/);
+  await page.waitForTimeout(TYPING_WAIT);
+  await expect(page).toHaveURL(/\/people\/[^?]+$/);
+});
+
+test('an edit still waiting in the framework builder does not undo the next choice', async ({
+  page,
+}) => {
+  await page.goto('/frameworks?build=1');
+  const title = page.getByLabel('Framework name');
+  await title.fill('Mine');
+  await expect(page).toHaveURL(/title=Mine/);
+  await title.fill('Too late');
+  await page
+    .getByRole('link', { name: /^Edit a copy of/ })
+    .first()
+    .click();
+  await page.waitForTimeout(TYPING_WAIT);
+  await expect(page).toHaveURL(/title=Copy(\+|%20)of/);
+  await expect(title).toHaveValue(/^Copy of /);
 });

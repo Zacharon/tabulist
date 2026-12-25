@@ -550,7 +550,7 @@ function Results({
           </table>
         </ScrollRegion>
       )}
-      {evaluation.total > PAGE_SIZE ? (
+      {evaluation.results.length > 0 && evaluation.total > PAGE_SIZE ? (
         <div className="mt-4">
           <Pagination
             page={page}

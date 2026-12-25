@@ -262,17 +262,7 @@ export async function VotesSection({
         </ScrollRegion>
       )}
 
-      {votes.total > PAGE_SIZE ? (
-        <div className="mt-4">
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={votes.total}
-            hrefFor={(p) => href({ page: p })}
-            label="Vote pages"
-          />
-        </div>
-      ) : null}
+      <VotePages votes={votes} page={page} hrefFor={(p) => href({ page: p })} />
 
       {votes.items.length > 0 ? (
         <p className="mt-4 max-w-3xl text-sm text-ink-3">
@@ -287,6 +277,30 @@ export async function VotesSection({
 }
 
 type Votes = CapabilityOutput<'votes.list'>;
+
+/** Page numbers, but not under an empty page: "49,901–12 of 12" says nothing. */
+function VotePages({
+  votes,
+  page,
+  hrefFor,
+}: {
+  votes: Pick<Votes, 'items' | 'total'>;
+  page: number;
+  hrefFor: (page: number) => string;
+}) {
+  if (votes.items.length === 0 || votes.total <= PAGE_SIZE) return null;
+  return (
+    <div className="mt-4">
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={votes.total}
+        hrefFor={hrefFor}
+        label="Vote pages"
+      />
+    </div>
+  );
+}
 
 /** One line in place of the nominees a senator votes on, often several times each, by the hundred. */
 function NomineeVotes({

@@ -7,6 +7,7 @@ import { type ColumnDef, IDENTITY_SORTS } from '@/lib/explore-columns';
 import { exploreParsers, PAGE_SIZES, scopeOf, serializeExplore } from '@/lib/explore-params';
 import { changesBeforeHydration } from '@/lib/explore-pending';
 import { formatNumber } from '@/lib/format';
+import { useLeaving } from '@/lib/use-leaving';
 import { ColumnPicker } from './column-picker';
 import { useExploreTransition } from './explore-transition';
 import { UrlActionButton } from './url-action-button';
@@ -81,6 +82,11 @@ export function ExploreControls({
     if (patch.q !== undefined) setQuery(patch.q ?? '');
     void setState({ ...patch, page: null });
   }, []);
+
+  useLeaving(() => {
+    clearTimeout(timer.current);
+    setQuery(new URLSearchParams(location.search).get('q') ?? '');
+  });
 
   const commitQuery = (value: string) => {
     clearTimeout(timer.current);
