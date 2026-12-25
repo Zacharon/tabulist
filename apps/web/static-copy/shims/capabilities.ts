@@ -63,15 +63,18 @@ const local: Partial<Record<CapabilityName, () => Promise<Any>>> = {
 
 const notFound = (message: string) => new CapabilityError('not_found', message);
 
-/** Everyone in office is a small file; former members come with the whole list since 1789. */
-async function membersFor(name: CapabilityName, input: Any): Promise<Any> {
-  const wanted: string[] = input.slugs ?? (input.slug ? [input.slug] : []);
+/** Someone in office is in the small file Explore opens on; a former member, in their own record. */
+async function memberCard(slug: string): Promise<Any> {
   const serving = await data('members-current');
-  const enough =
-    name === 'explore.table'
-      ? (input.filters?.scope ?? 'current') === 'current'
-      : wanted.length > 0 && wanted.every((slug) => serving.rows.some((r: Any) => r.slug === slug));
-  return enough ? serving : data('members');
+  const row = serving.rows.find((r: Any) => r.slug === slug);
+  if (row) return row;
+  try {
+    return ((await answer(record, 'people.get', { slug })) as Any).card;
+  } catch (error) {
+    if (error instanceof CapabilityError && error.code === 'not_found')
+      throw notFound(`No person with slug: ${slug}`);
+    throw error;
+  }
 }
 
 /** People in office come from the small file Explore opens on; everyone, from the index since 1789. */
@@ -86,12 +89,19 @@ async function searchPeople({ q, scope = 'all', limit = 50, offset = 0 }: Any): 
   return { items, closeMatch: close, total: order.length, limit, offset };
 }
 
-async function run(name: CapabilityName, input: Any): Promise<Any> {
+async function table(input: Any): Promise<Any> {
   // The server's input rule; the in-browser table has no schema to enforce it.
-  if (name === 'explore.table' && input.filters?.district !== undefined && !input.filters.state)
+  if (input.filters?.district !== undefined && !input.filters.state)
     throw new CapabilityError('invalid_input', 'district needs state', {
       issues: [{ path: 'district', message: 'district needs state' }],
     });
+  // Only a table of everyone needs the list since 1789, which is 10 MB.
+  const file = (input.filters?.scope ?? 'current') === 'current' ? 'members-current' : 'members';
+  const { rows, scorecardColumns } = await data(file);
+  return exploreTable(rows, scorecardColumns, input);
+}
+
+async function run(name: CapabilityName, input: Any): Promise<Any> {
   const loader = local[name];
   if (loader) {
     const capability = await loader();
@@ -104,18 +114,12 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (name === 'states.pairs') return data('senate-pairs');
   if (name === 'people.search') return searchPeople(input);
   if (name === 'explore.facets') return data(`facets-${input.scope ?? 'current'}`);
-  const { rows, scorecardColumns } = await membersFor(name, input);
-  if (name === 'explore.table') return exploreTable(rows, scorecardColumns, input);
-  const bySlug = new Map<string, Any>(rows.map((r: Any) => [r.slug, r]));
-  const member = (slug: string) => {
-    const row = bySlug.get(slug);
-    if (!row) throw notFound(`No person with slug: ${slug}`);
-    return row;
-  };
-  if (name === 'people.get') return { person: { fullName: member(input.slug).fullName } };
+  if (name === 'explore.table') return table(input);
+  if (name === 'people.get')
+    return { person: { fullName: (await memberCard(input.slug)).fullName } };
   if (name === 'people.compare') {
     const slugs: string[] = input.slugs;
-    const people = slugs.map(member);
+    const people = await Promise.all(slugs.map(memberCard));
     const agreement = await Promise.all(slugs.map(agreementOf));
     return {
       people,
