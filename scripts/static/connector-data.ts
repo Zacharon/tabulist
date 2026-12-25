@@ -23,14 +23,15 @@ import {
 } from '../../apps/web/static-copy/connector/lookup';
 import type { LocalFile } from '../../apps/web/static-copy/directory';
 import {
+  agreementOfEveryPair,
   type CapabilityContext,
   type CapabilityInput,
   type CapabilityName,
   type CapabilityOutput,
+  congressBasis,
   dispatch,
   registry,
 } from '../../packages/core/src';
-import { peopleCompare } from '../../packages/core/src/capabilities/people';
 import { measureText } from '../../packages/core/src/search/measures';
 import { plainText } from '../../packages/core/src/search/names';
 import { membersCsv } from './members-csv';
@@ -200,6 +201,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   const recorded = await ctx.db
     .select({
       slug: person.slug,
+      rollcallId: votePosition.rollcallId,
       congress: rollcall.congress,
       chamber: rollcall.chamber,
       number: rollcall.number,
@@ -217,16 +219,15 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     positions.set(row.slug, own);
   }
 
-  // Called directly: the public input allows four members, the handler computes every pair.
-  const { voteAgreement } = await peopleCompare.handler(ctx, { slugs: [...positions.keys()] });
+  // Counted from the rows above: `people.compare` takes over a minute for every pair at once.
+  const { record } = await congressBasis(ctx.db);
   const agreement = new Map<string, PersonFile['agreement']>();
   const addPair = (one: string, other: string, pair: PersonFile['agreement'][string]) => {
     const own = agreement.get(one) ?? {};
     own[other] = pair;
     agreement.set(one, own);
   };
-  for (const { a, b, congress, sharedVotes, agreed } of voteAgreement) {
-    if (sharedVotes === 0 || congress === null) continue;
+  for (const { a, b, congress, sharedVotes, agreed } of agreementOfEveryPair(recorded, record)) {
     addPair(a, b, [sharedVotes, agreed, congress]);
     addPair(b, a, [sharedVotes, agreed, congress]);
   }
