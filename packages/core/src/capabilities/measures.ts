@@ -53,7 +53,7 @@ export const votesSearch = defineCapability({
   kind: 'read',
   audience: 'public',
   summary:
-    'Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Most recently voted on first.',
+    'Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Bills and resolutions first, then nominees, each by latest vote.',
   input: VotesSearchInput,
   output: VotesSearchOutput,
   async handler({ db }, { q, congress, limit, offset }) {
@@ -122,5 +122,7 @@ async function measures(db: Db): Promise<Measure[]> {
     if (name && name !== title && !measure.otherTitles.includes(name))
       measure.otherTitles.push(name);
   }
-  return [...found.values()];
+  // One vote can cover a hundred nominees, whose list of posts would match almost any word.
+  const all = [...found.values()];
+  return [...all.filter((m) => m.bill), ...all.filter((m) => !m.bill)];
 }

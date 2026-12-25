@@ -7356,7 +7356,7 @@
     "/api/v1/votes.search": {
       "get": {
         "operationId": "votes_search",
-        "summary": "Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Most recently voted on first.",
+        "summary": "Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Bills and resolutions first, then nominees, each by latest vote.",
         "tags": [
           "votes"
         ],

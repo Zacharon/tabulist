@@ -205,7 +205,12 @@ function MeasuresFound({
       <Results
         id="measures"
         title="Bills, resolutions and nominees"
-        note={more(measures.items.length, measures.total) ?? 'Most recently voted on first.'}
+        note={[
+          more(measures.items.length, measures.total),
+          'Bills and resolutions first, then nominees, by latest vote.',
+        ]
+          .filter(Boolean)
+          .join(' ')}
       >
         {measures.items.map((m) => (
           // Two bills of one Congress can share a title; two cannot share their latest roll call.

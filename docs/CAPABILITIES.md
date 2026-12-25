@@ -110,8 +110,8 @@ idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or ext
   initials. If nobody fits, it returns the nearest spellings with `closeMatch: true` (DECISIONS
   A122).
 - **`votes.search@1`** `{q?, congress?}` -> one item per bill, resolution or nominee with a roll
-  call, newest vote first: `title`, `otherTitles`, `bill`, `policyArea`, `rollcalls` (how many) and
-  `latest`. Every word but the common ones ("bill", "act") must start a word of the titles or the
+  call, bills and resolutions before nominees, each by latest vote: `title`, `otherTitles`, `bill`,
+  `policyArea`, `rollcalls` (how many) and `latest`. Every word but the common ones ("bill", "act") must start a word of the titles or the
   policy area; "HR 1" finds the bill with that number, not one that mentions it. Votes on nothing with a
   name, such as to adjourn, are left out.
 - **`votes.list@1`** items carry `description` (the source's words for what was voted on) and

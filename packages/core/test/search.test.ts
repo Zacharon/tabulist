@@ -1,4 +1,4 @@
-import { rollcall } from '@civic-ledger/db';
+import { rollcall, rollcallBill } from '@civic-ledger/db';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { dispatch } from '../src/dispatch';
@@ -137,5 +137,22 @@ describe('votes.search@1 and the nominee filter', () => {
     expect(only?.items.every((i) => i.description === NOMINEE)).toBe(true);
     expect(others?.total).toBe((every?.total ?? 0) - 2);
     expect(others?.items.some((i) => i.description === NOMINEE)).toBe(false);
+  });
+
+  it('lists a nominee after the bills, however new the vote', async () => {
+    const { db: handle } = db.ctx();
+    const votes = await handle
+      .update(rollcall)
+      .set({ voteDate: '2030-01-01', description: NOMINEE })
+      .where(and(eq(rollcall.chamber, 'senate'), eq(rollcall.description, NOMINEE)))
+      .returning({ id: rollcall.id });
+    expect(votes, 'named by the test before this one').toHaveLength(2);
+    for (const { id } of votes)
+      await handle.delete(rollcallBill).where(eq(rollcallBill.rollcallId, id));
+    const { items } = await dispatch('votes.search', { limit: 100 }, db.ctx());
+    expect(items.at(-1)).toMatchObject({ title: NOMINEE, bill: null, rollcalls: 2 });
+    expect(items[0]?.bill).not.toBeNull();
+    const found = await dispatch('votes.search', { q: 'example ohio' }, db.ctx());
+    expect(found.items.map((m) => m.title)).toEqual([NOMINEE]);
   });
 });
