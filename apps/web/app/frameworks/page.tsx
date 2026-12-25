@@ -89,7 +89,7 @@ export default async function FrameworksPage({ searchParams }: PageProps<'/frame
           framework: spec,
           people,
           limit: PAGE_SIZE,
-          offset: (page - 1) * PAGE_SIZE,
+          offset: Math.min((page - 1) * PAGE_SIZE, 100_000),
         })
       : null,
     read('explore.facets', {}),
@@ -447,7 +447,18 @@ function Results({
         </span>
       </h3>
       {evaluation.results.length === 0 ? (
-        <p className="mt-3 text-ink-2">No member in this selection voted on these roll calls.</p>
+        <p className="mt-3 text-ink-2">
+          {evaluation.total === 0 ? (
+            'No member in this selection voted on these roll calls.'
+          ) : (
+            <>
+              This list is shorter than that.{' '}
+              <Link className="link" href={pageHref(1)}>
+                Go to the first page
+              </Link>
+            </>
+          )}
+        </p>
       ) : (
         <ScrollRegion label="Member results" className="mt-2">
           <table className="w-full text-sm sm:min-w-[44rem]">
