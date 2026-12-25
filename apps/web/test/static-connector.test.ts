@@ -3,11 +3,13 @@ import { rollcall } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { and, eq } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { writeConnectorData } from '../../../scripts/static/connector-data';
 import { agentCard } from '../static-copy/connector/a2a';
 import type { Operation } from '../static-copy/connector/catalog';
 import { connector } from '../static-copy/connector/index';
+import { savedDirectory } from '../static-copy/directory';
+import { record } from '../static-copy/shims/capabilities';
 import { plain, seededStack, toQuery } from './stack';
 
 const ORIGIN = 'https://tabulist.test';
@@ -234,6 +236,118 @@ describe('static connector: the API answers like the database', () => {
   it('leaves other addresses to the site', async () => {
     expect(await connector(new Request(`${ORIGIN}/people/x`), load)).toBeNull();
     expect(await connector(new Request(`${ORIGIN}/mcp-guide`), load)).toBeNull();
+  });
+});
+
+describe('static copy: the directory from saved files', () => {
+  const engine = async (input: Record<string, unknown>) => {
+    // biome-ignore lint/suspicious/noExplicitAny: input is looser than the capability's type.
+    const live: any = plain(await dispatch('directory.list', input as any, stack().ctx));
+    // The site's photo shim answers null for everyone.
+    return { ...live, items: live.items.map((item: object) => ({ ...item, photo: null })) };
+  };
+  const [WA, everywhere] = [{ state: 'WA', kind: 'Candidate' }, { kind: 'Officeholder' }];
+
+  it('answers like the capability', async () => {
+    for (const input of [
+      {},
+      { offset: 0 },
+      { state: 'CA', kind: 'Officeholder' },
+      { state: 'CA', kind: 'Officeholder', offset: 25 },
+      { state: 'CO', kind: 'Officeholder', level: 'City' },
+      { state: 'CO', kind: 'Officeholder', level: 'County' },
+      { state: 'CO', kind: 'Officeholder', level: 'City and county' },
+      { state: 'UT', kind: 'Officeholder', place: 'Midvale' },
+      { state: 'NY', kind: 'Officeholder', q: ' Fárias  CITY ' },
+      { state: 'NY', kind: 'Officeholder', place: 'new york city', district: '18' },
+      { state: 'NJ', kind: 'Election', year: '2025' },
+      { state: 'NJ', kind: 'Election', year: '2026' },
+      { state: 'CA', kind: 'Candidate' },
+      { state: 'CA', kind: 'Officeholder', sort: 'received' },
+      { state: 'ZZ', kind: 'Officeholder' },
+      { state: 'WA', kind: 'Committee', sort: 'spent', offset: 50 },
+      WA,
+      { ...WA, sort: 'received' },
+      { ...WA, sort: 'received', offset: 500 },
+      { ...WA, sort: 'spent', year: '2025', level: 'City', q: 'council' },
+      { ...WA, q: 'a.b* (c' },
+      { ...WA, offset: 10_000_000 },
+      everywhere,
+      { ...everywhere, q: 'smith' },
+      { ...everywhere, q: '', offset: 8000 },
+      { ...everywhere, q: 'no such person' },
+      { ...everywhere, district: '5', level: 'State' },
+      { ...everywhere, sort: 'spent' },
+      { ...everywhere, year: '2026' },
+    ])
+      expect(await savedDirectory(load, input), JSON.stringify(input)).toEqual(await engine(input));
+  });
+
+  it('leaves everything else, and bad input, to the full engine', async () => {
+    for (const input of [
+      { offset: 25 },
+      { q: 'smith' },
+      { state: 'CA' },
+      { kind: 'Candidate' },
+      { state: 'CA', kind: 'Filing' },
+      { state: 'CA', kind: 'Historical' },
+      { state: 'ca', kind: 'Officeholder' },
+      { state: 'all', kind: 'Officeholder' },
+      { ...everywhere, extra: '1' },
+      { ...everywhere, constructor: '1' },
+      { ...everywhere, q: 'x'.repeat(101) },
+      { ...everywhere, year: '2023' },
+      { ...everywhere, level: 'Town' },
+      { ...everywhere, sort: 'name' },
+      { ...everywhere, place: ' ' },
+      { ...everywhere, place: 'New  York' },
+      { ...everywhere, offset: -1 },
+      { ...everywhere, offset: 0.5 },
+      { ...everywhere, offset: Number.NaN },
+      { ...everywhere, offset: '25' },
+    ])
+      expect(await savedDirectory(load, input), JSON.stringify(input)).toBeNull();
+  });
+
+  it('never takes a lost file or connection for "no records"', async () => {
+    const without = (lost: string) => (path: string) =>
+      path === lost ? Promise.resolve(null) : load(path);
+    const input = { state: 'CA', kind: 'Officeholder' };
+    expect(await savedDirectory(without('local/CA-Officeholder.txt'), input)).toBeNull();
+    expect(await savedDirectory(without('local.json'), input)).toBeNull();
+    const dropped = (path: string) =>
+      path === 'local.json' ? load(path) : Promise.reject(new TypeError('Failed to fetch'));
+    await expect(savedDirectory(dropped, input)).rejects.toThrow('Failed to fetch');
+    const older = async (path: string) =>
+      path === 'local.json' ? JSON.stringify({ retrieved: '2026-12-14', portals: [] }) : load(path);
+    expect(await savedDirectory(older, {})).toBeNull();
+    expect(await savedDirectory(older, input)).toBeNull();
+  });
+
+  it('leaves a list that arrived empty or cut short to the full engine', async () => {
+    const [name, input] = ['local/CA-Officeholder.txt', { state: 'CA', kind: 'Officeholder' }];
+    const list = (await load(name)) as string;
+    const bodies = list.indexOf('\n\n') + 2;
+    for (const cut of ['', list.slice(0, 40), list.slice(0, bodies), list.slice(0, bodies + 40)])
+      expect(
+        await savedDirectory(async (path) => (path === name ? cut : load(path)), input),
+        `${cut.length} characters`,
+      ).toBeNull();
+  });
+
+  it('asks whether the saved lists are current, so an old and a new file never mix', async () => {
+    const asked = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', asked);
+    try {
+      await Promise.all(['local.json', 'local/CA-Candidate.txt', 'votes.txt'].map(record));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked.mock.calls.map(([url, init]) => [url, init?.cache])).toEqual([
+      ['/data/v1/local.json', 'no-cache'],
+      ['/data/v1/local/CA-Candidate.txt', 'no-cache'],
+      ['/data/v1/votes.txt', 'default'],
+    ]);
   });
 });
 

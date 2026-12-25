@@ -21,6 +21,7 @@ import {
   shardOf,
   type VotesIndex,
 } from '../../apps/web/static-copy/connector/lookup';
+import type { LocalFile } from '../../apps/web/static-copy/directory';
 import {
   type CapabilityContext,
   type CapabilityInput,
@@ -154,12 +155,15 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     sorts: readonly K[],
   ) => {
     write(`${name}.txt`, packList(rows));
+    const files = [name];
     for (const sort of sorts) {
       const known = rows.filter((r) => r.item[sort] != null);
       if (known.length === 0) continue;
       known.sort((a, b) => Number(b.item[sort]) - Number(a.item[sort]));
       write(`${name}-${sort}.txt`, packList(known));
+      files.push(`${name}-${sort}`);
     }
+    return files;
   };
 
   // Votes: one line per roll call, then one character per roll call for each member.
@@ -298,11 +302,12 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   }
   write('races.json', { list, people: seats } satisfies RacesFile);
 
-  // State and local records, one file per state and kind.
+  // State and local records: one file per state and kind, and all officeholders, whom the site's
+  // own search starts with.
   const local = await read('directory.list', {});
-  write('local.json', { retrieved: local.retrieved, portals: local.filingPortals });
-  for (const state of local.states)
-    for (const kind of LOCAL_KINDS) {
+  const lists: string[] = [];
+  for (const state of [...local.states, undefined])
+    for (const kind of state ? LOCAL_KINDS : (['Officeholder'] as const)) {
       const found = await everyPage((offset) => read('directory.list', { state, kind, offset }));
       if (found.length === 0) continue;
       const saved = found.map((row) => {
@@ -318,16 +323,24 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
             row.publisherId,
           ].join(' '),
         );
-        // This site does not serve the saved photos, so point at the publisher's own.
-        const photo = row.photo && { ...row.photo, url: row.photo.sourceUrl };
+        // This site does not serve the saved photos, so point at the publisher's own. The list of
+        // everyone is for the site's search, which shows none, and is a quarter smaller without.
+        const photo = state && row.photo ? { ...row.photo, url: row.photo.sourceUrl } : null;
         const district = row.office.split(' · District ').slice(1).at(-1);
         return {
           cells: [search, normalize(row.place), district, row.year, row.level],
           item: { ...row, photo },
         };
       });
-      writeSorted(`local/${state}-${kind}`, saved, LOCAL_SORTS);
+      lists.push(...writeSorted(`local/${state ?? 'all'}-${kind}`, saved, LOCAL_SORTS));
     }
+  const { filingPortals: portals, items: firstPage, ...totals } = local;
+  write('local.json', {
+    ...totals,
+    portals,
+    items: firstPage.map((item) => ({ ...item, photo: null })),
+    files: lists,
+  } satisfies LocalFile);
 
   const { states, retrieved, cycle } = await read('committees.list', {});
   write('committees.json', { states, retrieved, cycle });

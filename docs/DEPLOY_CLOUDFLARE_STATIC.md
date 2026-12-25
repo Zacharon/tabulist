@@ -57,6 +57,10 @@ Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/a
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
 account shares. Everything else is a plain file.
 
+State and local reads one saved list from `/data/v1/local/` for its first view, for one state and
+kind, and for officeholders everywhere (`static-copy/directory.ts`). Any other filter loads the
+whole search engine and its records, about 2.7 MB.
+
 ## File limit
 
 Cloudflare's free plan takes 20,000 files a site and 25 MiB a file. `scripts/static/file-room.ts`
