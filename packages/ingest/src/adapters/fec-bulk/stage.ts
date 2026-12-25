@@ -1,4 +1,4 @@
-import type { Db } from '@civic-ledger/db';
+import { type Db, jsonRows } from '@civic-ledger/db';
 import { type SQL, sql } from 'drizzle-orm';
 import { BATCH_SIZE } from '../../runtime/batch';
 import { IE_IMPLAUSIBLE_CENTS, type IeRow, type Pas2Row } from './dedupe';
@@ -28,6 +28,47 @@ const rowsOf = <T>(result: unknown) => (result as { rows: T[] }).rows;
 export type Check = () => void;
 const noCheck: Check = () => {};
 
+const PAS2_COLUMNS = {
+  cmte_id: 'text',
+  amndt_ind: 'text',
+  rpt_tp: 'text',
+  transaction_tp: 'text',
+  transaction_dt: 'text',
+  amount: 'text',
+  other_id: 'text',
+  cand_id: 'text',
+  tran_id: 'text',
+  file_num: 'bigint',
+  memo_cd: 'text',
+  sub_id: 'text',
+};
+const IE_COLUMNS = {
+  spender_id: 'text',
+  spender_name: 'text',
+  tran_id: 'text',
+  file_num: 'bigint',
+  prev_file_num: 'bigint',
+  candidate_id: 'text',
+  support_oppose: 'text',
+  amount_cents: 'bigint',
+  exp_date: 'text',
+  image_num: 'text',
+  purpose: 'text',
+};
+
+/** Appends a batch to a stage table; `seq` numbers the rows in the order given. */
+async function stage<C extends Record<string, string>>(
+  db: Db,
+  table: string,
+  rows: readonly Record<keyof C & string, unknown>[],
+  columns: C,
+): Promise<void> {
+  const names = sql.raw(Object.keys(columns).join(', '));
+  await db.execute(
+    sql`insert into ${sql.identifier(table)} (${names}) select * from ${jsonRows(rows, columns)}`,
+  );
+}
+
 export async function createPas2Stage(db: Db, check: Check = noCheck): Promise<void> {
   await db.execute(sql.raw(`drop table if exists ${PAS2_STAGE}, ${PAS2_KEPT}`));
   check();
@@ -43,13 +84,21 @@ export async function createPas2Stage(db: Db, check: Check = noCheck): Promise<v
 
 export async function stagePas2(db: Db, rows: readonly Pas2Row[]): Promise<void> {
   if (rows.length === 0) return;
-  const values = rows.map(
-    (r) =>
-      sql`(${r.cmteId}, ${r.amndtInd}, ${r.rptTp}, ${r.transactionTp}, ${r.transactionDt}, ${r.amount}, ${r.otherId}, ${r.candId}, ${r.tranId}, ${r.fileNum}, ${r.memoCd}, ${r.subId})`,
-  );
-  await db.execute(
-    sql`insert into ${sql.identifier(PAS2_STAGE)} (cmte_id, amndt_ind, rpt_tp, transaction_tp, transaction_dt, amount, other_id, cand_id, tran_id, file_num, memo_cd, sub_id) values ${sql.join(values, sql`, `)}`,
-  );
+  const values = rows.map((r) => ({
+    cmte_id: r.cmteId,
+    amndt_ind: r.amndtInd,
+    rpt_tp: r.rptTp,
+    transaction_tp: r.transactionTp,
+    transaction_dt: r.transactionDt,
+    amount: r.amount,
+    other_id: r.otherId,
+    cand_id: r.candId,
+    tran_id: r.tranId,
+    file_num: r.fileNum,
+    memo_cd: r.memoCd,
+    sub_id: r.subId,
+  }));
+  await stage(db, PAS2_STAGE, values, PAS2_COLUMNS);
 }
 
 export interface Pas2SqlStats {
@@ -157,13 +206,20 @@ export async function createIeStage(db: Db, check: Check = noCheck): Promise<voi
 
 export async function stageIe(db: Db, rows: readonly IeStageRow[]): Promise<void> {
   if (rows.length === 0) return;
-  const values = rows.map(
-    (r) =>
-      sql`(${r.spenderId}, ${r.spenderName}, ${r.tranId}, ${r.fileNum}, ${r.prevFileNum}, ${r.candidateId}, ${r.supportOppose}, ${r.amountCents}, ${r.date}, ${r.imageNum}, ${r.purpose})`,
-  );
-  await db.execute(
-    sql`insert into ${sql.identifier(IE_STAGE)} (spender_id, spender_name, tran_id, file_num, prev_file_num, candidate_id, support_oppose, amount_cents, exp_date, image_num, purpose) values ${sql.join(values, sql`, `)}`,
-  );
+  const values = rows.map((r) => ({
+    spender_id: r.spenderId,
+    spender_name: r.spenderName,
+    tran_id: r.tranId,
+    file_num: r.fileNum,
+    prev_file_num: r.prevFileNum,
+    candidate_id: r.candidateId,
+    support_oppose: r.supportOppose,
+    amount_cents: r.amountCents,
+    exp_date: r.date,
+    image_num: r.imageNum,
+    purpose: r.purpose,
+  }));
+  await stage(db, IE_STAGE, values, IE_COLUMNS);
 }
 
 export interface IeSqlStats {

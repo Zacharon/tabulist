@@ -2,6 +2,7 @@ import {
   bill,
   billPolicyArea,
   billSubject,
+  bulkUpsert,
   conflictUpdateSet,
   type Db,
   policyArea,
@@ -175,13 +176,10 @@ export async function loadBillstatus(
         })),
       );
       for (let i = 0; i < subjectRows.length; i += 1_000) {
-        await tx
-          .insert(billSubject)
-          .values(subjectRows.slice(i, i + 1_000))
-          .onConflictDoUpdate({
-            target: [billSubject.billId, billSubject.subject],
-            set: conflictUpdateSet(billSubject),
-          });
+        await bulkUpsert(tx, billSubject, subjectRows.slice(i, i + 1_000), [
+          billSubject.billId,
+          billSubject.subject,
+        ]);
       }
 
       const links = bills.flatMap((b) =>
