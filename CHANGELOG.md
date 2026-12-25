@@ -13,6 +13,11 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
   `people.search` for the API and MCP.
+- Fixed: search finds a bill by a title that names another bill's number, and by a title that starts
+  with a number or a year ("21st Century…", "2026 appropriations"). A search for only
+  punctuation finds nothing instead of everything.
+- Fixed: `address.lookup` answers for the District of Columbia. The address box no longer stays on
+  "Looking…" when a download breaks off.
 - The address box takes a member's name and opens their page.
 - Every vote says what it was on where the source does: a nominee and the post, or what a Senate
   amendment would do. Each links to the House or Senate's own page for it.

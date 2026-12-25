@@ -67,11 +67,13 @@ export const addressLookup = defineCapability({
         return rows?.length === 1 ? rows[0] : undefined;
       };
       const code = one(`${congress}th Congressional Districts`)?.GEOID;
+      // The Census Bureau numbers a delegate's seat 98; like a state's only seat, it is 0 here.
+      const district = Number(code?.slice(2).replace('98', '00'));
       if (
         !code ||
         !/^\d{4}$/.test(code) ||
         code.slice(0, 2) !== one('States')?.GEOID ||
-        Number(code.slice(2)) > 53
+        district > 53
       )
         return unavailable;
       const legislative = (side: string) =>
@@ -81,7 +83,7 @@ export const addressLookup = defineCapability({
         status: 'matched' as const,
         area: {
           state: match.addressComponents.state,
-          district: Number(code.slice(2)),
+          district,
           congress,
           vintage,
           city: one('Incorporated Places')?.BASENAME ?? null,

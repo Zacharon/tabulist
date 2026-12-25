@@ -21,6 +21,28 @@ export type Answer =
 
 export const EXAMPLE = '2 E Main St, Madison, WI';
 
+/**
+ * A bill, though it starts with a number: "21st Century…" and "9/11…" with no other number or
+ * comma, which an address would have.
+ */
+const BILL = /^(?:\d+(?:st|nd|rd|th)\b|9\/11\b|\d+\()[^\d,]*$/i;
+
+/**
+ * "2026 appropriations" is a search, though it reads like a house number and a street. It stays an
+ * address with another number, a comma, a compass letter, a street word or a state at the end.
+ */
+const YEAR = /^20\d\d [^\d,#]+$/;
+const NOT_AFTER_A_YEAR =
+  / (?:[nsew]{1,2}|broadway|calle|avenue|unit|apt|suite)\b| \S+ (?:.* )?(?:street|st|ave?|avenue|road|rd|boulevard|blvd|lane|ln|drive|dr|highway|hwy|parkway|pkwy|terrace|ter|court|ct|place|pl|plaza|way|circle|cir|square|sq|trail|trl|loop|alley|pike|row|run)\b/i;
+const isYearSearch = (text: string) => {
+  const words = text.toLowerCase().replace(/\.$/, '').split(' ');
+  return (
+    YEAR.test(text) &&
+    !NOT_AFTER_A_YEAR.test(text) &&
+    ![1, 2, 3].some((n) => STATES.has(words.slice(-n).join(' ')))
+  );
+};
+
 const STATES = new Map(
   Object.entries(STATE_NAMES).flatMap(([code, name]) => [
     [code.toLowerCase(), code.toLowerCase()],
@@ -32,6 +54,7 @@ const STATES = new Map(
 export function readQuestion(typed: string): Question {
   const text = typed.replace(/\s+/g, ' ').trim();
   if (!text) return { kind: 'help', text: `Type your street address, such as ${EXAMPLE}.` };
+  if (BILL.test(text) || isYearSearch(text)) return { kind: 'name', name: text };
   const state = STATES.get(text.toLowerCase().replace(/\.$/, ''));
   if (state) return { kind: 'state', id: state };
   if (/^(p\.? ?o\.?|post office) box\b/i.test(text))

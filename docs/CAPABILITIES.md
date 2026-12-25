@@ -112,8 +112,9 @@ idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or ext
 - **`votes.search@1`** `{q?, congress?}` -> one item per bill, resolution or nominee with a roll
   call, bills and resolutions before nominees, each by latest vote: `title`, `otherTitles`, `bill`,
   `policyArea`, `rollcalls` (how many) and `latest`. Every word but the common ones ("bill", "act") must start a word of the titles or the
-  policy area; "HR 1" finds the bill with that number, not one that mentions it. Votes on nothing with a
-  name, such as to adjourn, are left out.
+  policy area; "HR 1" finds the bill with that number, not one that mentions it; beside other words, a number in
+  the title fits too. A `q` without a letter or digit finds nothing. Votes on nothing with a name,
+  such as to adjourn, are left out.
 - **`votes.list@1`** items carry `description` (the source's words for what was voted on) and
   `officialUrl`. `nominations` is `include` (default), `exclude` or `only`: Senate votes on nominees
   (A124).

@@ -139,7 +139,7 @@ describe('static connector: the API answers like the database', () => {
 
   it('for bills by title and number', async () => {
     const [{ title, bill }] = (await same('votes.search', { limit: 100 })).items;
-    for (const q of [title.slice(0, 100), `${bill.billType} ${bill.number}`, 'act', 'zebra'])
+    for (const q of [title.slice(0, 100), `${bill.billType} ${bill.number}`, 'act', 'zebra', '?'])
       await same('votes.search', { q, congress: 119, limit: 5 });
   });
 

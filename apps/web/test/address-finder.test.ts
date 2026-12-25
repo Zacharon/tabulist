@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { HOUSE_SEATS } from '@civic-ledger/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answerCensus,
   answerZip,
@@ -9,6 +9,7 @@ import {
   congressOn,
   readQuestion,
 } from '../src/lib/finder/lookup';
+import { fetchText, ZIP_FILE } from '../src/lib/finder/mount';
 import { answerName, namesFile } from '../src/lib/finder/names';
 import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
 import { searchPlaces } from '../src/lib/finder/search-places';
@@ -37,6 +38,45 @@ describe('what was typed', () => {
     for (const text of ['', '1234', 'PO Box 12, Madison, WI', 'P.O. Box 9'])
       expect(readQuestion(text).kind).toBe('help');
   });
+});
+
+describe('a bill in the search box', () => {
+  it.each([
+    '21st Century ROAD to Housing Act',
+    '250th Anniversary',
+    '9/11 victims',
+    '7(a) Loan Agent Oversight Act',
+    '2026 appropriations',
+    '2026 National Defense Authorization Act',
+    '2026 highway funding',
+  ])('is not taken for an address or a ZIP code: %s', (typed) => {
+    expect(readQuestion(typed)).toEqual({ kind: 'name', name: typed });
+  });
+
+  it.each([
+    '21st Floor, 12 Main St',
+    '5th Avenue 350',
+    '21st St Madison 53703',
+    '1600 Maple',
+    '2026 Oak Ave',
+    '2026 N Oak',
+    '2026 Broadway',
+    '2026 Old Mill Rd Madison',
+    '2026 Maple, Madison',
+    '2026 Maple Madison WI',
+    '2026 Maple Charleston West Virginia',
+    '2026 Maple Apt B',
+    '2026 Maple 53703',
+  ])('stays off the page address when it could be a home: %s', (typed) => {
+    expect(readQuestion(typed).kind).toBe('address');
+  });
+});
+
+it('gives up on a list whose download breaks off', async () => {
+  const text = () => Promise.reject(new TypeError('terminated'));
+  vi.stubGlobal('fetch', async () => ({ ok: true, text }));
+  await expect(fetchText(ZIP_FILE)).resolves.toBeNull();
+  vi.unstubAllGlobals();
 });
 
 describe('a name in the address box', () => {

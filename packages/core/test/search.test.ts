@@ -64,12 +64,26 @@ describe('measures as people type them', () => {
     bill: { billType: 'hr', number: 1 },
     policyArea: { name: 'Economics and Public Finance' },
   });
-  const fits = (typed: string) => measureWords(typed).every((word) => text.includes(word));
+  const fits = (typed: string) =>
+    measureWords(typed).every((spellings) => spellings.some((word) => text.includes(word)));
 
   it('reads one bill number written many ways, and not another', () => {
     for (const typed of ['HR 1', 'H.R. 1', 'hr1', 'H. R. 1']) expect(fits(typed), typed).toBe(true);
     // The title mentions H. Con. Res. 14, which is a measure of its own.
     for (const typed of ['HR 11', 'HR 14', 'S 1', 'HRES 1', 'H.Con.Res. 14'])
+      expect(fits(typed), typed).toBe(false);
+  });
+
+  it('finds a title that names another measure by its own words', () => {
+    for (const typed of [
+      'To provide for reconciliation pursuant to title II of H. Con. Res. 14.',
+      'reconciliation H. Con. Res. 14',
+      'title II of H.Con.Res. 14',
+      'title II of hconres14',
+      'HR 1 reconciliation',
+    ])
+      expect(fits(typed), typed).toBe(true);
+    for (const typed of ['reconciliation HR 14', 'HR 2 reconciliation'])
       expect(fits(typed), typed).toBe(false);
   });
 
@@ -105,6 +119,12 @@ describe('votes.search@1 and the nominee filter', () => {
       expect(byTitle.items.map((m) => m.title)).toContain(title);
     }
     expect((await dispatch('votes.search', { q: 'zebra' }, db.ctx())).items).toEqual([]);
+    // Nothing to look for is not a match for everything.
+    for (const q of ['?', '--'])
+      expect(await dispatch('votes.search', { q }, db.ctx())).toMatchObject({
+        items: [],
+        total: 0,
+      });
   });
 
   it('separates votes on nominees, by question or by description, and names them', async () => {
