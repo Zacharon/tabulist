@@ -1,5 +1,13 @@
-import { type Db, personCard } from '@civic-ledger/db';
-import { and, asc, count, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
+import {
+  type Db,
+  framework,
+  personCard,
+  platformPosition,
+  promise,
+  scorecardPublisher,
+  scorecardScore,
+} from '@civic-ledger/db';
+import { and, asc, count, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
@@ -51,6 +59,14 @@ export const ExploreFacetsOutput = z.object({
     .describe('House seats present in the scope, by state then district (0 = at-large)'),
   total: z.int().min(0).describe('People in the requested scope'),
   withData: WithDataSchema,
+  curated: z
+    .object({
+      promises: z.int().min(0),
+      platformPositions: z.int().min(0),
+      scorecardScores: z.int().min(0).describe('From publishers whose terms are cleared'),
+      frameworks: z.int().min(0),
+    })
+    .describe('Hand-checked records on file for anyone, in any scope; 0 = none added yet'),
   votes: z
     .object({
       congress: CongressSchema.nullable().describe(
@@ -77,7 +93,19 @@ export const exploreFacets = defineCapability({
   output: ExploreFacetsOutput,
   async handler({ db }, { scope }) {
     const where = scopeWhere(scope);
-    const [chambers, states, parties, districts, [withData], [counts], basis] = await Promise.all([
+    const [
+      chambers,
+      states,
+      parties,
+      districts,
+      [withData],
+      [counts],
+      basis,
+      promises,
+      platformPositions,
+      scorecardScores,
+      frameworks,
+    ] = await Promise.all([
       distinctCounts(db, personCard.chamber, where),
       distinctCounts(db, personCard.state, where),
       distinctCounts(db, personCard.party, where),
@@ -106,6 +134,19 @@ export const exploreFacets = defineCapability({
         })
         .from(personCard),
       congressBasis(db),
+      db.$count(promise),
+      db.$count(platformPosition),
+      db.$count(
+        scorecardScore,
+        inArray(
+          scorecardScore.publisherId,
+          db
+            .select({ id: scorecardPublisher.id })
+            .from(scorecardPublisher)
+            .where(eq(scorecardPublisher.termsStatus, 'cleared')),
+        ),
+      ),
+      db.$count(framework),
     ]);
     const scopes = { current: counts?.current ?? 0, all: counts?.all ?? 0 };
     return {
@@ -124,6 +165,7 @@ export const exploreFacets = defineCapability({
       ),
       total: scopes[scope],
       withData: withData ?? emptyCoverage(),
+      curated: { promises, platformPositions, scorecardScores, frameworks },
       votes: { congress: basis.record, seated: basis.seated },
     };
   },

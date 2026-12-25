@@ -1,13 +1,15 @@
 /**
  * Saved profiles cannot vary by query string, so a comparison carried in `?compare=` is applied
  * here to the compare button. Mirrors the choices in app/people/[slug]/page.tsx. A policy area,
- * an older page of votes, another Congress or an earlier election cycle loads
+ * an older page of votes, the nominee votes, another Congress or an earlier election cycle loads
  * `profile-sections.tsx`.
  */
 (() => {
   const load = () => import('/_static/profile-sections.js');
   const query = new URLSearchParams(location.search);
-  if (['area', 'vpage', 'congress', 'cycle'].some((name) => query.has(name))) load();
+  // Without its code the page keeps the first view it was saved with.
+  if (['area', 'vpage', 'congress', 'nominees', 'cycle'].some((name) => query.has(name)))
+    load().catch(() => {});
   document.addEventListener('click', (event) => {
     const link = event.target.closest?.('a[href]');
     if (!link || link.target || event.defaultPrevented || event.button !== 0) return;

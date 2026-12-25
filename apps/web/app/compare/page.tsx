@@ -48,10 +48,13 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
   const example = ids.length === 0 ? lowestAgreement(full) : null;
   const shown = example ? example.senators.map((s) => s.slug) : ids;
   const comparison = shown.length >= 2 ? await compare(shown) : null;
-  const scorecards = (await read('explore.table', { limit: 1 })).scorecardColumns;
+  const [{ scorecardColumns: scorecards }, { withData }] = await Promise.all([
+    read('explore.table', { limit: 1 }),
+    read('explore.facets', { scope: 'all' }),
+  ]);
   // A row nobody has a value for compares nothing: it is named under the table instead.
   const people = comparison && 'people' in comparison ? comparison.people : [];
-  const [columns, empty] = partition(allColumns(scorecards), (c) =>
+  const [columns, empty] = partition(allColumns(scorecards, withData), (c) =>
     people.some((p) => !['null', '[]'].includes(metricValue(c, p))),
   );
   // Stated once in the Votes heading when everyone's figures share a Congress, else in each cell.

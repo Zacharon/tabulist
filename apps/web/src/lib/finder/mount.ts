@@ -3,14 +3,17 @@ import {
   answerCensus,
   answerZip,
   censusUrl,
-  choiceLabel,
   readQuestion,
+  toPlace,
   UNREACHABLE,
 } from './lookup';
-import { placeHref } from './places';
+import { answerName } from './names';
+
+export type { Answer };
 
 const FRAME = '/address-lookup.html';
-const ZIP_FILE = '/zip-districts.txt';
+export const ZIP_FILE = '/zip-districts.txt';
+const NAMES_FILE = '/member-names.txt';
 const TIMEOUT_MS = 15_000;
 
 /**
@@ -52,19 +55,46 @@ function askCensus(address: string, congress: number): Promise<Answer> {
   });
 }
 
-async function lookUp(typed: string, congress: number): Promise<Answer> {
-  const question = readQuestion(typed);
-  if (question.kind === 'help') return question;
-  if (question.kind === 'state') return { kind: 'place', id: question.id };
-  if (question.kind === 'address') return askCensus(question.address, congress);
-  // The whole list is downloaded, so the ZIP code itself is never sent.
-  const file = await fetch(ZIP_FILE).then(
+/** A whole file, so what was typed is never part of a request; null when it does not load. */
+export const fetchText = (path: typeof ZIP_FILE | typeof NAMES_FILE): Promise<string | null> =>
+  fetch(path).then(
     (res) => (res.ok ? res.text() : null),
     () => null,
   );
+
+async function lookUp(typed: string, congress: number): Promise<Answer> {
+  const question = readQuestion(typed);
+  if (question.kind === 'help') return question;
+  if (question.kind === 'state') return toPlace(question.id);
+  if (question.kind === 'address') return askCensus(question.address, congress);
+  if (question.kind === 'name') {
+    const names = await fetchText(NAMES_FILE);
+    return names === null
+      ? { kind: 'help', text: 'The list of members did not load. Try your ZIP code.' }
+      : answerName(names, question.name);
+  }
+  const file = await fetchText(ZIP_FILE);
   if (file === null)
     return { kind: 'help', text: 'The ZIP code list did not load. Try your street address.' };
   return answerZip(file, question.zip, congress);
+}
+
+/** Writes an answer that needs a choice or an explanation under the box it belongs to. */
+export function choose(status: HTMLElement, answer: Exclude<Answer, { kind: 'go' }>) {
+  const text = document.createElement('p');
+  text.textContent = answer.text;
+  status.replaceChildren(text);
+  if (answer.kind !== 'choices') return;
+  const list = document.createElement('ul');
+  for (const { href, label } of answer.links) {
+    const link = document.createElement('a');
+    link.href = href;
+    link.textContent = label;
+    const item = document.createElement('li');
+    item.append(link);
+    list.append(item);
+  }
+  status.append(list);
 }
 
 /** Wires up one address box; returns the undo. The markup is `AddressFinder`. */
@@ -75,28 +105,6 @@ export function mountFinder(form: HTMLFormElement, go = (href: string) => locati
   const congress = Number(form.dataset.congress);
   if (!input || !button || !status) return () => {};
   const label = button.textContent;
-
-  const show = (answer: Answer) => {
-    status.replaceChildren();
-    if (answer.kind === 'place') return;
-    const text = document.createElement('p');
-    text.textContent = answer.text;
-    status.append(text);
-    if (answer.kind === 'choices') {
-      const list = document.createElement('ul');
-      for (const id of answer.ids) {
-        const link = document.createElement('a');
-        link.href = placeHref(id);
-        link.textContent = choiceLabel(id);
-        const item = document.createElement('li');
-        item.append(link);
-        list.append(item);
-      }
-      status.append(list);
-    }
-    input.setAttribute('aria-invalid', 'true');
-    input.focus();
-  };
 
   let busy = false;
   const submit = async (event: Event) => {
@@ -109,11 +117,15 @@ export function mountFinder(form: HTMLFormElement, go = (href: string) => locati
     const answer = await lookUp(input.value, congress);
     busy = false;
     button.textContent = label;
-    if (answer.kind === 'place') {
+    if (answer.kind === 'go') {
       // Left in place, the browser could keep the address with the page in its history.
       input.value = '';
-      go(placeHref(answer.id));
-    } else show(answer);
+      go(answer.href);
+      return;
+    }
+    choose(status, answer);
+    input.setAttribute('aria-invalid', 'true');
+    input.focus();
   };
   form.addEventListener('submit', submit);
   form.dataset.ready = '';

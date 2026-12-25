@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { PortraitThumb } from '@/components/portrait-thumb';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
+import { parseNonNegativeInt, safeHref } from '@/lib/format';
 import { STATE_NAMES } from '@/lib/states';
 import { readOrInvalid } from '@/server/capabilities';
 
@@ -23,9 +24,11 @@ export default async function Directory({
   const query = new URLSearchParams();
   for (const key of fields) {
     const v = params[key];
-    if (typeof v === 'string' && v.trim()) query.set(key, v.trim());
+    if (typeof v === 'string' && v.trim()) {
+      query.set(key, key === 'state' ? v.trim().toUpperCase() : v.trim());
+    }
   }
-  const offset = Number(params.offset ?? 0);
+  const offset = parseNonNegativeInt(params.offset) ?? 0;
   const result = await readOrInvalid('directory.list', { ...Object.fromEntries(query), offset });
   if (!result.ok)
     return (
@@ -214,40 +217,8 @@ export default async function Directory({
                   </div>
                 )}
                 <h2 className="text-xl leading-tight font-semibold wrap-anywhere">{r.name}</h2>
-                <a
-                  href={r.url}
-                  className="mt-1 inline-block text-sm text-ink-2 underline underline-offset-4"
-                >
-                  {r.source === 'pdc'
-                    ? `WA disclosure · ${r.id}`
-                    : r.source === 'king'
-                      ? 'King County Council'
-                      : r.kind === 'Historical' || r.kind === 'Election'
-                        ? `Candidate source · ${r.retrieved}`
-                        : r.kind === 'Filing'
-                          ? `${/\.(zip|xlsx|txt|csv)$/i.test(r.url) ? 'Download source file' : 'Publisher'} · ${r.retrieved}`
-                          : r.retrieved
-                            ? `Official roster · ${r.retrieved}`
-                            : 'Open States'}{' '}
-                  ↗
-                </a>
-                {r.photo ? (
-                  <p className="mt-1 text-xs text-ink-3" data-photo-credit>
-                    Photo: {r.photo.credit ?? 'author not stated'} ·{' '}
-                    {r.photo.licenceUrl ? (
-                      <a className="underline underline-offset-2" href={r.photo.licenceUrl}>
-                        {r.photo.licence}
-                      </a>
-                    ) : (
-                      r.photo.licence
-                    )}{' '}
-                    ·{' '}
-                    <a className="underline underline-offset-2" href={r.photo.file}>
-                      file page
-                    </a>{' '}
-                    via Wikipedia
-                  </p>
-                ) : null}
+                <RecordSourceLink url={r.url} label={recordSourceLabel(r)} />
+                {r.photo ? <PhotoCredit photo={r.photo} /> : null}
               </div>
             </div>
             <div className={r.kind === 'Officeholder' ? 'pl-16 md:pl-0' : undefined}>
@@ -335,10 +306,7 @@ export default async function Directory({
             confirmed coverage here.
           </p>
           <p>
-            <Link
-              className="link"
-              href={`/directory?kind=Election&state=${query.get('state') ?? ''}`}
-            >
+            <Link className="link" href={kindHref('Election', query.get('state'))}>
               State candidates
             </Link>{' '}
             · 2026 except New Jersey (2025). A listing does not establish victory or campaign
@@ -360,10 +328,7 @@ export default async function Directory({
             , with official lists from Vermont and New Jersey.
           </p>
           <p>
-            <Link
-              className="link"
-              href={`/directory?kind=Historical&state=${query.get('state') ?? ''}`}
-            >
+            <Link className="link" href={kindHref('Historical', query.get('state'))}>
               Historical legislative candidates
             </Link>{' '}
             · 2022 or 2024 cycle from Adam Bonica’s{' '}
@@ -483,6 +448,69 @@ function PhotoCoverage() {
       officeholders whose Open States record links a Wikipedia article have a freely licensed lead
       photo there. A blank frame means none was found, not that anything is wrong with the record.
       Candidates and filings never show photos.
+    </p>
+  );
+}
+
+function kindHref(kind: string, state: string | null) {
+  const params = new URLSearchParams({ kind });
+  if (state) params.set('state', state);
+  return `/directory?${params}`;
+}
+
+function recordSourceLabel(r: {
+  source: string;
+  id: string;
+  kind: string;
+  url: string;
+  retrieved?: string;
+}) {
+  if (r.source === 'pdc') return `WA disclosure · ${r.id}`;
+  if (r.source === 'king') return 'King County Council';
+  if (r.kind === 'Historical' || r.kind === 'Election') return `Candidate source · ${r.retrieved}`;
+  if (r.kind === 'Filing') {
+    const label = /\.(zip|xlsx|txt|csv)$/i.test(r.url) ? 'Download source file' : 'Publisher';
+    return `${label} · ${r.retrieved}`;
+  }
+  return r.retrieved ? `Official roster · ${r.retrieved}` : 'Open States';
+}
+
+function RecordSourceLink({ url, label }: { url: string; label: string }) {
+  const href = safeHref(url);
+  if (!href) return <span className="mt-1 inline-block text-sm text-ink-2">{label}</span>;
+  return (
+    <a href={href} className="mt-1 inline-block text-sm text-ink-2 underline underline-offset-4">
+      {label} ↗
+    </a>
+  );
+}
+
+function PhotoCredit({
+  photo,
+}: {
+  photo: { credit: string | null; licence: string; licenceUrl: string | null; file: string };
+}) {
+  const licenceHref = safeHref(photo.licenceUrl);
+  const fileHref = safeHref(photo.file);
+  return (
+    <p className="mt-1 text-xs text-ink-3" data-photo-credit>
+      Photo: {photo.credit ?? 'author not stated'} ·{' '}
+      {licenceHref ? (
+        <a className="underline underline-offset-2" href={licenceHref}>
+          {photo.licence}
+        </a>
+      ) : (
+        photo.licence
+      )}{' '}
+      ·{' '}
+      {fileHref ? (
+        <a className="underline underline-offset-2" href={fileHref}>
+          file page
+        </a>
+      ) : (
+        'file page'
+      )}{' '}
+      via Wikipedia
     </p>
   );
 }

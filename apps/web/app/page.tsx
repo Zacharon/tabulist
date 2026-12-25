@@ -74,7 +74,7 @@ export default async function HomePage() {
             <div className="mt-7">
               <AddressFinder
                 congress={finderCongress(composition.asOf)}
-                label="Your street address, or a ZIP code"
+                label="Your street address, ZIP code, or a member’s name"
               />
             </div>
           )}

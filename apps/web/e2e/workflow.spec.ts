@@ -4,11 +4,15 @@ import { expect, test } from '@playwright/test';
 // search → explore filter and sort → profile → compare → framework evaluate.
 test('search, explore, profile, compare and evaluate a framework', async ({ page }) => {
   await page.goto('/races');
-  const search = page.getByRole('searchbox', { name: 'Search members by name' });
+  const search = page.getByRole('searchbox', {
+    name: 'Search members, states, ZIP codes and bills',
+  });
   await search.fill('Ashvale');
   await search.press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=Ashvale/);
+  await expect(page.getByRole('main').getByRole('link', { name: 'Avery Ashvale' })).toBeVisible();
 
-  await expect(page).toHaveURL(/\/explore\?q=Ashvale/);
+  await page.goto('/explore?q=Ashvale');
   const table = page.getByRole('region', { name: /members of Congress/i });
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await expect(table.getByRole('link', { name: 'Avery Ashvale' })).toBeVisible();

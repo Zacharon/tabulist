@@ -239,23 +239,26 @@ export function scorecardColumnDef(scorecard: ScorecardColumn): ColumnDef {
 /**
  * Every column available for this dataset, in display order. With `coverage`, a column
  * no one in the scope has data for is hidden by default (a whole column of "No data"
- * says nothing) but stays available in the column picker.
+ * says nothing) but stays available in the column picker. Promises are added by hand, so
+ * until someone in the scope has one, their columns are not offered at all.
  */
 export function allColumns(
   scorecards: readonly ScorecardColumn[],
   coverage?: FieldCoverage,
 ): ColumnDef[] {
-  const fixed = FIXED_COLUMNS.map((c): ColumnDef => {
+  const offered = FIXED_COLUMNS.filter(
+    (c) => c.group !== 'promises' || !coverage || coverage.promisesRated > 0,
+  );
+  const fixed = offered.map((c): ColumnDef => {
     const withData = c.dataField && coverage ? coverage[c.dataField] : undefined;
     return withData === undefined
       ? { ...c }
       : { ...c, withData, defaultVisible: c.defaultVisible && withData > 0 };
   });
-  const promisesAt = fixed.findIndex((c) => c.group === 'promises');
   return [
-    ...fixed.slice(0, promisesAt),
+    ...fixed.filter((c) => c.group !== 'promises'),
     ...scorecards.map(scorecardColumnDef),
-    ...fixed.slice(promisesAt),
+    ...fixed.filter((c) => c.group === 'promises'),
   ];
 }
 

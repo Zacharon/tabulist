@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { formatDate, safeHref } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
+import { voteTitle } from '@/lib/vote-name';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
 import { ProfileSection } from './section';
@@ -95,7 +96,7 @@ export async function PlatformSection({ slug, platform }: { slug: string; platfo
                           {v.position ? POSITION_LABEL[v.position] : 'No record'}
                         </span>
                         <span className="min-w-0 text-ink-2">
-                          {v.bill?.title ?? v.rollcall.question}
+                          {voteTitle(v)}
                           <span className="num block text-xs text-ink-3">
                             {formatDate(v.rollcall.voteDate)} · {v.rollcall.question} ·{' '}
                             {v.rollcall.result}

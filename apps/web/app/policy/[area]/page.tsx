@@ -13,6 +13,7 @@ import {
   formatNumber,
   formerLabel,
   ordinal,
+  parsePositiveInt,
   rollCallNumber,
   safeHref,
   seatLabel,
@@ -61,7 +62,7 @@ export default async function PolicyAreaPage({
         ? 'house'
         : 'senate';
   const votes = chamber === 'house' ? house : senate;
-  const page = Math.max(1, Number.parseInt(first(query.page) ?? '1', 10) || 1);
+  const page = parsePositiveInt(query.page) ?? 1;
   const notes = new SourceNotes('policy', sources);
 
   // "How every member voted": the same rollcalls through frameworks.evaluate, read only for
@@ -149,7 +150,7 @@ export default async function PolicyAreaPage({
                 const billHref = safeHref(v.bill?.url);
                 return (
                   <li
-                    key={v.rollcall.number}
+                    key={`${v.rollcall.congress}-${v.rollcall.chamber}-${v.rollcall.number}`}
                     data-rollcall={`${v.rollcall.chamber}.${v.rollcall.congress}.${v.rollcall.number}`}
                     data-value={JSON.stringify([v.tally.yea, v.tally.nay, v.rollcall.result])}
                     data-source={JSON.stringify([
@@ -252,7 +253,7 @@ export default async function PolicyAreaPage({
                       </th>
                       {votes.items.map((v, i) => (
                         <th
-                          key={v.rollcall.number}
+                          key={`${v.rollcall.congress}-${v.rollcall.chamber}-${v.rollcall.number}`}
                           scope="col"
                           className="num sticky top-0 z-[2] border-b border-control bg-sunk px-2 py-2 text-center font-semibold"
                           title={v.bill?.title ?? v.rollcall.question}
@@ -318,7 +319,7 @@ export default async function PolicyAreaPage({
                             const state = states[i]?.state;
                             return (
                               <td
-                                key={v.rollcall.number}
+                                key={`${v.rollcall.congress}-${v.rollcall.chamber}-${v.rollcall.number}`}
                                 data-state={state ?? undefined}
                                 className="num border-b border-rule px-2 py-2 text-center group-hover:bg-sunk/60"
                               >

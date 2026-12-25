@@ -76,114 +76,130 @@ export default async function SourcesPage() {
           No sources are registered yet. Run an ingest to load data.
         </p>
       ) : (
-        <ol className="mt-10 space-y-10">
-          {status.sources.map((source) => {
-            const url = safeHref(source.url);
-            const license = safeHref(source.licenseUrl);
-            const run = source.lastRun;
-            return (
-              <li
-                key={source.id}
-                id={`source-${source.id}`}
-                data-source={source.id}
-                data-value={JSON.stringify([
-                  run?.status ?? null,
-                  run?.id ?? null,
-                  source.lastSuccess?.id ?? null,
-                  source.lastSuccess?.finishedAt ?? source.lastSuccess?.startedAt ?? null,
-                ])}
-                className="scroll-mt-6"
-              >
-                <h2 className="section-title">
-                  {url ? (
-                    <a className="link-quiet" href={url} rel="noreferrer">
-                      {source.name}
-                    </a>
-                  ) : (
-                    source.name
-                  )}
-                </h2>
-                <p className="mt-1 max-w-3xl text-ink-2">{source.description}</p>
-                <dl className="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
-                  <dt className="text-ink-2">Terms</dt>
-                  <dd>
-                    {source.license}{' '}
-                    {license ? (
-                      <a className="link" href={license} rel="noreferrer">
-                        Read the terms
-                      </a>
-                    ) : null}
-                  </dd>
-                  <dt className="text-ink-2">Last checked</dt>
-                  <dd
-                    data-checked
-                    data-value={JSON.stringify(source.freshness.lastSuccessfulCheckAt)}
+        <>
+          <nav aria-label="Jump to a source" className="mt-6">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {status.sources.map((source) => (
+                <li key={source.id}>
+                  <a
+                    href={`#source-${source.id}`}
+                    className="link inline-flex min-h-9 items-center"
                   >
-                    {formatDate(source.freshness.lastSuccessfulCheckAt) ?? 'Not yet checked'}
-                    <span className="block text-ink-2">
-                      When the source was last fetched successfully, whether or not anything had
-                      changed
-                    </span>
-                  </dd>
-                  <dt className="text-ink-2">Last changed</dt>
-                  <dd data-changed data-value={JSON.stringify(source.freshness.lastChangedAt)}>
-                    {formatDate(source.freshness.lastChangedAt) ?? 'Never'}
-                    <span className="block text-ink-2">
-                      When new data from this source was last published here
-                    </span>
-                  </dd>
-                  <dt className="text-ink-2">Data covers through</dt>
-                  <dd data-covers data-value={JSON.stringify(source.freshness.coverageThrough)}>
-                    {formatDate(source.freshness.coverageThrough) ?? 'No date'}
-                    {source.freshness.coverageBasis ? (
-                      <span className="block text-ink-2">{source.freshness.coverageBasis}</span>
-                    ) : null}
-                  </dd>
-                  <dt className="text-ink-2">Last successful load</dt>
-                  <dd>
-                    {source.lastSuccess
-                      ? `${formatDate(source.lastSuccess.finishedAt ?? source.lastSuccess.startedAt)} (run ${source.lastSuccess.id}, adapter ${source.lastSuccess.adapterVersion}, scope ${source.lastSuccess.scope})`
-                      : 'Never'}
-                  </dd>
-                  <dt className="text-ink-2">Latest run</dt>
-                  <dd>
-                    {run ? (
-                      <>
-                        <span className="font-semibold">{STATUS_LABEL[run.status]}</span>, started{' '}
-                        {formatDate(run.startedAt)}
-                        {run.error ? (
-                          <span className="mt-1 block text-ink-2">Error: {run.error}</span>
-                        ) : null}
-                      </>
+                    {source.name}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+          <ol className="mt-8 space-y-10">
+            {status.sources.map((source) => {
+              const url = safeHref(source.url);
+              const license = safeHref(source.licenseUrl);
+              const run = source.lastRun;
+              return (
+                <li
+                  key={source.id}
+                  id={`source-${source.id}`}
+                  data-source={source.id}
+                  data-value={JSON.stringify([
+                    run?.status ?? null,
+                    run?.id ?? null,
+                    source.lastSuccess?.id ?? null,
+                    source.lastSuccess?.finishedAt ?? source.lastSuccess?.startedAt ?? null,
+                  ])}
+                  className="scroll-mt-6"
+                >
+                  <h2 className="section-title">
+                    {url ? (
+                      <a className="link-quiet" href={url} rel="noreferrer">
+                        {source.name}
+                      </a>
                     ) : (
-                      'No runs yet'
+                      source.name
                     )}
-                  </dd>
-                  {run && Object.keys(run.counts).length > 0 ? (
-                    <>
-                      <dt className="text-ink-2">Records loaded</dt>
-                      <dd>
-                        <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5 sm:grid-cols-3">
-                          {runCountRows(run.counts).map((row) => (
-                            <li
-                              key={row.key}
-                              data-count={row.key}
-                              data-value={JSON.stringify(run.counts[row.key])}
-                              className="flex justify-between gap-3 border-b border-rule py-0.5"
-                            >
-                              <span className="min-w-0 text-ink-2">{row.label}</span>
-                              <span className="num whitespace-nowrap">{row.value}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </dd>
-                    </>
-                  ) : null}
-                </dl>
-              </li>
-            );
-          })}
-        </ol>
+                  </h2>
+                  <p className="mt-1 max-w-3xl text-ink-2">{source.description}</p>
+                  <dl className="mt-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[10rem_1fr]">
+                    <dt className="text-ink-2">Terms</dt>
+                    <dd>
+                      {source.license}{' '}
+                      {license ? (
+                        <a className="link" href={license} rel="noreferrer">
+                          Read the terms
+                        </a>
+                      ) : null}
+                    </dd>
+                    <dt className="text-ink-2">Last checked</dt>
+                    <dd
+                      data-checked
+                      data-value={JSON.stringify(source.freshness.lastSuccessfulCheckAt)}
+                    >
+                      {formatDate(source.freshness.lastSuccessfulCheckAt) ?? 'Not yet checked'}
+                      <span className="block text-ink-2">
+                        When the source was last fetched successfully, whether or not anything had
+                        changed
+                      </span>
+                    </dd>
+                    <dt className="text-ink-2">Last changed</dt>
+                    <dd data-changed data-value={JSON.stringify(source.freshness.lastChangedAt)}>
+                      {formatDate(source.freshness.lastChangedAt) ?? 'Never'}
+                      <span className="block text-ink-2">
+                        When new data from this source was last published here
+                      </span>
+                    </dd>
+                    <dt className="text-ink-2">Data covers through</dt>
+                    <dd data-covers data-value={JSON.stringify(source.freshness.coverageThrough)}>
+                      {formatDate(source.freshness.coverageThrough) ?? 'No date'}
+                      {source.freshness.coverageBasis ? (
+                        <span className="block text-ink-2">{source.freshness.coverageBasis}</span>
+                      ) : null}
+                    </dd>
+                    <dt className="text-ink-2">Last successful load</dt>
+                    <dd>
+                      {source.lastSuccess
+                        ? `${formatDate(source.lastSuccess.finishedAt ?? source.lastSuccess.startedAt)} (run ${source.lastSuccess.id}, adapter ${source.lastSuccess.adapterVersion}, scope ${source.lastSuccess.scope})`
+                        : 'Never'}
+                    </dd>
+                    <dt className="text-ink-2">Latest run</dt>
+                    <dd>
+                      {run ? (
+                        <>
+                          <span className="font-semibold">{STATUS_LABEL[run.status]}</span>, started{' '}
+                          {formatDate(run.startedAt)}
+                          {run.error ? (
+                            <span className="mt-1 block text-ink-2">Error: {run.error}</span>
+                          ) : null}
+                        </>
+                      ) : (
+                        'No runs yet'
+                      )}
+                    </dd>
+                    {run && Object.keys(run.counts).length > 0 ? (
+                      <>
+                        <dt className="text-ink-2">Records loaded</dt>
+                        <dd>
+                          <ul className="grid grid-cols-2 gap-x-6 gap-y-0.5 sm:grid-cols-3">
+                            {runCountRows(run.counts).map((row) => (
+                              <li
+                                key={row.key}
+                                data-count={row.key}
+                                data-value={JSON.stringify(run.counts[row.key])}
+                                className="flex justify-between gap-3 border-b border-rule py-0.5"
+                              >
+                                <span className="min-w-0 text-ink-2">{row.label}</span>
+                                <span className="num whitespace-nowrap">{row.value}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </dd>
+                      </>
+                    ) : null}
+                  </dl>
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
 
       <section aria-labelledby="citing" className="rule-strong mt-16 pt-6">

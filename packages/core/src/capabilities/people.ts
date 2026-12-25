@@ -11,7 +11,7 @@ import {
   term,
   votePosition,
 } from '@civic-ledger/db';
-import { and, asc, desc, eq, ilike, inArray, lt, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, lte, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
@@ -33,9 +33,9 @@ import {
   StateCodeSchema,
 } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
+import { matchNames, plainText } from '../search/names';
 import { ContactSchema, contactsOf } from './contact';
 import {
-  containsPattern,
   countCards,
   findCard,
   MemberScopeSchema,
@@ -50,7 +50,15 @@ import { PortraitSchema, portraitFacts } from './portraits';
 // people.search@1 ------------------------------------------------------------
 
 export const PeopleSearchInput = z.strictObject({
-  q: z.string().trim().min(1).max(100).optional().describe('Name contains (case-insensitive)'),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      'A name or part of one. Accents, common nicknames (Bernie, Chuck) and initials (AOC) work',
+    ),
   scope: MemberScopeSchema.default('all').describe(
     'Default all: search finds former members too; each item says whether it is current',
   ),
@@ -62,6 +70,9 @@ export const PeopleSearchInput = z.strictObject({
 
 export const PeopleSearchOutput = z.object({
   items: z.array(PersonSummarySchema),
+  closeMatch: z
+    .boolean()
+    .describe('True when nobody matched `q` as typed and `items` are the nearest spellings'),
   ...PageSchema,
 });
 
@@ -71,34 +82,73 @@ export const peopleSearch = defineCapability({
   kind: 'read',
   audience: 'public',
   summary:
-    'Find current and former members by name, chamber, state or party. Ordered by name; current members first.',
+    'Find current and former members by name, chamber, state or party. Current members first, then the closest name.',
   input: PeopleSearchInput,
   output: PeopleSearchOutput,
   async handler({ db }, input) {
     const where = and(
       scopeWhere(input.scope),
-      input.q ? ilike(personCard.fullName, containsPattern(input.q)) : undefined,
       input.chamber ? eq(personCard.chamber, input.chamber) : undefined,
       input.state ? eq(personCard.state, input.state) : undefined,
       input.party ? eq(personCard.party, input.party) : undefined,
     );
+    const { limit, offset } = input;
+    if (input.q) return { ...(await namedLike(db, input.q, where, input)), limit, offset };
     const [items, total] = await Promise.all([
       db
         .select(personSummaryColumns)
         .from(personCard)
         .where(where)
-        .orderBy(
-          sql`${personSummaryColumns.isCurrent} desc`,
-          asc(personCard.sortName),
-          asc(personCard.personId),
-        )
-        .limit(input.limit)
-        .offset(input.offset),
+        .orderBy(...BY_NAME)
+        .limit(limit)
+        .offset(offset),
       countCards(db, where),
     ]);
-    return { items, total, limit: input.limit, offset: input.offset };
+    return { items, closeMatch: false, total, limit, offset };
   },
 });
+
+const BY_NAME = [
+  sql`${personSummaryColumns.isCurrent} desc`,
+  asc(personCard.sortName),
+  asc(personCard.personId),
+];
+
+/** Spelling and nicknames are judged in code, over every name the other filters leave. */
+async function namedLike(
+  db: Db,
+  q: string,
+  where: SQL | undefined,
+  { limit, offset }: { limit: number; offset: number },
+) {
+  const names = await db
+    .select({
+      personId: personCard.personId,
+      fullName: personCard.fullName,
+      isCurrent: personSummaryColumns.isCurrent,
+    })
+    .from(personCard)
+    .where(where)
+    .orderBy(...BY_NAME);
+  const { order, close } = matchNames(
+    q,
+    names.map((n) => ({ text: plainText(n.fullName), isCurrent: n.isCurrent })),
+  );
+  const ids = order.slice(offset, offset + limit).map((at) => names[at]?.personId ?? 0);
+  const rows =
+    ids.length === 0
+      ? []
+      : await db
+          .select({ personId: personCard.personId, ...personSummaryColumns })
+          .from(personCard)
+          .where(inArray(personCard.personId, ids));
+  const byId = new Map(rows.map(({ personId, ...row }) => [personId, row]));
+  return {
+    items: ids.flatMap((id) => byId.get(id) ?? []),
+    closeMatch: close,
+    total: order.length,
+  };
+}
 
 // people.get@1 ---------------------------------------------------------------
 
@@ -230,7 +280,8 @@ export const peopleGet = defineCapability({
         .where(eq(platformPosition.personId, row.id))
         .orderBy(desc(platformPosition.cycle), asc(policyArea.name)),
       portraitFacts(db, row.id, row.slug),
-      contactsOf(db, [slug]),
+      // Contact details are given only while a member serves, so a former one needs no query.
+      card.row.isCurrent ? contactsOf(db, [slug]) : null,
     ]);
 
     const { id: _id, ...personFields } = row;
@@ -238,7 +289,7 @@ export const peopleGet = defineCapability({
       person: withProvenance(personFields),
       card: card.row,
       portrait,
-      contact: contacts.get(slug) ?? null,
+      contact: contacts?.get(slug) ?? null,
       identifiers,
       terms: terms.map(withProvenance),
       candidacies: candidacies.map(withProvenance),

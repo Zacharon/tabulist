@@ -11,6 +11,8 @@ import {
   formatYears,
   memberTitle,
   ordinal,
+  parseNonNegativeInt,
+  parsePositiveInt,
   partyAbbreviation,
   safeHref,
   seatLabel,
@@ -138,6 +140,22 @@ describe('safeHref (untrusted URLs from data)', () => {
     expect(safeHref('data:text/html,hi')).toBeNull();
     expect(safeHref('/relative')).toBeNull();
     expect(safeHref(null)).toBeNull();
+  });
+});
+
+describe('query integer parsing', () => {
+  it('accepts only strict integer digits', () => {
+    expect(parseNonNegativeInt('0')).toBe(0);
+    expect(parseNonNegativeInt(' 25 ')).toBe(25);
+    expect(parseNonNegativeInt(['50', '99'])).toBe(50);
+    expect(parseNonNegativeInt('')).toBeNull();
+    expect(parseNonNegativeInt(undefined)).toBeNull();
+    expect(parseNonNegativeInt('-1')).toBeNull();
+    expect(parseNonNegativeInt('1.5')).toBeNull();
+    expect(parseNonNegativeInt('119abc')).toBeNull();
+    expect(parseNonNegativeInt('9007199254740991')).toBeNull();
+    expect(parsePositiveInt('0')).toBeNull();
+    expect(parsePositiveInt('119')).toBe(119);
   });
 });
 

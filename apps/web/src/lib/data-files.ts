@@ -27,7 +27,12 @@ export const DATA_FILES: DataFile[] = [
   {
     path: 'votes.txt',
     about:
-      'Every roll call in the two Congresses on file, one JSON record a line, newest first, with the count by party.',
+      'Every roll call in the two Congresses on file, one JSON record a line, newest first, with what the vote was on and the count by party.',
+  },
+  {
+    path: 'measures.txt',
+    about:
+      'The bills, resolutions and nominees those roll calls were on. The first half is words to search, one line each; after the blank line, one JSON record a line in the same order, with the latest vote.',
   },
   {
     path: 'races.json',

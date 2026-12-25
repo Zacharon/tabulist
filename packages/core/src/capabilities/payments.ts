@@ -3,11 +3,9 @@ import { candidate, committee, person, committeeContribution as tx } from '@civi
 import { and, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
-import oct from '../payments/2026-10.json';
-import nov from '../payments/2026-11.json';
 import { ProvenanceSchema } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
-import filingEditions from './filing-editions.json';
+import coloradoEdition from './colorado-payments.json';
 import { containsPattern } from './person-card';
 
 const payment = z.object({
@@ -29,11 +27,16 @@ const output = payment.extend({
   provenance: ProvenanceSchema.optional(),
   memberSlug: z.string().nullish(),
 });
-const editions = { '2026-10': oct, '2026-11': nov };
+// Each month is megabytes, so it loads only when a search reaches it.
+// The paths must be literal: bundlers cannot follow a computed one.
+const editions = {
+  '2026-11': () => import('../payments/2026-11.json'),
+  '2026-10': () => import('../payments/2026-10.json'),
+};
 let colorado: z.infer<typeof output>[] | undefined;
 function coloradoPayments() {
   if (colorado) return colorado;
-  const { records, retrieved } = filingEditions.payments;
+  const { records, retrieved } = coloradoEdition;
   const raw: unknown[] = JSON.parse(gunzipSync(Buffer.from(records, 'base64')).toString());
   colorado = raw.map((row) =>
     output.parse({
@@ -47,14 +50,16 @@ function coloradoPayments() {
   return colorado;
 }
 const cache = new Map<string, z.infer<typeof payment>[]>();
-function load(period: keyof typeof editions) {
-  const existing = cache.get(period);
-  if (existing) return existing;
-  const rows = payment
-    .array()
-    .parse(JSON.parse(gunzipSync(Buffer.from(editions[period].records, 'base64')).toString()));
-  cache.set(period, rows);
-  return rows;
+async function load(period: keyof typeof editions) {
+  const { default: edition } = await editions[period]();
+  let rows = cache.get(period);
+  if (!rows) {
+    rows = payment
+      .array()
+      .parse(JSON.parse(gunzipSync(Buffer.from(edition.records, 'base64')).toString()));
+    cache.set(period, rows);
+  }
+  return { edition, rows };
 }
 export const paymentsList = defineCapability({
   name: 'payments.list',
@@ -146,8 +151,8 @@ export const paymentsList = defineCapability({
     let index = 0;
     for (const period of ['2026-11', '2026-10'] as const) {
       if (month && period !== month) continue;
-      const edition = editions[period];
-      for (const row of load(period)) {
+      const { edition, rows } = await load(period);
+      for (const row of rows) {
         if (
           !row.feed.startsWith(source) ||
           (term &&

@@ -126,12 +126,12 @@ describe('Explore → explore.table input', () => {
     expect(groups.indexOf('scorecards')).toBeLessThan(groups.indexOf('promises'));
   });
 
-  it('hides a default column nobody has data for, but keeps it choosable', () => {
+  it('hides a default column nobody has data for, and offers it unless it is hand-made', () => {
     const coverage = {
       tenureYears: 539,
       totalReceiptsCents: 533,
       pacShare: 530,
-      smallDollarShare: 419,
+      smallDollarShare: 0,
       industryCodingCoverage: 500,
       outsideSupportCents: 533,
       outsideOpposeCents: 533,
@@ -143,10 +143,15 @@ describe('Explore → explore.table input', () => {
       promiseKeptRate: 0,
     };
     const defaults = visibleColumns(null, [], coverage).map((c) => c.id);
-    expect(defaults).not.toContain('kept');
-    expect(defaults).toContain('small');
-    expect(visibleColumns(['kept'], [], coverage).map((c) => c.id)).toEqual(['kept']);
-    expect(allColumns([], coverage).find((c) => c.id === 'kept')?.withData).toBe(0);
+    expect(defaults).not.toContain('small');
+    expect(defaults).toContain('pac');
+    expect(visibleColumns(['small'], [], coverage).map((c) => c.id)).toEqual(['small']);
+    expect(allColumns([], coverage).find((c) => c.id === 'small')?.withData).toBe(0);
+    // Nobody has a promise on file, so there is nothing to choose; one rating brings them back.
+    const promises = (rated: number) =>
+      allColumns([], { ...coverage, promisesRated: rated }).filter((c) => c.group === 'promises');
+    expect(promises(0)).toEqual([]);
+    expect(promises(1).map((c) => c.id)).toEqual(['kept', 'rated']);
   });
 });
 

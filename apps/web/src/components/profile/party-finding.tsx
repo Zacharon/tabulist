@@ -144,9 +144,11 @@ export function PartyFinding({
       />
       <div className="finding-actions">
         <ShareButton path={`/people/${person.slug}`} title={sentence} />
-        <a className="link" href="#latest">
-          See the latest ones
-        </a>
+        {latestVoteLists(record).length > 0 ? (
+          <a className="link" href="#latest">
+            See the latest ones
+          </a>
+        ) : null}
       </div>
       <details className="finding-how">
         <summary>What this counts</summary>
@@ -160,15 +162,11 @@ export function PartyFinding({
   );
 }
 
-/** What the member did lately: where they left the party, and how they voted on passing bills. */
-export function LatestVotes({ record, count = 4 }: { record: Record; count?: number }) {
-  if (record.congress === null) return null;
+function latestVoteLists(record: Record) {
+  if (record.congress === null) return [];
   const newest = [...record.votes].reverse();
   const inCongress = congressName(record.congress);
-  // One line per measure: a bill can take several votes in a row.
-  const oncePerTitle = (votes: Vote[]) =>
-    votes.filter((v, i) => !v.title || votes.findIndex((o) => o.title === v.title) === i);
-  const lists = [
+  return [
     {
       id: 'split',
       title: record.party
@@ -182,7 +180,15 @@ export function LatestVotes({ record, count = 4 }: { record: Record; count?: num
       votes: newest.filter((v) => v.finalPassage),
     },
   ].filter((list) => list.votes.length > 0);
+}
+
+/** What the member did lately: where they left the party, and how they voted on passing bills. */
+export function LatestVotes({ record, count = 4 }: { record: Record; count?: number }) {
+  const lists = latestVoteLists(record);
   if (lists.length === 0) return null;
+  // One line per measure: a bill can take several votes in a row.
+  const oncePerTitle = (votes: Vote[]) =>
+    votes.filter((v, i) => !v.title || votes.findIndex((o) => o.title === v.title) === i);
   return (
     <section
       id="latest"

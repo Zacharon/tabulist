@@ -21,15 +21,21 @@ import {
   shardOf,
   type VotesIndex,
 } from '../../apps/web/static-copy/connector/lookup';
+import type { LocalFile } from '../../apps/web/static-copy/directory';
 import {
+  agreementOfEveryPair,
   type CapabilityContext,
   type CapabilityInput,
   type CapabilityName,
   type CapabilityOutput,
+  congressBasis,
   dispatch,
+  glanceOf,
+  PeopleGlanceOutput,
   registry,
 } from '../../packages/core/src';
-import { peopleCompare } from '../../packages/core/src/capabilities/people';
+import { measureText } from '../../packages/core/src/search/measures';
+import { plainText } from '../../packages/core/src/search/names';
 import { membersCsv } from './members-csv';
 
 type Schema = z.core.JSONSchema.JSONSchema;
@@ -42,6 +48,7 @@ const TITLES: Partial<Record<CapabilityName, string>> = {
   'people.compare': 'Compare members',
   'money.summary': "Member's campaign money",
   'votes.list': 'Roll-call votes',
+  'votes.search': 'Find bills and nominees by their votes',
   'votes.attendance': "Member's attendance",
   'scores.list': "Member's third-party scores",
   'promises.list': "Member's campaign promises",
@@ -74,6 +81,7 @@ const pageOf = (size: number) => (p: Properties) => {
 /** Narrows the published input to what the saved records can answer. */
 const NARROWED: Partial<Record<CapabilityName, (properties: Properties) => void>> = {
   'votes.list': pageOf(20),
+  'votes.search': pageOf(20),
   'people.search': pageOf(20),
   'explore.table': (p) => {
     pageOf(10)(p);
@@ -150,12 +158,15 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     sorts: readonly K[],
   ) => {
     write(`${name}.txt`, packList(rows));
+    const files = [name];
     for (const sort of sorts) {
       const known = rows.filter((r) => r.item[sort] != null);
       if (known.length === 0) continue;
       known.sort((a, b) => Number(b.item[sort]) - Number(a.item[sort]));
       write(`${name}-${sort}.txt`, packList(known));
+      files.push(`${name}-${sort}`);
     }
+    return files;
   };
 
   // Votes: one line per roll call, then one character per roll call for each member.
@@ -172,17 +183,27 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     );
     areas[id] = inArea.map((item) => lineOf.get(keyOf(item.rollcall)) as number);
   }
+  const nominations = await everyPage((offset) =>
+    read('votes.list', { nominations: 'only', limit: 100, offset }),
+  );
   write('votes-index.json', {
     rollcalls: items.map((i) => [i.rollcall.congress, i.rollcall.chamber]),
     areas,
+    nominations: nominations.map((item) => lineOf.get(keyOf(item.rollcall)) as number),
   } satisfies VotesIndex);
   write('policy-areas.json', policy);
+  const measures = await everyPage((offset) => read('votes.search', { limit: 100, offset }));
+  write(
+    'measures.txt',
+    packList(measures.map((item) => ({ cells: [measureText(item), String(item.congress)], item }))),
+  );
 
   // Read directly: votes.list pages one member at a time, over an hour for the whole roster.
   const positions = new Map<string, string[]>();
   const recorded = await ctx.db
     .select({
       slug: person.slug,
+      rollcallId: votePosition.rollcallId,
       congress: rollcall.congress,
       chamber: rollcall.chamber,
       number: rollcall.number,
@@ -200,16 +221,15 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     positions.set(row.slug, own);
   }
 
-  // Called directly: the public input allows four members, the handler computes every pair.
-  const { voteAgreement } = await peopleCompare.handler(ctx, { slugs: [...positions.keys()] });
+  // Counted from the rows above: `people.compare` takes over a minute for every pair at once.
+  const { record } = await congressBasis(ctx.db);
   const agreement = new Map<string, PersonFile['agreement']>();
   const addPair = (one: string, other: string, pair: PersonFile['agreement'][string]) => {
     const own = agreement.get(one) ?? {};
     own[other] = pair;
     agreement.set(one, own);
   };
-  for (const { a, b, congress, sharedVotes, agreed } of voteAgreement) {
-    if (sharedVotes === 0 || congress === null) continue;
+  for (const { a, b, congress, sharedVotes, agreed } of agreementOfEveryPair(recorded, record)) {
     addPair(a, b, [sharedVotes, agreed, congress]);
     addPair(b, a, [sharedVotes, agreed, congress]);
   }
@@ -236,15 +256,25 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     for (const { congress } of attendance.congresses)
       if (congress !== attendance.congress)
         otherAttendance[congress] = await read('votes.attendance', { slug, congress });
+    const profile = await read('people.get', { slug });
+    const scores = await read('scores.list', { slug });
+    const promised = await read('promises.list', { slug });
+    // Called directly: `people.glance` would read these four again for every member.
+    const glance = await glanceOf(ctx, slug, {
+      profile,
+      money: newest,
+      promises: promised,
+      scores,
+    });
     const file: PersonFile = {
-      profile: await read('people.get', { slug }),
-      glance: await read('people.glance', { slug }),
+      profile,
+      glance: PeopleGlanceOutput.parse(glance),
       money,
       moneyCycle: String(newest.cycle),
       attendance,
       otherAttendance,
-      scores: await read('scores.list', { slug }),
-      promises: await read('promises.list', { slug }),
+      scores,
+      promises: promised,
       positions: (positions.get(slug) ?? noPositions()).join(''),
       agreement: agreement.get(slug) ?? {},
     };
@@ -261,7 +291,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     'people-index.txt',
     packList(
       index.map((p) => ({
-        cells: [p.fullName.toLowerCase(), p.isCurrent ? '1' : '0', p.state, p.chamber, p.party],
+        cells: [plainText(p.fullName), p.isCurrent ? '1' : '0', p.state, p.chamber, p.party],
         item: p,
       })),
     ),
@@ -285,11 +315,12 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   }
   write('races.json', { list, people: seats } satisfies RacesFile);
 
-  // State and local records, one file per state and kind.
+  // State and local records: one file per state and kind, and all officeholders, whom the site's
+  // own search starts with.
   const local = await read('directory.list', {});
-  write('local.json', { retrieved: local.retrieved, portals: local.filingPortals });
-  for (const state of local.states)
-    for (const kind of LOCAL_KINDS) {
+  const lists: string[] = [];
+  for (const state of [...local.states, undefined])
+    for (const kind of state ? LOCAL_KINDS : (['Officeholder'] as const)) {
       const found = await everyPage((offset) => read('directory.list', { state, kind, offset }));
       if (found.length === 0) continue;
       const saved = found.map((row) => {
@@ -305,16 +336,24 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
             row.publisherId,
           ].join(' '),
         );
-        // This site does not serve the saved photos, so point at the publisher's own.
-        const photo = row.photo && { ...row.photo, url: row.photo.sourceUrl };
+        // This site does not serve the saved photos, so point at the publisher's own. The list of
+        // everyone is for the site's search, which shows none, and is a quarter smaller without.
+        const photo = state && row.photo ? { ...row.photo, url: row.photo.sourceUrl } : null;
         const district = row.office.split(' · District ').slice(1).at(-1);
         return {
           cells: [search, normalize(row.place), district, row.year, row.level],
           item: { ...row, photo },
         };
       });
-      writeSorted(`local/${state}-${kind}`, saved, LOCAL_SORTS);
+      lists.push(...writeSorted(`local/${state ?? 'all'}-${kind}`, saved, LOCAL_SORTS));
     }
+  const { filingPortals: portals, items: firstPage, ...totals } = local;
+  write('local.json', {
+    ...totals,
+    portals,
+    items: firstPage.map((item) => ({ ...item, photo: null })),
+    files: lists,
+  } satisfies LocalFile);
 
   const { states, retrieved, cycle } = await read('committees.list', {});
   write('committees.json', { states, retrieved, cycle });

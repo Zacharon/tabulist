@@ -6,9 +6,12 @@ import {
   answerZip,
   CENSUS_GEOCODER,
   censusUrl,
+  congressOn,
   readQuestion,
 } from '../src/lib/finder/lookup';
+import { answerName, namesFile } from '../src/lib/finder/names';
 import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
+import { searchPlaces } from '../src/lib/finder/search-places';
 import { STATE_NAMES } from '../src/lib/states';
 
 const zipFile = readFileSync(new URL('../public/zip-districts.txt', import.meta.url), 'utf8');
@@ -31,18 +34,73 @@ describe('what was typed', () => {
   });
 
   it('says what to type instead, in place of sending something useless', () => {
-    for (const text of ['', 'Main Street', '1234', 'PO Box 12, Madison, WI', 'P.O. Box 9'])
+    for (const text of ['', '1234', 'PO Box 12, Madison, WI', 'P.O. Box 9'])
       expect(readQuestion(text).kind).toBe('help');
   });
 });
 
+describe('a name in the address box', () => {
+  const file = namesFile([
+    { slug: 'ted-cruz', fullName: 'Ted Cruz', state: 'TX', district: null },
+    { slug: 'mike-lee', fullName: 'Mike Lee', state: 'UT', district: null },
+    { slug: 'susie-lee', fullName: 'Susie Lee', state: 'NV', district: 3 },
+  ]);
+
+  it('opens the one member meant, asks when several fit, and never guesses at a typo', () => {
+    expect(readQuestion(' Ted  Cruz ')).toEqual({ kind: 'name', name: 'Ted Cruz' });
+    expect(answerName(file, 'Ted Cruz')).toEqual({ kind: 'go', href: '/people/ted-cruz' });
+    expect(answerName(file, 'lee')).toMatchObject({
+      kind: 'choices',
+      links: [
+        { href: '/people/mike-lee', label: 'Mike Lee (Utah)' },
+        { href: '/people/susie-lee', label: 'Susie Lee (Nevada, District 3)' },
+      ],
+    });
+    expect(answerName(file, 'ted curz')).toMatchObject({
+      kind: 'choices',
+      text: 'Did you mean:',
+      links: [{ label: 'Ted Cruz (Texas)' }],
+    });
+  });
+
+  it('explains a street without a house number', () => {
+    for (const typed of ['Main Street', 'Main St, Madison, WI'])
+      expect(answerName(file, typed)).toMatchObject({ kind: 'help' });
+  });
+});
+
+describe('places in a search', () => {
+  const labels = (typed: string) => searchPlaces(typed).map((p) => p.label);
+
+  it('finds a state or a district that exists', () => {
+    expect(searchPlaces('Texas')).toEqual([{ href: '/state/tx', label: 'Texas' }]);
+    for (const typed of ['TX-10', 'tx 10', 'Texas 10th district'])
+      expect(searchPlaces(typed)[0]?.href, typed).toBe('/district/tx-10');
+    expect(labels('senators from West Virginia')).toEqual(['West Virginia']);
+    expect(labels('Wyoming 1')).toEqual(['Wyoming']);
+    expect(labels('TX-99')).toEqual(['Texas']);
+  });
+
+  it('does not read a state into other words', () => {
+    for (const typed of ['HR 1', 'Farm bill', 'in', 'me too', 'Bernie Sanders'])
+      expect(labels(typed), typed).toEqual(typed === 'in' ? ['Indiana'] : []);
+  });
+});
+
+it('knows which Congress sits on a day', () => {
+  expect(congressOn(new Date(2026, 11, 24))).toBe(119);
+  expect(congressOn(new Date(2027, 0, 2))).toBe(119);
+  expect(congressOn(new Date(2027, 0, 3))).toBe(120);
+  expect(congressOn(new Date(2028, 0, 1))).toBe(120);
+});
+
 describe('ZIP codes', () => {
   it('goes straight to a district, a whole state, or a choice when the code is split', () => {
-    expect(answerZip(zipFile, '53703', 119)).toEqual({ kind: 'place', id: 'wi-2' });
-    expect(answerZip(zipFile, '82001', 119)).toEqual({ kind: 'place', id: 'wy' });
+    expect(answerZip(zipFile, '53703', 119)).toEqual({ kind: 'go', href: '/district/wi-2' });
+    expect(answerZip(zipFile, '82001', 119)).toEqual({ kind: 'go', href: '/state/wy' });
     expect(answerZip(zipFile, '60614', 119)).toMatchObject({
       kind: 'choices',
-      ids: ['il-5', 'il-7'],
+      links: [{ href: '/district/il-5' }, { href: '/district/il-7' }],
     });
   });
 
@@ -72,17 +130,26 @@ describe('ZIP codes', () => {
 
 describe('the Census Bureau’s answer', () => {
   it('reads a district, and an at-large seat under either of its numbers', () => {
-    expect(answerCensus(census(match('5502')), 119)).toEqual({ kind: 'place', id: 'wi-2' });
-    expect(answerCensus(census(match('5600')), 119)).toEqual({ kind: 'place', id: 'wy' });
-    expect(answerCensus(census(match('1198')), 119)).toEqual({ kind: 'place', id: 'dc' });
+    expect(answerCensus(census(match('5502')), 119)).toEqual({
+      kind: 'go',
+      href: '/district/wi-2',
+    });
+    expect(answerCensus(census(match('5600')), 119)).toEqual({ kind: 'go', href: '/state/wy' });
+    expect(answerCensus(census(match('1198')), 119)).toEqual({ kind: 'go', href: '/state/dc' });
   });
 
   it('asks when several places match, but not when they share a district', () => {
     expect(answerCensus(census(match('5502'), match('1705')), 119)).toMatchObject({
       kind: 'choices',
-      ids: ['wi-2', 'il-5'],
+      links: [
+        { href: '/district/wi-2', label: 'Wisconsin, District 2' },
+        { href: '/district/il-5' },
+      ],
     });
-    expect(answerCensus(census(match('5502'), match('5502')), 119)).toMatchObject({ id: 'wi-2' });
+    expect(answerCensus(census(match('5502'), match('5502')), 119)).toEqual({
+      kind: 'go',
+      href: '/district/wi-2',
+    });
   });
 
   it('gives plain help for no match, another Congress or a broken reply', () => {
@@ -110,9 +177,17 @@ describe('the address stays private', () => {
   });
 
   it('is never stored, logged or put in this site’s own addresses', () => {
-    const code = read('../src/lib/finder/mount.ts') + read('../src/lib/finder/lookup.ts');
+    const code = ['mount', 'lookup', 'names', 'site-search']
+      .map((name) => read(`../src/lib/finder/${name}.ts`))
+      .join('\n');
     expect(code).not.toMatch(/localStorage|sessionStorage|document\.cookie|console\.|sendBeacon/);
-    expect(code.match(/fetch\([^)]*\)/g)).toEqual(['fetch(ZIP_FILE)']);
+    // Whole files only, each named by a constant, so nothing typed can be part of a request.
+    expect(code.match(/\bfetch\([^)]*\)/g)).toEqual(['fetch(path)']);
+    expect(code.match(/fetchText\([^)]*\)/g)?.toSorted()).toEqual([
+      'fetchText(NAMES_FILE)',
+      'fetchText(ZIP_FILE)',
+      'fetchText(ZIP_FILE)',
+    ]);
     expect(code).toContain("setAttribute('sandbox', 'allow-scripts')");
   });
 });

@@ -45,6 +45,23 @@ describe('coerceQuery', () => {
     expect(coerce('people.compare', 'slugs=a-b,c-d')).toEqual({ slugs: ['a-b', 'c-d'] });
   });
 
+  it('answers a key repeated up to the header limit like any other repeat', () => {
+    // About 8,000 repeats fit in the server's 16 KB of headers.
+    const repeats = Array.from({ length: 8_000 }, (_, i) => String(i));
+    const query = (key: string) => repeats.map((value) => `${key}=${value}`).join('&');
+    expect(coerce('people.compare', `${query('slugs')}&slugs=`)).toEqual({
+      slugs: [...repeats, ''],
+    });
+    for (const key of ['a', 'limit']) {
+      expect(() => coerce('people.search', query(key))).toThrow(
+        expect.objectContaining({
+          code: 'invalid_input',
+          issues: [{ path: key, message: 'Parameter given more than once' }],
+        }),
+      );
+    }
+  });
+
   it('accepts the whole input as JSON', () => {
     const input = JSON.stringify({ sort: [{ column: 'state' }] });
     expect(coerce('explore.table', new URLSearchParams({ input }).toString())).toEqual({
