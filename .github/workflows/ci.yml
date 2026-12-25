@@ -101,7 +101,8 @@ jobs:
 
   # Playwright: AI-free workflows, axe, keyboard, URL state, before-hydration actions,
   # UI = /api/v1 = MCP on one Postgres (shared-values), then the performance budget.
-  # Each Next server seeds its own throwaway PGlite. The entries together run what
+  # Each Next server seeds its own throwaway PGlite, and shared-values starts and restarts its
+  # own embedded Postgres, so this job needs no database service. The entries together run what
   # `pnpm test:e2e` runs; the performance budget gets a machine to itself, so it needs no
   # `desktop` run before it.
   e2e:
@@ -115,22 +116,8 @@ jobs:
           - { name: desktop-1, args: '--project=desktop --shard=1/2' }
           - { name: desktop-2, args: '--project=desktop --shard=2/2' }
           - { name: performance, args: '--project=performance --no-deps' }
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
     env:
       NEXT_TELEMETRY_DISABLED: 1
-      # shared-values.spec.ts creates its own database here instead of an embedded Postgres.
-      PG_TEST_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
