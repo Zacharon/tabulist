@@ -123,13 +123,47 @@ test('the masthead search keeps a ZIP code and an address out of the page addres
   const search = page.getByRole('searchbox', {
     name: 'Search members, states, ZIP codes and bills',
   });
-  await search.fill(ADDRESS);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(decodeURIComponent(request.url())));
+  for (const typed of [ADDRESS, `Apt 4, ${ADDRESS} 53703`]) {
+    await search.fill(typed);
+    await search.press('Enter');
+    await expect(page.locator('[data-search-status]')).toContainText('the box on the home page');
+    await expect(page).toHaveURL(/\/races$/);
+  }
+  await search.fill('PO Box 12, Madison, WI 53703');
   await search.press('Enter');
-  await expect(page.locator('[data-search-status]')).toContainText('the box on the home page');
-  await expect(page).toHaveURL(/\/races$/);
+  await expect(page.locator('[data-search-status]')).toContainText('five-digit ZIP code');
+  expect(asked.filter((url) => /Main.St|Box.12/i.test(url))).toEqual([]);
   await search.fill('53703');
   await search.press('Enter');
   await expect(page).toHaveURL(/\/district\/wi-2$/);
+});
+
+test('text held back as an address is sent nowhere until the visitor asks to search for it', async ({
+  page,
+}) => {
+  const asked: string[] = [];
+  page.on('request', (request) =>
+    asked.push(decodeURIComponent(`${request.url()} ${request.postData() ?? ''}`)),
+  );
+  await page.goto('/races');
+  await expect(page.locator('form[data-site-search][data-ready]')).toBeVisible();
+  const search = page.getByRole('searchbox', {
+    name: 'Search members, states, ZIP codes and bills',
+  });
+  await search.fill('Zebra Street, small business');
+  await search.press('Enter');
+  const anyway = page.getByRole('button', { name: 'Not an address? Search for it' });
+  await anyway.hover();
+  await anyway.focus();
+  await page.waitForLoadState('networkidle');
+  expect(asked.filter((request) => /zebra/i.test(request))).toEqual([]);
+  await anyway.click();
+  await expect(page).toHaveURL(/\/search\?q=Zebra.*&anyway=1$/);
+  await expect(page.locator('main')).toContainText(
+    'Nothing here fits “Zebra Street, small business”',
+  );
 });
 
 test('without scripts the box says so and the states still lead to every member', async ({

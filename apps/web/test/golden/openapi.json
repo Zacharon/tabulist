@@ -65,7 +65,8 @@
                               "type": "string"
                             },
                             "district": {
-                              "type": "number"
+                              "type": "number",
+                              "description": "0 for a state with one seat, and for the District of Columbia, whose delegate cannot vote on final passage"
                             },
                             "congress": {
                               "type": "number"

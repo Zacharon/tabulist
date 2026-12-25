@@ -18,7 +18,11 @@ const response = z.object({
 });
 const area = z.object({
   state: z.string(),
-  district: z.number(),
+  district: z
+    .number()
+    .describe(
+      '0 for a state with one seat, and for the District of Columbia, whose delegate cannot vote on final passage',
+    ),
   congress: z.number(),
   city: z.string().nullable(),
   county: z.string().nullable(),
@@ -67,8 +71,8 @@ export const addressLookup = defineCapability({
         return rows?.length === 1 ? rows[0] : undefined;
       };
       const code = one(`${congress}th Congressional Districts`)?.GEOID;
-      // The Census Bureau numbers a delegate's seat 98; like a state's only seat, it is 0 here.
-      const district = Number(code?.slice(2).replace('98', '00'));
+      // The Census Bureau numbers the District of Columbia's seat 98; like a state's only seat, it is 0 here.
+      const district = code === '1198' ? 0 : Number(code?.slice(2));
       if (
         !code ||
         !/^\d{4}$/.test(code) ||

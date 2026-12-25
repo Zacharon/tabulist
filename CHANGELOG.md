@@ -19,6 +19,8 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Fixed: `address.lookup` answers for the District of Columbia. The address box no longer stays on
   "Looking…" when a download breaks off.
 - The address box takes a member's name and opens their page.
+- Fixed: an address that starts with a flat, a post office box or a letter, typed in the search box,
+  no longer ends up in the page address. "Not an address? Search for it" is there for the rest.
 - Every vote says what it was on where the source does: a nominee and the post, or what a Senate
   amendment would do. Each links to the House or Senate's own page for it.
 - A senator's votes on nominees are one line with the count and the latest, and a link to them all.
