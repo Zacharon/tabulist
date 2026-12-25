@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
+import { parseNonNegativeInt, safeHref } from '@/lib/format';
 import { readOrInvalid } from '@/server/capabilities';
 export const metadata = { title: 'Federal PACs and parties' };
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
@@ -19,9 +20,9 @@ export default async function Committees({
   if (DEMO_BUILD) notFound();
   const params = await searchParams;
   const q = typeof params.q === 'string' ? params.q.trim() : '';
-  const state = typeof params.state === 'string' ? params.state.trim() : '';
+  const state = typeof params.state === 'string' ? params.state.trim().toUpperCase() : '';
   const sort = typeof params.sort === 'string' ? params.sort : 'name';
-  const offset = Number(params.offset ?? 0);
+  const offset = parseNonNegativeInt(params.offset) ?? 0;
   const result = await readOrInvalid('committees.list', {
     state: state || undefined,
     q,
@@ -40,8 +41,15 @@ export default async function Committees({
   const { items, total, next, retrieved } = result.data;
   const active = metrics.find(([key]) => key === sort);
   const largest = active ? Number(items[0]?.[active[0]]) : 0;
-  const page = (n: number) =>
-    `/committees?${new URLSearchParams({ q, sort, state, offset: String(n) })}`;
+  const page = (n: number) => {
+    const next = new URLSearchParams();
+    if (q) next.set('q', q);
+    if (state) next.set('state', state);
+    if (sort && sort !== 'name') next.set('sort', sort);
+    if (n > 0) next.set('offset', String(n));
+    const qs = next.toString();
+    return qs ? `/committees?${qs}` : '/committees';
+  };
   return (
     <section className="page-frame records-page py-6 sm:py-10">
       <div className="grid gap-5 pb-6 lg:grid-cols-[3fr_2fr] lg:items-end">
@@ -165,9 +173,16 @@ export default async function Committees({
             className="grid gap-4 py-5 border-b border-rule lg:grid-cols-[2fr_3fr] lg:gap-10"
           >
             <div className="min-w-0">
-              <a href={r.url} className="text-sm underline underline-offset-4">
-                FEC · {r.id} ↗
-              </a>
+              {safeHref(r.url) ? (
+                <a
+                  href={safeHref(r.url) ?? undefined}
+                  className="text-sm underline underline-offset-4"
+                >
+                  FEC · {r.id} ↗
+                </a>
+              ) : (
+                <span className="text-sm">FEC · {r.id}</span>
+              )}
               <span className="ml-3 text-sm">{r.state ?? 'Mailing state unavailable'}</span>
               {STATIC_BUILD ? null : (
                 <Link className="link ml-3 text-sm" href={`/payments?q=${r.id}`}>

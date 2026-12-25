@@ -7,7 +7,9 @@
 (() => {
   const load = () => import('/_static/profile-sections.js');
   const query = new URLSearchParams(location.search);
-  if (['area', 'vpage', 'congress', 'nominees', 'cycle'].some((name) => query.has(name))) load();
+  // Without its code the page keeps the first view it was saved with.
+  if (['area', 'vpage', 'congress', 'nominees', 'cycle'].some((name) => query.has(name)))
+    load().catch(() => {});
   document.addEventListener('click', (event) => {
     const link = event.target.closest?.('a[href]');
     if (!link || link.target || event.defaultPrevented || event.button !== 0) return;

@@ -132,6 +132,23 @@ function withMinus(text: string): string {
   return text.replace('-', MINUS);
 }
 
+/** No list here is near this long, and page times rows must stay a number the reads accept. */
+const LARGEST_ASKED = 1_000_000;
+
+/** A whole number from the page address, or null for anything else. Of a repeated one, the first. */
+export function parseNonNegativeInt(raw: string | string[] | undefined): number | null {
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  if (!value || !/^\d+$/.test(value)) return null;
+  const parsed = Number(value);
+  return parsed <= LARGEST_ASKED ? parsed : null;
+}
+
+/** The same, from 1 up. */
+export function parsePositiveInt(raw: string | string[] | undefined): number | null {
+  const parsed = parseNonNegativeInt(raw);
+  return parsed !== null && parsed > 0 ? parsed : null;
+}
+
 /** Only http(s) links from data reach `href`; anything else renders as plain text. */
 export function safeHref(url: string | null | undefined): string | null {
   if (!url) return null;

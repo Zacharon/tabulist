@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
+import { parseNonNegativeInt, safeHref } from '@/lib/format';
 import { readOrInvalid } from '@/server/capabilities';
 export const metadata = { title: 'Campaign payments' };
 // Federal contributions are queried from the database, which a static copy does not have.
@@ -26,7 +27,7 @@ export default async function Payments({
     const value = params[key];
     if (typeof value === 'string' && value.trim()) query.set(key, value.trim());
   }
-  const offset = Number(params.offset ?? 0);
+  const offset = parseNonNegativeInt(params.offset) ?? 0;
   // An old link to the federal list opens on the default instead of on nothing.
   if (!query.has('source') || (STATIC_BUILD && query.get('source') === 'FEC'))
     query.set('source', DEFAULT_SOURCE);
@@ -182,7 +183,7 @@ export default async function Payments({
             <div className="md:text-right">
               <strong className="num text-xl">{usd.format(r.amountCents / 100)}</strong>
               <p className="text-sm">
-                <a className="link" href={r.url}>
+                <a className="link" href={safeHref(r.url) ?? undefined}>
                   {r.feed === 'FEC'
                     ? `FEC · ${r.reference}`
                     : r.feed === 'CO'
