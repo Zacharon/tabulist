@@ -1,0 +1,4 @@
+# Labels of our own runner, so actionlint accepts the backup and ingest workflows.
+self-hosted-runner:
+  labels:
+    - civic-ledger-ops

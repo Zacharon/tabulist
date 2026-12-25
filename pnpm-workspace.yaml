@@ -18,6 +18,8 @@ overrides:
   # vite is transitive (vitest > vite). Hold it at a patched 8.3.x or later:
   # GHSA-p4f5-76q4-ffq7 (critical, fixed 8.3.7) and GHSA-rq7h-c2jc-7f22 (fixed 8.3.3).
   vite: ^8.3.8
+  # drizzle-kit still asks for esbuild 0.18 through a retired loader: GHSA-67mh-4wv8-2f99 (fixed 0.25.0).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.12
 auditConfig:
   # Dev-tree advisories that have no patched release, each accepted in docs/DECISIONS.md and
   # recorded with a review date and an expiry (at most 30 days) in scripts/audit/exceptions.json.
