@@ -25,6 +25,7 @@ export const CACHE_CLASS: Partial<Record<CapabilityName, CacheClass>> = {
   'committees.list': 'reference',
   'directory.list': 'reference',
   'people.search': 'data',
+  'votes.search': 'data',
   'people.get': 'data',
   'people.glance': 'data',
   // Binary: sent with its own policy by media.ts (immutable only for a matching cache key).

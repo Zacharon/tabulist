@@ -21,7 +21,7 @@ const VIEWS: Record<
   { params: string[]; view: (q: URLSearchParams) => Promise<ReactNode> }
 > = {
   votes: {
-    params: ['area', 'vpage', 'congress'],
+    params: ['area', 'vpage', 'congress', 'nominees'],
     view: async (q) => {
       // biome-ignore lint/suspicious/noExplicitAny: `answer` covers every capability's shape.
       const { card } = (await answer(record, 'people.get', { slug })) as any;
@@ -30,6 +30,7 @@ const VIEWS: Record<
         area: q.get('area'),
         page: whole(q.get('vpage')) ?? 1,
         congress: whole(q.get('congress')),
+        nominees: q.get('nominees') === '1',
         member: { name: lastName(card.sortName), state: card.state },
       });
     },

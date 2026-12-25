@@ -74,13 +74,15 @@ test.describe('smallest phone', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('header search is visible and runs the Explore name filter', async ({ page }) => {
+  test('header search is visible and finds a member', async ({ page }) => {
     await page.goto('/people/avery-ashvale');
-    const search = page.getByRole('searchbox', { name: 'Search members by name' });
+    const search = page.getByRole('searchbox', {
+      name: 'Search members, states, ZIP codes and bills',
+    });
     await expect(search).toBeVisible();
     await search.fill('Ashvale');
     await search.press('Enter');
-    await expect(page).toHaveURL(/\/explore\?q=Ashvale/);
+    await expect(page).toHaveURL(/\/search\?q=Ashvale/);
     await expect(page.getByRole('link', { name: 'Avery Ashvale' }).first()).toBeVisible();
   });
 

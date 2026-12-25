@@ -9,6 +9,17 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- Search (`/search`) for members, states, districts and bills in one box, on every page. It forgives
+  spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
+  word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
+  `people.search` for the API and MCP.
+- The address box takes a member's name and opens their page.
+- Every vote says what it was on where the source does: a nominee and the post, or what a Senate
+  amendment would do. Each links to the House or Senate's own page for it.
+- A senator's votes on nominees are one line with the count and the latest, and a link to them all.
+- Campaign payments on the public site opens on records it can show, and links to FEC.gov for the
+  federal ones.
+- Scorecards, promises, platforms and frameworks are not mentioned until one is on file.
 - Phone number, Washington office, website and contact form for members in office, on their page and
   on state and district pages.
 - Download the records (`/data`): every current member as a spreadsheet, and the files behind the

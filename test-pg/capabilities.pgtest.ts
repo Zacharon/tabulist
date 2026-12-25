@@ -94,7 +94,10 @@ beforeAll(async () => {
       { slug: a, limit: 5 },
       { policyArea: 'education', congress: 119, chamber: 'senate' },
       { limit: 3, offset: 1 },
+      { slug: a, nominations: 'exclude', limit: 5 },
+      { nominations: 'only' },
     ],
+    'votes.search': [{}, { q: 'act', congress: 119, limit: 3 }, { q: 'HR 1' }],
     'votes.attendance': [
       { slug: a },
       { slug: b, congress: 119 },

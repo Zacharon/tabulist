@@ -8,7 +8,7 @@ import { ExploreTransitionProvider, PendingRegion } from '@/components/explore/e
 import { VoteBasis } from '@/components/explore/vote-basis';
 import { Pagination } from '@/components/pagination';
 import { COMPARE_MAX, compareHref } from '@/lib/compare-list';
-import { allColumns, visibleColumns } from '@/lib/explore-columns';
+import { allColumns, type ScorecardColumn, visibleColumns } from '@/lib/explore-columns';
 import { exploreParsers, scopeOf, serializeExplore } from '@/lib/explore-params';
 import { describeSort, exploreTableInput, resolvedSort } from '@/lib/explore-query';
 import { safeHref } from '@/lib/format';
@@ -18,7 +18,7 @@ import { comparedNames } from '@/server/compare-names';
 export const metadata: Metadata = {
   title: 'Explore',
   description:
-    'Sort and filter every current member of Congress, or include former members, by money, votes, scores and promises.',
+    'Sort and filter every current member of Congress, or include former members, by money, votes and an academic voting score.',
 };
 
 const loadExplore = createLoader(exploreParsers);
@@ -59,7 +59,7 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
             : 'Every current member, one table'}
         </h1>
         <p className="mt-3 text-ink-2">
-          Money, votes, independent scores and promises side by side for the{' '}
+          Money, votes and independent scores side by side for the{' '}
           <span className="num">{facets.scopes.current}</span> members now serving in Congress
           {scope === 'all' ? (
             <>
@@ -201,29 +201,7 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
         <h2 id="explore-notes" className="sr-only">
           How to read this table
         </h2>
-        <div>
-          <h3 className="font-semibold text-ink">Scorecards</h3>
-          {scorecards.length === 0 ? (
-            <p className="mt-1">No publisher has cleared terms for score display yet.</p>
-          ) : (
-            <ul className="mt-1 space-y-1.5">
-              {scorecards.map((s) => (
-                <li key={s.publisherId}>
-                  {s.name}, which describes itself as {s.selfDescribedOrientation}.{' '}
-                  {safeHref(s.methodologyUrl) ? (
-                    <a
-                      className="link"
-                      href={safeHref(s.methodologyUrl) ?? undefined}
-                      rel="noreferrer"
-                    >
-                      Methodology
-                    </a>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <ScorecardNotes scorecards={scorecards} />
         <div>
           <h3 className="font-semibold text-ink">DW-NOMINATE</h3>
           <p className="mt-1">
@@ -236,6 +214,28 @@ export default async function ExplorePage({ searchParams }: PageProps<'/explore'
           </p>
         </div>
       </section>
+    </div>
+  );
+}
+
+/** Who made each scorecard column, while there is one. */
+function ScorecardNotes({ scorecards }: { scorecards: ScorecardColumn[] }) {
+  if (scorecards.length === 0) return null;
+  return (
+    <div>
+      <h3 className="font-semibold text-ink">Scorecards</h3>
+      <ul className="mt-1 space-y-1.5">
+        {scorecards.map((s) => (
+          <li key={s.publisherId}>
+            {s.name}, which describes itself as {s.selfDescribedOrientation}.{' '}
+            {safeHref(s.methodologyUrl) ? (
+              <a className="link" href={safeHref(s.methodologyUrl) ?? undefined} rel="noreferrer">
+                Methodology
+              </a>
+            ) : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

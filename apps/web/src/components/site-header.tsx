@@ -1,12 +1,10 @@
-import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { NavLinks } from './nav-links';
+import { SiteSearch } from './site-search';
 
 /**
- * Masthead: wordmark and member search, then the main navigation, on a 2px ink rule.
- * Search is an ordinary GET to Explore's name filter (`explore.table` `q`), the same
- * command as `/api/v1/explore.table?q=`. Home leaves it out: that page asks for an address, and
- * a second box beside it would ask a different question.
+ * Masthead: wordmark and search, then the main navigation, on a 2px ink rule. Home leaves the
+ * search out: that page asks for an address, and a second box would ask a different question.
  */
 export function SiteHeader() {
   return (
@@ -30,26 +28,7 @@ export function SiteHeader() {
             aria-label="Site"
             className="site-search block w-full lg:w-72 lg:justify-self-end"
           >
-            <form action="/explore" className="relative">
-              <label htmlFor="site-search" className="sr-only">
-                Search members by name
-              </label>
-              <Search
-                aria-hidden="true"
-                strokeWidth={1.75}
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3"
-              />
-              <input
-                id="site-search"
-                name="q"
-                type="search"
-                required
-                maxLength={100}
-                autoComplete="off"
-                placeholder="Search members by name"
-                className="field w-full bg-transparent pl-9 text-base"
-              />
-            </form>
+            <SiteSearch />
           </search>
         </div>
       </div>

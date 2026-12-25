@@ -9,7 +9,7 @@ const ADDRESS = '2 E Main St, Madison, WI';
 const GEOCODER = /^https:\/\/geocoding\.geo\.census\.gov\//;
 const LAYER = '119th Congressional Districts';
 
-const box = (page: Page) => page.getByLabel('Your street address, or a ZIP code');
+const box = (page: Page) => page.getByLabel('Your street address, ZIP code, or a member’s name');
 const status = (page: Page) => page.locator('[data-finder-status]');
 
 async function open(page: Page) {
@@ -98,6 +98,38 @@ test('a split ZIP code offers its districts, and the ZIP code is never sent', as
   await expect(page).toHaveURL(/\/state\/ak$/);
   expect(asked).toEqual([]);
   expect(elsewhere.filter((r) => /53543|99501/.test(r))).toEqual([]);
+});
+
+test('a member’s name opens the member, and a near miss asks first', async ({ page }) => {
+  const { asked, elsewhere } = await census(page, ['5502']);
+  await open(page);
+  await find(page, 'Avery Ashvael');
+  await expect(status(page)).toContainText('Did you mean');
+  await expect(status(page).getByRole('link', { name: 'Avery Ashvale' })).toHaveAttribute(
+    'href',
+    '/people/avery-ashvale',
+  );
+  await find(page, 'Avery Ashvale');
+  await expect(page).toHaveURL(/\/people\/avery-ashvale$/);
+  expect(asked).toEqual([]);
+  expect(elsewhere.filter((r) => /Ashvael/i.test(r))).toEqual([]);
+});
+
+test('the masthead search keeps a ZIP code and an address out of the page address', async ({
+  page,
+}) => {
+  await page.goto('/races');
+  await expect(page.locator('form[data-site-search][data-ready]')).toBeVisible();
+  const search = page.getByRole('searchbox', {
+    name: 'Search members, states, ZIP codes and bills',
+  });
+  await search.fill(ADDRESS);
+  await search.press('Enter');
+  await expect(page.locator('[data-search-status]')).toContainText('the box on the home page');
+  await expect(page).toHaveURL(/\/races$/);
+  await search.fill('53703');
+  await search.press('Enter');
+  await expect(page).toHaveURL(/\/district\/wi-2$/);
 });
 
 test('without scripts the box says so and the states still lead to every member', async ({
