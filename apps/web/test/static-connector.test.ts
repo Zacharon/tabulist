@@ -3,12 +3,13 @@ import { rollcall } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { and, eq } from 'drizzle-orm';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { writeConnectorData } from '../../../scripts/static/connector-data';
 import { agentCard } from '../static-copy/connector/a2a';
 import type { Operation } from '../static-copy/connector/catalog';
 import { connector } from '../static-copy/connector/index';
 import { savedDirectory } from '../static-copy/directory';
+import { record } from '../static-copy/shims/capabilities';
 import { plain, seededStack, toQuery } from './stack';
 
 const ORIGIN = 'https://tabulist.test';
@@ -321,6 +322,32 @@ describe('static copy: the directory from saved files', () => {
       path === 'local.json' ? JSON.stringify({ retrieved: '2026-12-14', portals: [] }) : load(path);
     expect(await savedDirectory(older, {})).toBeNull();
     expect(await savedDirectory(older, input)).toBeNull();
+  });
+
+  it('leaves a list that arrived empty or cut short to the full engine', async () => {
+    const [name, input] = ['local/CA-Officeholder.txt', { state: 'CA', kind: 'Officeholder' }];
+    const list = (await load(name)) as string;
+    const bodies = list.indexOf('\n\n') + 2;
+    for (const cut of ['', list.slice(0, 40), list.slice(0, bodies), list.slice(0, bodies + 40)])
+      expect(
+        await savedDirectory(async (path) => (path === name ? cut : load(path)), input),
+        `${cut.length} characters`,
+      ).toBeNull();
+  });
+
+  it('asks whether the saved lists are current, so an old and a new file never mix', async () => {
+    const asked = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}'));
+    vi.stubGlobal('fetch', asked);
+    try {
+      await Promise.all(['local.json', 'local/CA-Candidate.txt', 'votes.txt'].map(record));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(asked.mock.calls.map(([url, init]) => [url, init?.cache])).toEqual([
+      ['/data/v1/local.json', 'no-cache'],
+      ['/data/v1/local/CA-Candidate.txt', 'no-cache'],
+      ['/data/v1/votes.txt', 'default'],
+    ]);
   });
 });
 

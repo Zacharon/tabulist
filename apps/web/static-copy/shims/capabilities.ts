@@ -31,7 +31,10 @@ function data(name: string): Promise<Any> {
 export const record: Load = (path) => {
   let file = records.get(path);
   if (!file) {
-    file = fetch(`/data/v1/${path}`).then((res) => {
+    // Browsers keep these files for an hour. The directory reads two together, so it asks whether
+    // each is current: after an update, one old and one new file would show rows under a wrong date.
+    const cache = path.startsWith('local') ? 'no-cache' : 'default';
+    file = fetch(`/data/v1/${path}`, { cache }).then((res) => {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`Could not load ${path}`);
       return res.text();

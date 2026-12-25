@@ -24,7 +24,7 @@ const text = (max: number) => (v: unknown) =>
 const FIELDS: Record<string, (value: unknown) => boolean> = {
   q: (v) => typeof v === 'string' && v.length <= 100,
   place: (v) => text(150)(v) && v !== '' && v === (v as string).trim(),
-  district: text(30),
+  district: (v) => text(30)(v) && v === (v as string).trim(),
   kind: oneOf(LOCAL_KINDS),
   level: oneOf(['State', 'County', 'City', 'City and county', 'School board', 'Other']),
   state: (v) => typeof v === 'string' && /^[A-Z]{2}$/.test(v),
@@ -32,6 +32,17 @@ const FIELDS: Record<string, (value: unknown) => boolean> = {
   sort: oneOf(LOCAL_SORTS),
   offset: (v) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 10_000_000,
 };
+
+/**
+ * Whether a list that was saved is gone or arrived cut short, which is not "no records". In a whole
+ * `packList` file the last record its index names is there, and ends the file.
+ */
+function lost(list: string | null, saved: boolean): boolean {
+  if (list === null) return saved;
+  const split = list.indexOf('\n\n');
+  const last = Number(list.slice(list.lastIndexOf('\t', split) + 1, split));
+  return split < 0 || list.indexOf('\n', split + 2 + last) !== list.length - 1;
+}
 
 /** The answer, or null when only the full engine can give it. A failed download throws. */
 export async function savedDirectory(
@@ -54,8 +65,7 @@ export async function savedDirectory(
   // A copy the browser kept from before this file held the lists.
   if (!files) return null;
   if (first) return { ...page, filingPortals: portals };
-  // A list that was saved and is gone is not "no records".
-  if (list === null && files.includes(name)) return null;
+  if (lost(list, files.includes(name))) return null;
   const found = (await answer(load, 'directory.list', { ...input, state: where, offset })) as Pick<
     Listing,
     'filingPortals' | 'retrieved' | 'total' | 'items' | 'next'
