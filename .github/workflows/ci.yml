@@ -112,8 +112,13 @@ jobs:
       fail-fast: false
       matrix:
         suite:
-          - { name: desktop-1, args: '--project=desktop --shard=1/2' }
-          - { name: desktop-2, args: '--project=desktop --shard=2/2' }
+          # One serial spec with its own servers: the longest single piece, so it runs alone.
+          - { name: shared-values, args: '--config playwright.parity.config.ts --retries=1 --forbid-only --reporter=github' }
+          # Everything else, new spec files included.
+          - { name: desktop-1, args: "--project=desktop --grep-invert='^desktop shared-values.spec.ts ' --shard=1/4" }
+          - { name: desktop-2, args: "--project=desktop --grep-invert='^desktop shared-values.spec.ts ' --shard=2/4" }
+          - { name: desktop-3, args: "--project=desktop --grep-invert='^desktop shared-values.spec.ts ' --shard=3/4" }
+          - { name: desktop-4, args: "--project=desktop --grep-invert='^desktop shared-values.spec.ts ' --shard=4/4" }
           - { name: performance, args: '--project=performance --no-deps' }
     services:
       postgres:
