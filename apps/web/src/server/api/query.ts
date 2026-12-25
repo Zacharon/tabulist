@@ -110,6 +110,13 @@ function validateSegments(segments: string[], key: string): void {
   }
 }
 
+/** Without this an array would drop the value: only numbered entries count. */
+function validatePosition(container: Container, segment: string, key: string): void {
+  if (Array.isArray(container) && !INDEX.test(segment)) {
+    throw invalid(key, `Use a position number (such as 0) instead of "${segment}" in "${key}"`);
+  }
+}
+
 /** Each key's values in order. Appends in place: a copy per repeat is quadratic in a long URL. */
 function groupValues(params: URLSearchParams): Map<string, string[]> {
   const grouped = new Map<string, string[]>();
@@ -153,6 +160,7 @@ export function coerceQuery(schema: Schema, params: URLSearchParams): unknown {
     let container: Container = root;
     let node: Schema | undefined = schema;
     for (const [i, segment] of segments.entries()) {
+      validatePosition(container, segment, key);
       node = childNode(node, segment);
       if (i === segments.length - 1) {
         if (existing(container, segment) !== undefined) {

@@ -103,6 +103,11 @@ describe('who won one state', () => {
       'Democrats won 1 of Ohio’s 2 House seats.',
       'The list names no winner for 1 seat.',
     ]);
+    expect(stateSentences('Ohio', [won('Democrat', false), { winner: null }], false)).toEqual([
+      'Democrats won 1 of Ohio’s 2 House seats.',
+      'The list names no winner for 1 seat.',
+      'The winner is not in the House today.',
+    ]);
     expect(stateSentences('Ohio', [{ winner: null }], false)).toEqual([]);
   });
 });

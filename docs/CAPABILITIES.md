@@ -112,8 +112,9 @@ idempotency key (gates 1-4 apply; gates 5-7 do not, there is no user data or ext
 - **`votes.search@1`** `{q?, congress?}` -> one item per bill, resolution or nominee with a roll
   call, bills and resolutions before nominees, each by latest vote: `title`, `otherTitles`, `bill`,
   `policyArea`, `rollcalls` (how many) and `latest`. Every word but the common ones ("bill", "act") must start a word of the titles or the
-  policy area; "HR 1" finds the bill with that number, not one that mentions it. Votes on nothing with a
-  name, such as to adjourn, are left out.
+  policy area; "HR 1" finds the bill with that number, not one that mentions it; beside other words, a number in
+  the title fits too. A `q` without a letter or digit finds nothing. Votes on nothing with a name,
+  such as to adjourn, are left out.
 - **`votes.list@1`** items carry `description` (the source's words for what was voted on) and
   `officialUrl`. `nominations` is `include` (default), `exclude` or `only`: Senate votes on nominees
   (A124).
@@ -183,9 +184,12 @@ The address box on Home takes a street address, a ZIP code or a state and opens
 `/district/<state>-<district>` or `/state/<code>`. The server has no part in it
 (DECISIONS A108):
 
-- **ZIP code or state**: looked up in the browser, in `public/zip-districts.txt` (Census
-  relationship file, written by `scripts/zip-districts.ts`). A ZIP in more than one district
-  lists each one and asks for the street address.
+- **ZIP code or state**: looked up in the browser, in
+  `public/zip-districts-by-prefix.txt` (Census relationship file, written by
+  `scripts/zip-districts.ts`), which the page downloads whole. Each line is a district and its
+  codes grouped by their first three digits: `546:01,03` is 54601 and 54603. A ZIP in more than
+  one district lists each one and asks for the street address. Rename the file if its format
+  changes, so a page that is already open says the list did not load instead of misreading it.
 - **Street address**: sent by the browser to the U.S. Census geocoder and nowhere else, from
   `public/address-lookup.html`, a sandboxed frame with its own content policy. The site never
   receives, stores or logs it, and it is never put in a page address. The line under the box

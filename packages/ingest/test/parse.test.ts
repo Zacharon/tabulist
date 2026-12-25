@@ -1,5 +1,9 @@
+import { createReadStream } from 'node:fs';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fecPipeRows, headerCsvRows } from '../src/parse/csv';
 import { jsonArrayElements } from '../src/parse/json-array';
 import {
@@ -87,5 +91,32 @@ describe('CSV readers', () => {
     await expect(collect(headerCsvRows(Readable.from([csv]), ['spe_id']))).rejects.toThrow(
       /spe_id/,
     );
+  });
+
+  it('passes on an error from the file instead of losing it', async () => {
+    const broken = () =>
+      Readable.from(
+        (async function* () {
+          yield 'a|b\n';
+          throw new Error('the disk went away');
+        })(),
+      );
+    await expect(collect(fecPipeRows(broken(), 2))).rejects.toThrow('the disk went away');
+    await expect(collect(headerCsvRows(broken(), []))).rejects.toThrow('the disk went away');
+  });
+
+  it('closes the file when reading stops early, and keeps the reason', async () => {
+    // Longer than one 64 KiB read, so the file is not at its end when reading stops.
+    const path = join(await mkdtemp(join(tmpdir(), 'civic-csv-')), 'long.txt');
+    await writeFile(path, 'a|b\n'.repeat(100_000));
+    const stops: [(file: Readable) => AsyncIterable<unknown>, RegExp][] = [
+      [(file) => fecPipeRows(file, 3), /expected 3 columns, got 2/],
+      [(file) => headerCsvRows(file, ['missing']), /Missing CSV column\(s\): missing/],
+    ];
+    for (const [rows, reason] of stops) {
+      const file = createReadStream(path);
+      await expect(collect(rows(file))).rejects.toThrow(reason);
+      await vi.waitFor(() => expect(file.closed).toBe(true));
+    }
   });
 });

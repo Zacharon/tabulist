@@ -60,6 +60,14 @@ export function newcomerSentence(result: HouseResult, begun: boolean): string {
 export const newcomerLabel = (begun: boolean) =>
   begun ? 'Not in the last House' : 'Not in the House today';
 
+/** "2 of the 5 winners are", "The winner is". */
+function newcomers(added: number, winners: number, begun: boolean): string {
+  const verb = added === 1 ? (begun ? 'was' : 'is') : begun ? 'were' : 'are';
+  return winners === 1
+    ? `The winner ${verb}`
+    : `${formatNumber(added)} of the ${formatNumber(winners)} winners ${verb}`;
+}
+
 /** The same answer for one state, counted from its own seats. */
 export function stateSentences(
   state: string,
@@ -73,7 +81,7 @@ export function stateSentences(
   if (items.length === 1) {
     return [
       `${only.fullName} won ${state}’s only House seat.`,
-      ...(only.alreadyInHouse ? [] : [`The winner ${begun ? 'was' : 'is'} ${absent}.`]),
+      ...(only.alreadyInHouse ? [] : [`${newcomers(1, 1, begun)} ${absent}.`]),
     ];
   }
   const parties = new Map<string, number>();
@@ -98,11 +106,7 @@ export function stateSentences(
   return [
     ...lead,
     ...(missing > 0 ? [`The list names no winner for ${seats(missing)}.`] : []),
-    ...(added > 0
-      ? [
-          `${formatNumber(added)} of the ${formatNumber(winners.length)} winners ${added === 1 ? (begun ? 'was' : 'is') : begun ? 'were' : 'are'} ${absent}.`,
-        ]
-      : []),
+    ...(added > 0 ? [`${newcomers(added, winners.length, begun)} ${absent}.`] : []),
   ];
 }
 

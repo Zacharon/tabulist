@@ -18,7 +18,11 @@ const response = z.object({
 });
 const area = z.object({
   state: z.string(),
-  district: z.number(),
+  district: z
+    .number()
+    .describe(
+      '0 for a state with one seat, and for the District of Columbia, whose delegate cannot vote on final passage',
+    ),
   congress: z.number(),
   city: z.string().nullable(),
   county: z.string().nullable(),
@@ -67,11 +71,13 @@ export const addressLookup = defineCapability({
         return rows?.length === 1 ? rows[0] : undefined;
       };
       const code = one(`${congress}th Congressional Districts`)?.GEOID;
+      // The Census Bureau numbers the District of Columbia's seat 98; like a state's only seat, it is 0 here.
+      const district = code === '1198' ? 0 : Number(code?.slice(2));
       if (
         !code ||
         !/^\d{4}$/.test(code) ||
         code.slice(0, 2) !== one('States')?.GEOID ||
-        Number(code.slice(2)) > 53
+        district > 53
       )
         return unavailable;
       const legislative = (side: string) =>
@@ -81,7 +87,7 @@ export const addressLookup = defineCapability({
         status: 'matched' as const,
         area: {
           state: match.addressComponents.state,
-          district: Number(code.slice(2)),
+          district,
           congress,
           vintage,
           city: one('Incorporated Places')?.BASENAME ?? null,

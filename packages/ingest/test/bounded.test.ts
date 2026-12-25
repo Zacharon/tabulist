@@ -1,15 +1,18 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import { cp, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DbHandle } from '@civic-ledger/db';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RawSnapshot } from '../src/adapter';
 import { ADAPTERS } from '../src/adapters/registry';
+import { fecPipeRows } from '../src/parse/csv';
 import { zipEntry } from '../src/parse/zip';
 import type { HttpDeps } from '../src/runtime/http';
 import { runIngest } from '../src/runtime/run';
 import { FIXTURES, freshDb, ingestFixture, SCOPES, testRuntime } from './helpers';
-import { writeZip } from './support/zip';
+import { writeZip, zipBuffer } from './support/zip';
 
 /**
  * H3-05: FEC pas2 / IE parsing must stream (no whole-file arrays before the first record
@@ -87,6 +90,24 @@ describe('streaming FEC parse (H3-05)', () => {
   });
 });
 
+it('closes the zip file when a bad row stops the reading, and keeps the reason', async () => {
+  const path = join(await mkdtemp(join(tmpdir(), 'civic-bounded-')), 'long.zip');
+  // Random, so it stays longer than one 64 KiB read once compressed.
+  await writeZip(path, 'long.txt', `${randomBytes(200_000).toString('hex')}\n`.repeat(2));
+  const close = vi.spyOn(fs, 'close');
+  try {
+    const read = async () => {
+      for await (const stream of zipEntry(path, 'long.txt', { maxBytes: 10_000_000 })) {
+        for await (const _ of fecPipeRows(stream, 3));
+      }
+    };
+    await expect(read()).rejects.toThrow(/expected 3 columns, got 1/);
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+  } finally {
+    close.mockRestore();
+  }
+});
+
 describe('byte caps (H3-05)', () => {
   let handle: DbHandle;
   beforeEach(async () => {
@@ -113,5 +134,20 @@ describe('byte caps (H3-05)', () => {
     const receipt = await ingestFixture(rt, 'fec-bulk');
     expect(receipt.status).toBe('failed');
     expect(receipt.error).toMatch(/exceeds the 200-byte decompression cap/);
+  });
+
+  it('writes a failed receipt when a zip turns out to be damaged part-way through', async () => {
+    const rt = await testRuntime(handle);
+    await ingestFixture(rt, 'congress-legislators');
+    const dir = await fecCopy();
+    const name = 'itpas2.txt';
+    const line = `${await firstPas2Line()}\n`;
+    const zip = zipBuffer(name, Buffer.from(line.repeat(50), 'latin1'));
+    // The index at the end stays intact; the compressed data after the local header does not.
+    zip.fill(0xff, 30 + name.length + 40, 30 + name.length + 60);
+    await writeFile(join(dir, 'pas226.zip'), zip);
+    const receipt = await ingestFixture(rt, 'fec-bulk', dir);
+    expect(receipt.status).toBe('failed');
+    expect(receipt.error).toMatch(/invalid|incorrect|too many bytes|not enough bytes/);
   });
 });

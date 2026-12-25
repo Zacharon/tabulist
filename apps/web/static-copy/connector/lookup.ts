@@ -127,12 +127,13 @@ const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&
 const CELL = '[^\\t\\n]*';
 
 /**
- * A page of the rows whose first cell holds every word and whose next cells have the given values.
+ * A page of the rows whose first cell holds every word, in one of its spellings if it has several,
+ * and whose next cells have the given values.
  * One pattern runs over the index: splitting a file into lines takes several times the CPU.
  */
 export function searchList(
   file: string | null,
-  words: string[],
+  words: (string | string[])[],
   cells: (string | string[] | undefined)[],
   { offset, limit }: { offset: number; limit: number },
 ) {
@@ -140,10 +141,15 @@ export function searchList(
   const split = Math.max(0, text.indexOf('\n\n'));
   const index = text.slice(0, split);
   // A word inside another adds nothing, and the longest rules a row out soonest.
-  const needed = [...new Set(words)]
-    .sort((a, b) => b.length - a.length)
-    .filter((word, i, all) => !all.slice(0, i).some((longer) => longer.includes(word)));
-  const holds = needed.map((word) => `(?=${CELL}${escapeRegExp(word)})`).join('');
+  const holds = words
+    .map((word) => [word].flat())
+    .sort(([a = ''], [b = '']) => b.length - a.length)
+    .filter(
+      (word, i, all) =>
+        !all.slice(0, i).some((longer) => longer.every((l) => word.some((w) => l.includes(w)))),
+    )
+    .map((word) => `(?=${CELL}(?:${word.map(escapeRegExp).join('|')}))`)
+    .join('');
   const rest = cells.map((want) =>
     want === undefined ? CELL : `(?:${[want].flat().map(escapeRegExp).join('|')})`,
   );
@@ -183,9 +189,11 @@ async function searchPeople(load: Load, input: Input) {
 /** `measures.txt`: every measure, its searchable words and its Congress. */
 async function searchVotes(load: Load, input: Input) {
   const { q, congress, limit, offset } = input;
+  const words = q ? measureWords(q) : [];
+  if (q && words.length === 0) return { items: [], total: 0, limit, offset };
   const found = searchList(
     await load('measures.txt'),
-    q ? measureWords(q) : [],
+    words,
     [congress === undefined ? undefined : String(congress)],
     input,
   );

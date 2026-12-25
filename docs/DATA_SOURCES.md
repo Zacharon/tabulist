@@ -221,8 +221,10 @@ Measured while building `packages/ingest`; the rules adopted are in DECISIONS A1
   layer name is refused rather than guessed.
 - **ZIP codes**: `https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_cd11920_zcta520_natl.txt`,
   119th Congress districts to 2020 ZIP Code Tabulation Areas. `scripts/zip-districts.ts` turns it into
-  `apps/web/public/zip-districts.txt`. Post office box ZIPs have no area and are missing, so the box asks
-  for the street address instead. Make the file again when the 120th Congress version is published.
+  `apps/web/public/zip-districts-by-prefix.txt`, one line per district with the codes grouped by their
+  first three digits (`546:01,03` is 54601 and 54603). Post office box ZIPs have no area and are missing,
+  so the box asks for the street address instead. Make the file again when the 120th Congress version
+  is published.
 
 ## 10. Clerk of the House, unofficial list of members-elect (who won each House seat) — U.S. government work, public domain
 

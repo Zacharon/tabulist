@@ -485,7 +485,7 @@ describe('member-photos ingest over HTTP (fake server, no network)', () => {
   useFreshDb();
   const TREE_SHA = 'c'.repeat(40);
   const gitBlobSha = (bytes: Uint8Array) =>
-    createHash('sha1').update(`blob ${bytes.length} `).update(bytes).digest('hex');
+    createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 
   /** The repository listing as GitHub states it: real size and git blob SHA-1 of each fixture. */
   const TREE = async (names: string[], extra: object = {}) => ({

@@ -1,5 +1,14 @@
-import type { Readable } from 'node:stream';
+import { pipeline, type Readable, type Transform } from 'node:stream';
 import { parse } from 'csv-parse';
+
+/**
+ * `input.pipe(parser)` for both directions: a read error (a damaged zip, a failing disk) reaches
+ * the reader of the rows instead of ending the process, and stopping early closes `input`.
+ */
+function pipeInto<T extends Transform>(input: Readable, parser: T): T {
+  pipeline(input, parser, () => {});
+  return parser;
+}
 
 /**
  * FEC bulk `.txt` rows: pipe-delimited, no header row, latin-1, no quoting (names may
@@ -10,7 +19,8 @@ export async function* fecPipeRows(
   expectedColumns: number,
 ): AsyncGenerator<string[]> {
   input.setEncoding('latin1');
-  const parser = input.pipe(
+  const parser = pipeInto(
+    input,
     parse({ delimiter: '|', quote: false, relax_column_count: true, skip_empty_lines: true }),
   );
   let line = 0;
@@ -30,7 +40,8 @@ export async function* headerCsvRows(
   encoding: BufferEncoding = 'utf8',
 ): AsyncGenerator<Record<string, string>> {
   input.setEncoding(encoding);
-  const parser = input.pipe(
+  const parser = pipeInto(
+    input,
     parse({ columns: (header: string[]) => header.map((h) => h.trim().toLowerCase()), bom: true }),
   );
   let checked = false;
