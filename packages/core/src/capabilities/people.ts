@@ -280,7 +280,8 @@ export const peopleGet = defineCapability({
         .where(eq(platformPosition.personId, row.id))
         .orderBy(desc(platformPosition.cycle), asc(policyArea.name)),
       portraitFacts(db, row.id, row.slug),
-      contactsOf(db, [slug]),
+      // Contact details are given only while a member serves, so a former one needs no query.
+      card.row.isCurrent ? contactsOf(db, [slug]) : null,
     ]);
 
     const { id: _id, ...personFields } = row;
@@ -288,7 +289,7 @@ export const peopleGet = defineCapability({
       person: withProvenance(personFields),
       card: card.row,
       portrait,
-      contact: contacts.get(slug) ?? null,
+      contact: contacts?.get(slug) ?? null,
       identifiers,
       terms: terms.map(withProvenance),
       candidacies: candidacies.map(withProvenance),
