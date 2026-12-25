@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { ProvenanceSchema } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
-import filingEditions from './filing-editions.json';
+import coloradoEdition from './colorado-payments.json';
 import { containsPattern } from './person-card';
 
 const payment = z.object({
@@ -36,7 +36,7 @@ const editions = {
 let colorado: z.infer<typeof output>[] | undefined;
 function coloradoPayments() {
   if (colorado) return colorado;
-  const { records, retrieved } = filingEditions.payments;
+  const { records, retrieved } = coloradoEdition;
   const raw: unknown[] = JSON.parse(gunzipSync(Buffer.from(records, 'base64')).toString());
   colorado = raw.map((row) =>
     output.parse({
