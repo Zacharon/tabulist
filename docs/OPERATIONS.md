@@ -102,13 +102,15 @@ load and refresh but cannot change the schema.
 The variables above only prove that `DATABASE_URL_READONLY` is *set*. Before the first read,
 the web app (at startup in `instrumentation.ts`, and again before the first read of a
 request path), and the MCP server (at startup) ask the database what that login can actually do
-(`packages/db/src/readonly-attestation.ts`, one catalog query on a separate connection):
+(`packages/db/src/readonly-attestation.ts`, one catalog query on a separate connection). Each
+finding covers the login and every role it is a member of, inherited or not, because it could
+`SET ROLE` to them:
 
 | Finding | Meaning | Production | Elsewhere |
 |---|---|---|---|
-| `superuser`, `create_role`, `create_db` | Role attributes that can write or grant themselves write | refuse | warn |
-| `owns_relations` | The login (or a role it is a member of) owns a table, view, matview or sequence | refuse | warn |
-| `writable_relations` | `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE`/`TRIGGER` on any application table or view | refuse | warn |
+| `superuser`, `create_role`, `create_db` | Role attributes that can write or grant themselves write; `superuser` also covers membership in `pg_execute_server_program` or `pg_write_server_files` | refuse | warn |
+| `owns_relations` | The login owns a table, view, matview or sequence | refuse | warn |
+| `writable_relations` | `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE`/`TRIGGER` on any application table or view, or `INSERT`/`UPDATE` on one of its columns | refuse | warn |
 | `writable_sequences` | `USAGE`/`UPDATE` on a sequence (`nextval`/`setval`) | refuse | warn |
 | `create_on_schema`, `create_on_database` | Can create objects or schemas | refuse | warn |
 | `default_transaction_read_only_off` | The login does not set it (A44 says it should) | warn | warn |
@@ -124,7 +126,8 @@ are the boundary. The result is one JSON line on stderr, for example
 `{"event":"db.readonly_attestation","outcome":"accept","problems":[],"warnings":[]}`.
 The line carries codes only, never the URL or the role name. PGlite is skipped. Proven on
 Postgres 17 by `test-pg/readonly-attestation.pgtest.ts`: an owner, superuser or
-`civic_ingest` login is refused, and a `civic_readonly` login is accepted.
+`civic_ingest` login is refused, so is a `civic_readonly` login with a column grant or a role
+it can switch to and write, and a plain `civic_readonly` login is accepted.
 `pnpm ingest:report` does not run the check yet (see T-O evidence).
 
 **Connection budget.** Every process has its own pool (`DB_POOL_MAX`, default 10), and

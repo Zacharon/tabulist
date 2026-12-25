@@ -12,14 +12,15 @@ import {
  * actually do. Web, MCP and `ingest:report` run it before their first read.
  */
 
-/** What the connected session can do, from the catalog. No names, no URLs. */
+/** What the login can do, itself or as a role it can switch to. No names, no URLs. */
 export interface ReadOnlySessionFacts {
+  /** Superuser, or a member of a server role that is as good as one. */
   superuser: boolean;
   createRole: boolean;
   createDb: boolean;
-  /** Relations (tables, views, matviews, sequences) in application schemas whose owner the login is a member of. */
+  /** Tables, views, matviews and sequences in application schemas that the login owns. */
   ownedRelations: number;
-  /** Tables/views with INSERT, UPDATE, DELETE, TRUNCATE or TRIGGER for the login. */
+  /** Tables/views with DELETE, TRUNCATE or TRIGGER, or INSERT or UPDATE on any column. */
   writableRelations: number;
   /** Sequences the login can advance or set (USAGE or UPDATE). */
   writableSequences: number;
@@ -66,34 +67,47 @@ const APPLICATION_SCHEMA = `n.nspname not in ('pg_catalog', 'information_schema'
        and n.nspname not like 'pg\\_toast%' and n.nspname not like 'pg\\_temp%'`;
 
 /**
- * One round trip over the catalog, as the session under test. The privilege functions sit
+ * One round trip over the catalog. It asks about every role the login can act as, not only the
+ * current one: a membership that is not inherited still allows `set role`, and `session_user`
+ * is the login itself even when its settings start it in another role. Writing on a single
+ * column counts. The two server roles can run programs or write files as the database's own
+ * system user, which PostgreSQL's manual equates with superuser. The privilege functions sit
  * inside CASE because the planner may evaluate quals in any order, and
  * `has_sequence_privilege` on a table raises 42809.
  */
 export const READ_ONLY_ATTESTATION_SQL = `
+with acts_as as materialized (
+  select oid, rolname, rolsuper, rolcreaterole, rolcreatedb from pg_roles
+   where pg_has_role(session_user, oid, 'MEMBER')
+)
 select
-  r.rolsuper as superuser,
-  r.rolcreaterole as create_role,
-  r.rolcreatedb as create_db,
+  bool_or(a.rolsuper
+    or a.rolname in ('pg_execute_server_program', 'pg_write_server_files')) as superuser,
+  bool_or(a.rolcreaterole) as create_role,
+  bool_or(a.rolcreatedb) as create_db,
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where ${APPLICATION_SCHEMA} and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
-       and pg_has_role(c.relowner, 'MEMBER')) as owned_relations,
+       and c.relowner in (select oid from acts_as)) as owned_relations,
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where ${APPLICATION_SCHEMA}
        and case when c.relkind in ('r', 'p', 'v', 'f')
-         then has_table_privilege(c.oid, 'INSERT, UPDATE, DELETE, TRUNCATE, TRIGGER')
+         then exists (select 1 from acts_as w
+           where has_table_privilege(w.oid, c.oid, 'DELETE, TRUNCATE, TRIGGER')
+             or has_any_column_privilege(w.oid, c.oid, 'INSERT, UPDATE'))
          else false end) as writable_relations,
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where ${APPLICATION_SCHEMA}
        and case when c.relkind = 'S'
-         then has_sequence_privilege(c.oid, 'USAGE, UPDATE')
+         then exists (select 1 from acts_as w
+           where has_sequence_privilege(w.oid, c.oid, 'USAGE, UPDATE'))
          else false end) as writable_sequences,
-  exists (select 1 from pg_namespace n
-     where ${APPLICATION_SCHEMA} and has_schema_privilege(n.oid, 'CREATE')) as create_on_schema,
-  has_database_privilege(current_database(), 'CREATE') as create_on_database,
+  exists (select 1 from pg_namespace n, acts_as w
+     where ${APPLICATION_SCHEMA}
+       and has_schema_privilege(w.oid, n.oid, 'CREATE')) as create_on_schema,
+  bool_or(has_database_privilege(a.oid, current_database(), 'CREATE')) as create_on_database,
   current_setting('default_transaction_read_only') = 'on' as default_read_only
-from pg_roles r
-where r.rolname = current_user`;
+from acts_as a
+having count(*) > 0`;
 
 /** Pure: which facts are write paths (problems) and which are missing hardening (warnings). */
 export function assessReadOnlySession(facts: ReadOnlySessionFacts): {

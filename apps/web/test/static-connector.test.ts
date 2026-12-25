@@ -219,6 +219,7 @@ describe('static connector: the API answers like the database', () => {
       ['people.search', { q: '   ' }, 400],
       ['votes.list', { policyArea: 'constructor' }, 404],
       ['explore.table', { filters: { district: 1 } }, 400],
+      ['explore.table', { sort: [{ column: 'scorecard:nope' }] }, 400],
       ['directory.list', {}, 400],
       ['directory.list', { state: 'ZZ' }, 200],
       ['curated.validate', {}, 404],
@@ -491,12 +492,21 @@ describe('static connector: A2A', () => {
     expect(found).toContain(who?.slug);
   });
 
+  it('reads the text part that says something', async () => {
+    const { result } = await send('SendMessage', {
+      message: { parts: [{ text: ' ' }, { text: 'no such member' }] },
+    });
+    expect(result.message.parts[0].data.items).toEqual([]);
+  });
+
   it('uses the protocol error codes', async () => {
     const code = async (...args: Parameters<typeof send>) => (await send(...args)).error.code;
     expect(await code('SendMessage', message({ text: 'x' }), '0.3')).toBe(-32009);
     expect(await code('GetTask', { id: 't' })).toBe(-32001);
     expect(await code('SendStreamingMessage', {})).toBe(-32004);
     expect(await code('SendMessage', message({ url: 'https://example.com' }))).toBe(-32005);
+    for (const text of ['', ' \n'])
+      expect(await code('SendMessage', message({ text }))).toBe(-32005);
     expect(await code('SendMessage', { message: { parts: [] } })).toBe(-32602);
     expect(await code('SendMessage', message({ data: { skill: 'nope' } }))).toBe(-32602);
     expect(await code('Nope', {})).toBe(-32601);

@@ -21,6 +21,13 @@ const LOGINS = {
   loader: `att_loader_${suffix}`,
   reader: `att_reader_${suffix}`,
   readerNoDefault: `att_reader_nd_${suffix}`,
+  columnUpdate: `att_col_upd_${suffix}`,
+  columnInsert: `att_col_ins_${suffix}`,
+  switcher: `att_switcher_${suffix}`,
+  startsAsReader: `att_starts_ro_${suffix}`,
+  roleMaker: `att_role_maker_${suffix}`,
+  switchesToRoleMaker: `att_to_maker_${suffix}`,
+  serverProgram: `att_program_${suffix}`,
 } as const;
 const PASSWORD = `pw-${suffix}`;
 
@@ -48,6 +55,27 @@ beforeAll(async () => {
      create role ${LOGINS.reader} login password '${PASSWORD}' in role civic_readonly;
      alter role ${LOGINS.reader} set default_transaction_read_only = on;
      create role ${LOGINS.readerNoDefault} login password '${PASSWORD}' in role civic_readonly;
+     ${[
+       LOGINS.columnUpdate,
+       LOGINS.columnInsert,
+       LOGINS.switcher,
+       LOGINS.startsAsReader,
+       LOGINS.switchesToRoleMaker,
+       LOGINS.serverProgram,
+     ]
+       .map(
+         (name) => `create role ${name} login password '${PASSWORD}' in role civic_readonly;
+           alter role ${name} set default_transaction_read_only = on;`,
+       )
+       .join('\n')}
+     create role ${LOGINS.roleMaker} login createrole password '${PASSWORD}';
+     grant update (full_name) on person to ${LOGINS.columnUpdate};
+     grant insert (full_name) on person to ${LOGINS.columnInsert};
+     grant civic_ingest to ${LOGINS.switcher} with inherit false;
+     grant civic_ingest to ${LOGINS.startsAsReader};
+     alter role ${LOGINS.startsAsReader} set role = 'civic_readonly';
+     grant ${LOGINS.roleMaker} to ${LOGINS.switchesToRoleMaker} with inherit false;
+     grant pg_execute_server_program to ${LOGINS.serverProgram};
      do $$ declare t record; begin
        for t in select tablename from pg_tables where schemaname = 'public' loop
          execute format('alter table public.%I owner to ${LOGINS.owner}', t.tablename);
@@ -138,6 +166,43 @@ describe('read-only credential attestation on Postgres', () => {
       // default_transaction_read_only is set, but `begin read write` defeats it: privileges decide.
       expect(dml.warnings).toEqual([]);
     }
+  });
+
+  const update = 'update person set full_name = full_name';
+  it.each([
+    ['may update one column', 'columnUpdate', update, ['writable_relations']],
+    [
+      'may insert into one column',
+      'columnInsert',
+      'insert into person (full_name) select full_name from person where false',
+      ['writable_relations'],
+    ],
+    [
+      'can switch to the ingest role',
+      'switcher',
+      `set role civic_ingest; ${update}`,
+      ['writable_relations', 'writable_sequences'],
+    ],
+    [
+      'starts as civic_readonly but can switch back to itself',
+      'startsAsReader',
+      `reset role; set role none; ${update}`,
+      ['writable_relations', 'writable_sequences'],
+    ],
+    [
+      'can switch to a role that creates roles',
+      'switchesToRoleMaker',
+      `set role ${LOGINS.roleMaker}; create role att_made_${suffix}`,
+      ['create_role'],
+    ],
+    ['can run programs on the server', 'serverProgram', null, ['superuser']],
+  ] as const)('refuses a civic_readonly login that %s', async (_, login, write, problems) => {
+    // The login really can write: `begin read write` defeats default_transaction_read_only.
+    if (write) await exec(urls[login], `begin read write; ${write}; rollback;`);
+    const { attestReadOnlyCredentials } = await attestation();
+    const { env, config } = productionConfig(urls[login]);
+    const result = await attestReadOnlyCredentials(config, env);
+    expect(result).toMatchObject({ action: 'refuse', problems, warnings: [] });
   });
 
   it('accepts a civic_readonly member login set up as OPERATIONS.md describes', async () => {

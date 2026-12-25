@@ -71,6 +71,34 @@ describe('static copy: Explore in the browser', () => {
   });
 });
 
+describe('static copy: Explore sorted by a scorecard', () => {
+  it('orders by one on file and refuses any other, like the database', async () => {
+    const { rows, scorecardColumns } = await dump();
+    const publisherId = scorecardColumns[0]?.publisherId;
+    expect(publisherId).toBeDefined();
+    const byScorecard = (id: string) => ({
+      filters: { scope: 'all' as const },
+      sort: [{ column: `scorecard:${id}`, direction: 'desc' as const }],
+      limit: 100,
+    });
+    const slugs = (t: { rows: { slug: string }[] }) => t.rows.map((r) => r.slug);
+    const known = byScorecard(publisherId ?? '');
+    expect(slugs(exploreTable(rows, scorecardColumns, known))).toEqual(
+      slugs(await dispatch('explore.table', known, stack().ctx)),
+    );
+    const unknown = byScorecard('nope');
+    const refusal = await dispatch('explore.table', unknown, stack().ctx).catch((e) => e);
+    expect(refusal).toMatchObject({ code: 'invalid_input' });
+    expect(() => exploreTable(rows, scorecardColumns, unknown)).toThrow(
+      expect.objectContaining({
+        code: 'invalid_input',
+        message: refusal.message,
+        issues: refusal.issues,
+      }),
+    );
+  });
+});
+
 describe('static copy: saved filter URLs', () => {
   const key = (path: string) => variantKey(new URL(path, 'http://site'));
 

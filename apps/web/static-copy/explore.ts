@@ -4,6 +4,7 @@
  * apps/web/test/static-explore.test.ts holds it to the database's answers.
  */
 import type { CapabilityInput, CapabilityOutput } from '@civic-ledger/core';
+import { CapabilityError } from '../../../packages/core/src/errors';
 
 type Table = CapabilityOutput<'explore.table'>;
 type Row = Table['rows'][number];
@@ -24,6 +25,14 @@ export function exploreTable(
   const sort: Table['sort'] = input.sort?.length
     ? input.sort.map((s) => ({ column: s.column, direction: s.direction ?? 'asc' }))
     : DEFAULT_SORT;
+  // The real capability refuses a publisher it has no cleared scores from.
+  for (const { column } of sort) {
+    const id = column.startsWith('scorecard:') ? column.slice('scorecard:'.length) : null;
+    if (id !== null && !scorecardColumns.some((c) => c.publisherId === id))
+      throw new CapabilityError('invalid_input', `No cleared scorecard publisher "${id}"`, {
+        issues: [{ path: 'sort', message: `Unknown scorecard publisher: ${id}` }],
+      });
+  }
 
   const position = new Map<Row, number>();
   const nameRank = new Map<Row, number>();

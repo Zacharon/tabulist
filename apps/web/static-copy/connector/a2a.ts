@@ -70,7 +70,7 @@ async function fromText(site: Site, all: Operation[], text: string) {
     return last && words.has(last) && words.has(parts[0] ?? '');
   });
   if (found.length > 0) return { items: found };
-  return run(site, search, { q: text.trim().slice(0, 100) || 'a', limit: 10 });
+  return run(site, search, { q: text.trim().slice(0, 100), limit: 10 });
 }
 
 export async function handleA2a(request: Request, site: Site): Promise<Response> {
@@ -129,7 +129,9 @@ export async function handleA2a(request: Request, site: Site): Promise<Response>
   const parts = (Array.isArray(message.parts) ? message.parts : []).filter(isObject);
   if (parts.length === 0) return rpcError(id, -32602, 'message.parts needs at least one part');
   const asked = parts.find((p) => isObject(p.data))?.data as Record<string, unknown> | undefined;
-  const text = parts.find((p) => typeof p.text === 'string')?.text as string | undefined;
+  const text = parts.find((p) => typeof p.text === 'string' && p.text.trim())?.text as
+    | string
+    | undefined;
   if (!asked && text === undefined)
     return specificError(
       id,
