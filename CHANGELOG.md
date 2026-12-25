@@ -35,6 +35,7 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Search engines may list the site, from a sitemap of the pages worth finding. Cloudflare's
   cookie-free page counter is allowed and stays off until the owner switches it on.
 - Explore loads the members in office first, not everyone since 1789.
+- State and local opens in a moment on the public site: it reads the list asked for, not all records.
 - Two Congresses side by side: the site keeps the votes, bills and campaign money of the Congress
   before the one in office. A member's Votes section switches between them, findings and rates name
   the one they count, and members who left keep their record.

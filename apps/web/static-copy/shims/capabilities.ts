@@ -7,6 +7,7 @@ import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
 import { matchNames, plainText } from '../../../../packages/core/src/search/names';
 import { answer, type Load, type PersonFile, sharedOf } from '../connector/lookup';
+import { savedDirectory } from '../directory';
 import { exploreTable } from '../explore';
 
 // biome-ignore lint/suspicious/noExplicitAny: one dispatcher for several capability shapes.
@@ -63,6 +64,15 @@ const local: Partial<Record<CapabilityName, () => Promise<Any>>> = {
 
 const notFound = (message: string) => new CapabilityError('not_found', message);
 
+async function runLocal(name: CapabilityName, input: Any): Promise<Any> {
+  const saved = name === 'directory.list' && (await savedDirectory(record, input));
+  if (saved) return saved;
+  const capability = await local[name]?.();
+  const parsed = capability.input.safeParse(input);
+  if (!parsed.success) throw new CapabilityError('invalid_input', 'Invalid filters');
+  return capability.handler({}, parsed.data);
+}
+
 /** Everyone in office is a small file; former members come with the whole list since 1789. */
 async function membersFor(name: CapabilityName, input: Any): Promise<Any> {
   const wanted: string[] = input.slugs ?? (input.slug ? [input.slug] : []);
@@ -92,13 +102,7 @@ async function run(name: CapabilityName, input: Any): Promise<Any> {
     throw new CapabilityError('invalid_input', 'district needs state', {
       issues: [{ path: 'district', message: 'district needs state' }],
     });
-  const loader = local[name];
-  if (loader) {
-    const capability = await loader();
-    const parsed = capability.input.safeParse(input);
-    if (!parsed.success) throw new CapabilityError('invalid_input', 'Invalid filters');
-    return capability.handler({}, parsed.data);
-  }
+  if (local[name]) return runLocal(name, input);
   if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
   if (name === 'sources.status') return data('sources');
   if (name === 'states.pairs') return data('senate-pairs');
