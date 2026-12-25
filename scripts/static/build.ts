@@ -16,6 +16,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism, totalmem } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createDb } from '@civic-ledger/db';
 import { districtId, placeHref } from '../../apps/web/src/lib/finder/places';
@@ -35,7 +36,15 @@ import { allowAnalytics, recordOf, robotsTxt, sitemap, withHead } from './head';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
-const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
+/**
+ * One server per core, as far as memory allows: each needs about 2.5 GB while it loads the archive.
+ * GitHub's runner (4 cores, 16 GB) gets four.
+ */
+const memory = Math.min(totalmem(), process.constrainedMemory() || Number.POSITIVE_INFINITY);
+const SERVERS = Number(
+  process.env.STATIC_SERVERS ??
+    Math.max(1, Math.min(availableParallelism(), Math.floor(memory / 3.5e9))),
+);
 const FIRST_PORT = 3410;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
 const CLIENT_PAGES = [
@@ -109,7 +118,9 @@ if (PUBLIC_API) {
 }
 write('llms.txt', llmsText(PUBLIC_API ? operations : null, SITE_URL));
 await handle.close();
-console.log(`Records: ${rows.length} members, ${current.length} current.`);
+console.log(
+  `Records: ${rows.length} members, ${current.length} current. Saving pages with ${SERVERS} servers.`,
+);
 
 // 2. The built app, several copies because each renders one page at a time.
 const next = createRequire(join(webDir, 'package.json')).resolve('next/dist/bin/next');
