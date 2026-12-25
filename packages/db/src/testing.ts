@@ -13,6 +13,14 @@ import { join } from 'node:path';
 import { createDb, type DbHandle } from './client';
 import { MIGRATIONS_FOLDER, runMigrations } from './migrate';
 
+/** Set by vitest.temp-dir.ts, which moves the temporary folder for the length of a run. */
+export const TEMPLATE_DIR_ENV = 'TABULIST_TEST_TEMPLATE_DIR';
+
+/** The folder that keeps migrated templates between test runs. */
+export function templateDir(): string {
+  return process.env[TEMPLATE_DIR_ENV] ?? join(tmpdir(), 'tabulist-test-db');
+}
+
 /**
  * Where the migrated template for these exact migrations lives. The name is a hash of every
  * migration file and the PGlite version, so a changed migration can never load an old template.
@@ -28,7 +36,7 @@ export function templatePath(migrations: string = MIGRATIONS_FOLDER): string {
     hash.update(`\0${file.slice(migrations.length)}\0`);
     hash.update(readFileSync(file));
   }
-  return join(tmpdir(), 'tabulist-test-db', `${hash.digest('hex').slice(0, 32)}.tar`);
+  return join(templateDir(), `${hash.digest('hex').slice(0, 32)}.tar`);
 }
 
 let template: string | undefined;
