@@ -1,4 +1,4 @@
-import { answerZip, congressOn, isHomeAddress, readQuestion } from './lookup';
+import { answerZip, congressOn, isHomeAddress, type Question, readQuestion } from './lookup';
 import { type Answer, choose, fetchText, ZIP_FILE } from './mount';
 import { placeHref } from './places';
 
@@ -28,8 +28,7 @@ export function mountSiteSearch(
   const status = form.querySelector<HTMLElement>('[data-search-status]');
   if (!input || !status) return () => {};
 
-  const answer = async (): Promise<Answer | null> => {
-    const question = readQuestion(input.value);
+  const answer = async (question: Question): Promise<Answer | null> => {
     if (question.kind === 'state') return { kind: 'go', href: placeHref(question.id) };
     if (isHomeAddress(question))
       return {
@@ -46,17 +45,19 @@ export function mountSiteSearch(
   };
 
   const submit = async (event: Event) => {
-    const question = readQuestion(input.value);
+    // Kept, because the box can change while a list loads.
+    const typed = input.value;
+    const question = readQuestion(typed);
     if (question.kind !== 'state' && question.kind !== 'zip' && !isHomeAddress(question)) return;
     event.preventDefault();
-    const found = (await answer()) ?? {
+    const found = (await answer(question)) ?? {
       kind: 'help' as const,
       text: 'The ZIP code list did not load. Try again in a minute.',
     };
     if (found.kind === 'go') go(found.href);
     else {
       choose(status, found);
-      status.append(searchAnyway(input.value, go));
+      if (isHomeAddress(question)) status.append(searchAnyway(typed, go));
     }
   };
   form.addEventListener('submit', submit);

@@ -106,7 +106,7 @@ function SearchHelp({ q, nothing, why }: { q: string; nothing: boolean; why: str
         </p>
       ) : q ? (
         <p>
-          {why ? `${why} ` : ''}To find your members by address or ZIP code, use{' '}
+          {why ? `${why} Use` : 'To find your members by address or ZIP code, use'}{' '}
           <Link className="link" href="/">
             the box on the home page
           </Link>

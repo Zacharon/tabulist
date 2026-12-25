@@ -46,7 +46,7 @@ const any = (...patterns: (string | RegExp)[]) =>
   new RegExp(patterns.map((p) => (typeof p === 'string' ? p : p.source)).join('|'), 'i');
 
 /** "S. 359" at the start is a Senate bill, but "S 123 Main St" is a house. */
-const SENATE_BILL = new RegExp(`^s\\.? ?\\d+\\b(?!.* ${STREET})`, 'i');
+const SENATE_BILL = new RegExp(`^s\\.? ?\\d+\\b(?!.* (?:${STREET}|${PLACE}))`, 'i');
 
 /** A bill that names a post office gives its street; that is a title, not someone's home. */
 const BILL_TITLE = new RegExp(`\\b(?:act|designate|postal service)\\b(?! ${STREET})`, 'i');
@@ -109,10 +109,14 @@ function namesAHome(typed: string): boolean {
   return /(?:^|[\s,#-])\d/.test(rest.slice(0, comma)) || (!!town && PLACE_AT_END.test(street));
 }
 
+/** Both boxes take less. Longer text is held back unread, so that no pattern can be slow. */
+const LONGEST = 200;
+
 /** Decides what was typed. Nothing here leaves the device. */
 export function readQuestion(typed: string): Question {
   const text = typed.replace(/\s+/g, ' ').trim();
   if (!text) return { kind: 'help', text: `Type your street address, such as ${EXAMPLE}.` };
+  if (text.length > LONGEST) return { kind: 'address', address: text };
   const state = STATES.get(text.toLowerCase().replace(/\.$/, ''));
   if (state) return { kind: 'state', id: state };
   if (PO_BOX.test(plain(text)) && !LIKELY.test(plain(text)))

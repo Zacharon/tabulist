@@ -86,8 +86,9 @@ describe('the masthead search', () => {
       },
     });
     vi.stubGlobal('document', { createElement: element });
+    const input = { value: typed };
     const parts: Record<string, unknown> = {
-      'input[type=search]': { value: typed },
+      'input[type=search]': input,
       '[data-search-status]': { replaceChildren() {}, append() {} },
     };
     const form = {
@@ -103,7 +104,7 @@ describe('the masthead search', () => {
         sent = false;
       },
     });
-    return { sent, said, opened, clicks };
+    return { sent, said, opened, clicks, input };
   }
 
   it.each([
@@ -133,6 +134,8 @@ describe('the masthead search', () => {
     'Jo Doe of 12 Main St',
     'Care of 123 Main St',
     'Jo Doe S 123 Main St',
+    'S 123 Oak Ct',
+    'S 123 Broadway',
     'Jo Doe 12 Main',
     'Jo Doe 450 Maple Madison WI',
     'Jo Doe\n12 Main St\nMadison, WI',
@@ -176,16 +179,37 @@ describe('the masthead search', () => {
   });
 
   it('searches for what was held back only once the visitor asks', async () => {
-    const { said, opened, clicks } = send('Two Lane Highway, Ohio & more');
+    const { said, opened, clicks, input } = send('Two Lane Highway, Ohio & more');
+    input.value = '12 Main St';
     await vi.waitFor(() => expect(said).toContain('Not an address? Search for it'));
     expect(opened).toEqual([]);
     clicks[0]?.();
     expect(opened).toEqual(['/search?q=Two+Lane+Highway%2C+Ohio+%26+more&anyway=1']);
   });
 
+  it('does not offer to send a ZIP code that is split or could not be looked up', async () => {
+    vi.stubGlobal('fetch', async () => new Response(zipFile));
+    vi.useFakeTimers({ now: new Date(2026, 11, 25), toFake: ['Date'] });
+    const split = send('60614');
+    await vi.waitFor(() => expect(split.said.join(' ')).toContain('is split between'));
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+    const failed = send('53703');
+    await vi.waitFor(() => expect(failed.said.join(' ')).toContain('did not load'));
+    vi.useRealTimers();
+    for (const { said, clicks } of [split, failed]) {
+      expect(said.join(' ')).not.toContain('Not an address?');
+      expect(clicks).toEqual([]);
+    }
+  });
+
+  it('holds back text too long to be read', () => {
+    expect(readQuestion('farm bill '.repeat(19)).kind).toBe('name');
+    expect(readQuestion('farm bill '.repeat(21)).kind).toBe('address');
+  });
+
   it('reads very long text in a moment', () => {
     const start = performance.now();
-    for (const part of ['1 aaaaaaaaaa ', '1', 'calle ', 'x st ', 'a, ', 's 1 '])
+    for (const part of ['1 aaaaaaaaaa ', '1', 'calle ', 'x st ', 'a, ', 's 1 ', '1/'])
       readQuestion(`a ${part.repeat(50_000 / part.length)}`);
     expect(performance.now() - start).toBeLessThan(2000);
   });
@@ -209,7 +233,7 @@ describe('the masthead search', () => {
     'House Bill 1234, Texas',
     'Executive Order 14110',
     'H.Con.Res. 14',
-    'S. 359 Supreme Court Ethics',
+    'S. 359 judicial ethics',
     '1234',
     'Main Street Parity Act',
     'Wall Street reform',
