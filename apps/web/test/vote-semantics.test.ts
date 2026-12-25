@@ -8,7 +8,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 
 /** Custom properties declared in the light `:root` block and the dark media block. */
 function tokens(scheme: 'light' | 'dark') {
-  const dark = css.indexOf('@media (prefers-color-scheme: dark)');
+  const dark = css.indexOf('@media screen and (prefers-color-scheme: dark)');
   const block =
     scheme === 'light'
       ? css.slice(css.indexOf(':root {'), dark)

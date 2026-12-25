@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { formatNumber, formatShare } from '@/lib/format';
-import { ENOUGH_VOTES, type Pair } from '@/lib/state-finding';
+import { agreementBands, ENOUGH_VOTES, type Pair } from '@/lib/state-finding';
 import { STATE_NAMES } from '@/lib/states';
 
 interface StatePair extends Pair {
@@ -8,13 +8,11 @@ interface StatePair extends Pair {
 }
 
 const NO_SENATORS = ['AS', 'DC', 'GU', 'MP', 'PR', 'VI'];
-const BANDS = Array.from({ length: 10 }, (_, i) => i);
 
-const band = (rate: number) => Math.min(9, Math.floor(rate * 10));
-
-/** Every state as a link, sorted into ten bands by how often its senators agreed. */
+/** Every state as a link, sorted into bands by how often its senators agreed. */
 export function StateAgreement({ pairs }: { pairs: readonly StatePair[] }) {
   const ranked = pairs.filter((p) => p.rate !== null && p.sharedVotes >= ENOUGH_VOTES);
+  const { bands, splitTop } = agreementBands(ranked);
   const few = pairs.filter((p) => !ranked.includes(p));
   // The demo's states are invented, so real places without senators do not belong beside them.
   const real = pairs.some((p) => p.state === 'WI');
@@ -26,21 +24,16 @@ export function StateAgreement({ pairs }: { pairs: readonly StatePair[] }) {
   return (
     <div className="mt-6" data-state-agreement={pairs.length}>
       <ol className="bands" aria-label="States by how often their senators agreed">
-        {BANDS.map((n) => {
-          const inBand = ranked.filter((p) => band(p.rate ?? 0) === n);
-          return (
-            <li key={n} className={inBand.length > 0 ? 'band' : 'band band-empty'}>
-              <span className="band-label num">
-                {n * 10} to {n * 10 + 10}%
-              </span>
-              <ul className="band-states">
-                {inBand.map((p) => (
-                  <StateTile key={p.state} state={p.state} note={formatShare(p.rate)} />
-                ))}
-              </ul>
-            </li>
-          );
-        })}
+        {bands.map((group) => (
+          <li key={group.label} className={group.items.length > 0 ? 'band' : 'band band-empty'}>
+            <span className="band-label num">{group.label}</span>
+            <ul className="band-states">
+              {group.items.map((p) => (
+                <StateTile key={p.state} state={p.state} note={formatShare(p.rate)} />
+              ))}
+            </ul>
+          </li>
+        ))}
         {few.length + missing.length > 0 && (
           <li className="band band-apart">
             <span className="band-label">Too few votes together yet</span>
@@ -74,6 +67,7 @@ export function StateAgreement({ pairs }: { pairs: readonly StatePair[] }) {
         <p className="mt-4 max-w-prose text-sm text-ink-2">
           In {formatNumber(split)} of these {formatNumber(ranked.length)} states the two senators
           belong to different parties, or one is an independent.
+          {splitTop && ' Above 90%, rows step by 2 points so closely grouped states spread out.'}
           {few.length > 0 &&
             ` Where the pair shares fewer than ${ENOUGH_VOTES} votes, the square shows that count instead.`}
         </p>

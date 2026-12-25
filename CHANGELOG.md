@@ -20,6 +20,13 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Campaign payments on the public site opens on records it can show, and links to FEC.gov for the
   federal ones.
 - Scorecards, promises, platforms and frameworks are not mentioned until one is on file.
+- The home page chart of how often a state's senators agree spreads out the crowded top row.
+- A page that does not exist offers the search box and where to go next. Methodology on a phone and
+  Sources open with a menu of what is on them.
+- Pages print in light colours, without menus, buttons or forms.
+- A member's GovTrack, OpenSecrets and Wikidata numbers are links.
+- Fixed: "See the latest ones" led nowhere for a member with no such votes, and a page number far out
+  of range could end in an error on policy pages.
 - Phone number, Washington office, website and contact form for members in office, on their page and
   on state and district pages.
 - Download the records (`/data`): every current member as a spreadsheet, and the files behind the

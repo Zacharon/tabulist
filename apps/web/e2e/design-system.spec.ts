@@ -182,3 +182,26 @@ test('every summary label and section link on a member record lands on a rendere
   await expect(page).toHaveURL(/#votes$/);
   await expect(page.locator('#votes')).toBeInViewport();
 });
+
+test('the menus on Methodology and Sources only name sections that are there', async ({ page }) => {
+  for (const [path, menu] of [
+    ['/methodology', 'details.disclosure a[href^="#"]'],
+    ['/methodology', 'nav[aria-label="On this page"] a[href^="#"]'],
+    ['/sources', 'nav[aria-label="Jump to a source"] a[href^="#"]'],
+  ] as const) {
+    await page.goto(path);
+    const hrefs = await page
+      .locator(menu)
+      .evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''));
+    expect(hrefs.length, `${path} ${menu}`).toBeGreaterThan(0);
+    for (const href of hrefs) await expect(page.locator(href), href).toHaveCount(1);
+  }
+});
+
+test('a printed page is light and has nothing to press', async ({ page }) => {
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  await page.goto('/people/avery-ashvale');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('form:visible, .btn:visible, .mast nav:visible')).toHaveCount(0);
+});

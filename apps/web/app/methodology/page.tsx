@@ -39,6 +39,7 @@ export default async function MethodologyPage() {
     ...(curated.promises + curated.platformPositions > 0 ? [] : ['promises']),
     ...(curated.frameworks > 0 || !STATIC_BUILD ? [] : ['frameworks']),
   ]);
+  const sections = SECTIONS.filter((s) => !hidden.has(s.id));
   return (
     <div className="page-frame pt-8 sm:pt-10 [&>*]:max-w-5xl">
       <header className="max-w-3xl">
@@ -49,10 +50,23 @@ export default async function MethodologyPage() {
         </p>
       </header>
 
+      <details className="disclosure mt-6 border-y border-rule lg:hidden">
+        <summary>On this page</summary>
+        <ul className="grid gap-x-6 pb-4 text-sm sm:grid-cols-2">
+          {sections.map((s) => (
+            <li key={s.id} className="border-b border-rule last:border-b-0">
+              <a href={`#${s.id}`} className="link flex min-h-11 items-center py-1">
+                {s.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </details>
+
       <div className="mt-10 grid gap-12 lg:grid-cols-[12rem_minmax(0,1fr)]">
         <nav aria-label="On this page" className="hidden lg:block">
           <ul className="sticky top-6 space-y-1 border-l border-rule text-sm">
-            {SECTIONS.filter((s) => !hidden.has(s.id)).map((s) => (
+            {sections.map((s) => (
               <li key={s.id}>
                 <a
                   href={`#${s.id}`}

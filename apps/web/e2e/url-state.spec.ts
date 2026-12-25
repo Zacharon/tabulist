@@ -44,6 +44,14 @@ test('invalid URL state degrades to a readable message, not a crash', async ({ p
   const missing = await page.goto('/people/no-such-member');
   expect(missing?.status()).toBe(404);
   await expect(page.getByRole('heading', { name: 'No entry in the ledger' })).toBeVisible();
+  await page.locator('#q').fill('ashvale');
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/search\?q=ashvale$/);
+  await expect(page.locator('[data-found="avery-ashvale"]')).toBeVisible();
+
+  // Page numbers nobody means: the first page, not an error.
+  for (const path of ['/policy/education?page=9007199254740991', '/people/avery-ashvale?vpage=x'])
+    expect((await page.goto(path))?.status(), path).toBe(200);
 });
 
 test('Explore shows current members by default and can include former members', async ({

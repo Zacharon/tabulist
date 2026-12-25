@@ -39,7 +39,7 @@
   --data-other: #a39e92;
 }
 
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --paper: #0b1628;
@@ -1068,7 +1068,7 @@
       no-repeat scroll,
       var(--surface);
   }
-  @media (prefers-color-scheme: dark) {
+  @media screen and (prefers-color-scheme: dark) {
     .scroll-cue {
       background:
         linear-gradient(to right, var(--surface) 30%, transparent) left center / 3rem 100% no-repeat
@@ -1206,7 +1206,7 @@ body:has(:is(.home-grid, .search-page)) .site-search {
   --national-white: #fff;
   --engraving: #234a7d;
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --national-red: #ff8293;
     --engraving: #86afe5;
@@ -1590,5 +1590,57 @@ body:has(:is(.home-grid, .search-page)) .site-search {
 @media (max-width: 700px) {
   .mast .wordmark {
     font-size: 1.9rem;
+  }
+}
+
+/* On paper: always the light colours (the dark ones are for screens), no controls, no clipped tables. */
+@media print {
+  /* Nothing to press on paper, and a closed section prints only its title. */
+  form,
+  .btn,
+  .disclosure:not([open]),
+  .finding-how:not([open]),
+  footer nav,
+  .skip-link,
+  .nav-progress,
+  .mast nav,
+  .mast .nav-menu,
+  .mast .site-search,
+  .section-nav,
+  .finding-actions,
+  nav[aria-label="Pages"],
+  nav[aria-label="Vote pages"],
+  nav[aria-label="Table pages"],
+  nav[aria-label="Result pages"],
+  nav[aria-label="Member pages"] {
+    display: none;
+  }
+  .mast {
+    border-top-width: 2px;
+  }
+  .page-frame {
+    max-width: none;
+    padding-inline: 0;
+  }
+  .sticky,
+  .xt-name {
+    position: static;
+  }
+  [class*="overflow-auto"],
+  [class*="overflow-x-auto"] {
+    max-height: none;
+    overflow: visible;
+  }
+  .scroll-cue {
+    background: var(--surface);
+  }
+  .member-facts > div,
+  .member-vote,
+  .attend-cell,
+  tr {
+    break-inside: avoid;
+  }
+  a.link {
+    text-decoration-color: currentColor;
   }
 }
