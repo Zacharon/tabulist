@@ -25,8 +25,8 @@ agents' ingests and test suites were running on the same machine, so that is a l
 figure, not a baseline. An unchanged rerun (`pnpm ingest all`): about 10 s for the first five
 (all files 304, every source deduplicated) plus about 20 s for `census-boundaries` measured on the
 loaded machine (two conditional GETs, then hashing 10 MB; it does not reparse). `member-photos` adds about 12 minutes on a
-first load and about 4 minutes on a rerun (see below). Defaults: `--congress` = current congress, `--cycle` = current
-two-year cycle.
+first load and about 4 minutes on a rerun (see below). Defaults: `--congress` = the Congress in office, which
+changes on January 3 (Washington time), `--cycle` = current two-year cycle, which changes on January 1.
 
 ### member-photos (official portraits)
 
