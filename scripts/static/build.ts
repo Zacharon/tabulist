@@ -321,12 +321,8 @@ cpSync(join(webDir, '.next', 'static'), join(dist, '_next', 'static'), {
 });
 cpSync(join(webDir, 'public'), dist, { recursive: true });
 await bundleClient(join(dist, '_static'));
-cpSync(join(webDir, 'static-copy', 'profile.js'), join(dist, '_static', 'profile.js'));
-// Hides the unfiltered saved page while a filtered one renders.
-write(
-  '_static/pending.js',
-  'if(location.search){document.documentElement.setAttribute("data-pending","");var s=document.createElement("style");s.textContent="[data-pending] #main{visibility:hidden}";document.head.append(s);setTimeout(function(){document.documentElement.removeAttribute("data-pending")},15000)}\n',
-);
+for (const name of ['pending.js', 'profile.js'])
+  cpSync(join(webDir, 'static-copy', name), join(dist, '_static', name));
 
 const { default: nextConfig } = await import('../../apps/web/next.config');
 const headerRules = (await nextConfig.headers?.()) ?? [];
