@@ -365,7 +365,6 @@ export async function restoreBackup(options: {
     const report = await compareAgainst({
       url: options.targetUrl,
       record,
-      refreshIfEmpty: true,
       webBaseUrl: options.webBaseUrl,
     });
     report.timingsMs.restoreTotal = Math.round(performance.now() - started);
