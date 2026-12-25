@@ -206,12 +206,12 @@
   {
     "name": "people_search",
     "title": "people.search",
-    "description": "Find current and former members by name, chamber, state or party. Ordered by name; current members first.",
+    "description": "Find current and former members by name, chamber, state or party. Current members first, then the closest name.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "q": {
-          "description": "Name contains (case-insensitive)",
+          "description": "A name or part of one. Accents, common nicknames (Bernie, Chuck) and initials (AOC) work",
           "type": "string",
           "minLength": 1,
           "maxLength": 100
@@ -648,6 +648,16 @@
             "senate"
           ]
         },
+        "nominations": {
+          "default": "include",
+          "description": "Senate votes on people the President has nominated, including the votes to end debate on them",
+          "type": "string",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
         "limit": {
           "default": 50,
           "type": "integer",
@@ -666,6 +676,48 @@
     },
     "annotations": {
       "title": "votes.list",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "votes_search",
+    "title": "votes.search",
+    "description": "Find the bills, resolutions and nominees Congress has held roll calls on, by words or bill number. Bills and resolutions first, then nominees, each by latest vote.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "q": {
+          "description": "Words from a title, a policy area or a nominee's name, or a number (\"HR 1\")",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "congress": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "limit": {
+          "default": 50,
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "offset": {
+          "default": 0,
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "title": "votes.search",
       "readOnlyHint": true,
       "destructiveHint": false,
       "idempotentHint": true,

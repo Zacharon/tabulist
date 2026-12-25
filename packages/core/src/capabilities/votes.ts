@@ -8,7 +8,7 @@ import {
   rollcallBill,
   votePosition,
 } from '@civic-ledger/db';
-import { and, asc, desc, eq, exists, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, inArray, not, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { defineCapability } from '../capability';
 import { notFound } from '../errors';
@@ -27,6 +27,7 @@ import {
   VotePositionSchema,
 } from '../schemas/common';
 import { provenanceFields, withProvenance } from '../schemas/provenance';
+import { officialRollcallUrl } from './states';
 
 const TallySchema = z.object({
   yea: z.int(),
@@ -45,14 +46,43 @@ export const VotesListInput = z.strictObject({
   policyArea: SlugSchema.optional().describe('Policy area id, e.g. "health"'),
   congress: CongressSchema.optional(),
   chamber: ChamberSchema.optional(),
+  nominations: z
+    .enum(['include', 'exclude', 'only'])
+    .default('include')
+    .describe(
+      'Senate votes on people the President has nominated, including the votes to end debate on them',
+    ),
   ...PaginationInput,
 });
+
+/**
+ * A vote on a nominee, by the source's wording: its own question, or a procedural vote whose
+ * description names the post ("Ann Example, of Ohio, to be Secretary of State"). Checked against
+ * the source's nomination numbers for the 118th and 119th Congresses: all 969, and no other vote.
+ */
+const isNomination = and(
+  eq(rollcall.chamber, 'senate'),
+  or(
+    eq(rollcall.question, 'On the Nomination'),
+    sql`coalesce(${rollcall.description}, '') ~ '(, to be |^[0-9]+ nominations? in )'`,
+  ),
+) as SQL;
 
 export const VotesListOutput = z.object({
   person: PersonRefSchema.nullable(),
   items: z.array(
     z.object({
       rollcall: RollcallRefSchema.extend({ provenance: ProvenanceSchema }),
+      description: z
+        .string()
+        .nullable()
+        .describe(
+          "What was voted on, in the source's words: a nominee and the post, what an amendment does, or a bill's title. Null when the source gives none (most House amendments)",
+        ),
+      officialUrl: z
+        .url()
+        .nullable()
+        .describe("The chamber's own page for this roll call; null when its number is not on file"),
       bill: BillRefSchema.nullable(),
       policyArea: PolicyAreaRefSchema.nullable(),
       position: VotePositionSchema.nullable().describe("The requested person's position"),
@@ -100,6 +130,8 @@ export const votesList = defineCapability({
     const where = and(
       input.congress ? eq(rollcall.congress, input.congress) : undefined,
       input.chamber ? eq(rollcall.chamber, input.chamber) : undefined,
+      input.nominations === 'only' ? isNomination : undefined,
+      input.nominations === 'exclude' ? not(isNomination) : undefined,
       who
         ? exists(
             db
@@ -133,6 +165,7 @@ export const votesList = defineCapability({
           clerkNumber: rollcall.clerkNumber,
           voteDate: rollcall.voteDate,
           question: rollcall.question,
+          description: rollcall.description,
           result: rollcall.result,
           yeaCount: rollcall.yeaCount,
           nayCount: rollcall.nayCount,
@@ -155,12 +188,14 @@ export const votesList = defineCapability({
 
     return {
       person: who ? { slug: who.slug, fullName: who.fullName } : null,
-      items: page.map(({ id, yeaCount, nayCount, ...rc }) => {
+      items: page.map(({ id, yeaCount, nayCount, description, ...rc }) => {
         const tally = tallies.get(id)?.total ?? emptyTally();
         const yeaDifference = tally.yea - yeaCount;
         const nayDifference = tally.nay - nayCount;
         return {
           rollcall: withProvenance(rc),
+          description,
+          officialUrl: officialRollcallUrl(rc),
           bill: bills.get(id)?.bill ?? null,
           policyArea: bills.get(id)?.policyArea ?? null,
           position: positions.get(id) ?? null,
@@ -204,7 +239,7 @@ async function assertPolicyArea(db: Db, id: string): Promise<void> {
 }
 
 /** The bill each rollcall acted on; a final-passage link wins when there are several. */
-async function billsFor(db: Db, rollcallIds: number[]) {
+export async function billsFor(db: Db, rollcallIds: number[]) {
   const result = new Map<
     number,
     { bill: z.infer<typeof BillRefSchema>; policyArea: z.infer<typeof PolicyAreaRefSchema> | null }

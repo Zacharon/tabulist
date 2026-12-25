@@ -110,6 +110,17 @@ function validateSegments(segments: string[], key: string): void {
   }
 }
 
+/** Each key's values in order. Appends in place: a copy per repeat is quadratic in a long URL. */
+function groupValues(params: URLSearchParams): Map<string, string[]> {
+  const grouped = new Map<string, string[]>();
+  for (const [key, value] of params) {
+    const values = grouped.get(key);
+    if (values) values.push(value);
+    else grouped.set(key, [value]);
+  }
+  return grouped;
+}
+
 /**
  * Turns a query string into the typed input a capability's zod schema expects, guided by the
  * schema's own JSON Schema (no per-capability code). Scalars are coerced by declared type;
@@ -119,8 +130,7 @@ function validateSegments(segments: string[], key: string): void {
  * `input=<json>` supplies the whole input instead and cannot be combined with other parameters.
  */
 export function coerceQuery(schema: Schema, params: URLSearchParams): unknown {
-  const grouped = new Map<string, string[]>();
-  for (const [key, value] of params) grouped.set(key, [...(grouped.get(key) ?? []), value]);
+  const grouped = groupValues(params);
   if (grouped.size > MAX_PARAMS) throw invalid('', `At most ${MAX_PARAMS} query parameters`);
 
   if (grouped.has(INPUT_PARAM)) {

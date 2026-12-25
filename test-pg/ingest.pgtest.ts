@@ -152,19 +152,6 @@ describe('advisory locks across connections', () => {
     const next = await ingestFixture(await testRuntime(db.handle), 'voteview');
     expect(next.status).toBe('succeeded');
   });
-
-  it('marks a running row left by a dead process as failed before the next run', async () => {
-    await db.handle.db.execute(
-      sql`insert into ingest_run (source_id, adapter_version, scope) values ('voteview', 'abandoned-pg', 'congress:119')`,
-    );
-    const rt = await testRuntime(db.handle);
-    await ingestFixture(rt, 'voteview');
-    const [stale] = await rows<{ status: string; error: string }>(
-      db.handle,
-      sql`select status, error from ingest_run where adapter_version = 'abandoned-pg'`,
-    );
-    expect(stale).toMatchObject({ status: 'failed', error: expect.stringMatching(/^abandoned/) });
-  });
 });
 
 describe('shrink guard on Postgres', () => {

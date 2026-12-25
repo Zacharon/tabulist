@@ -16,6 +16,7 @@ import {
   formatDate,
   formatNumber,
   formerLabel,
+  parsePositiveInt,
   rollCallNumber,
   safeHref,
   seatLabel,
@@ -69,7 +70,7 @@ export default async function FrameworksPage({ searchParams }: PageProps<'/frame
   const chamber = first(query.chamber);
   const party = first(query.party)?.slice(0, 80);
   const state = first(query.state)?.toUpperCase();
-  const page = Math.max(1, Number.parseInt(first(query.page) ?? '1', 10) || 1);
+  const page = parsePositiveInt(query.page) ?? 1;
 
   const spec = prebuilt
     ? prebuilt.spec
@@ -515,7 +516,9 @@ function Results({
                       </summary>
                       <ul className="mt-2 space-y-1 text-xs">
                         {r.votes.map((v) => (
-                          <li key={`${v.ruleIndex}-${v.rollcall.chamber}-${v.rollcall.number}`}>
+                          <li
+                            key={`${v.ruleIndex}-${v.rollcall.congress}-${v.rollcall.chamber}-${v.rollcall.number}`}
+                          >
                             Rule {v.ruleIndex + 1}:{' '}
                             {v.rollcall.chamber === 'house' ? 'House' : 'Senate'} roll call{' '}
                             <span className="num">{rollCallNumber(v.rollcall)}</span>, voted{' '}

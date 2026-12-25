@@ -26,6 +26,8 @@ in `packages/core/src/capabilities`):
 | `explore.table` | `filters.scope`: `current` (default) or `all` | `current` = the person's latest term covers today (start <= today < end, open end counts), evaluated at query time; `all` adds former members |
 | `explore.facets` | input `scope` (default `current`); output `scope`, `scopes` `{current, all}`, `total`, `withData` | Counts for the requested scope; `scopes` always gives both; `withData` = people in the scope with a value (not "no data") per Explore field |
 | `people.search` | `scope` (default `all`) | Search finds former members too; every item says `isCurrent` |
+| `people.search` | `closeMatch` | True when nobody fits `q` as typed and the items are the nearest spellings |
+| `votes.list` | `nominations` (default `include`), `items[].description`, `items[].officialUrl` | Senate votes on nominees can be left out or listed alone; the description is the source's own |
 | `people.glance` | `slug`; output sections with sentences, facts, provenance and drilldowns | Deterministic profile overview; money, voting and statement coverage retain their separate periods and sources |
 | `explainers.list` | empty input | Shared plain-language definitions used by Methodology and agents |
 | `districts.shape` | either `slug` (a member) or `state` (two letters) with optional `district` (omit or `0` = whole state); output `scope`, `description`, `viewBox`, `width`, `height`, `statePath`, `districtPath` or `null`, `congress`, `vintage`, `publisher`, `asOf`, `caveat`, `provenance`, `stateProvenance` | Locator-map geometry as SVG path data in one `viewBox`. Member mode maps current members only, and a House district only when the member's term began in `congress` (the Congress the lines are for); a Senator gets the whole state. `asOf` is the date the district lines are current to (2024-05-31 for the Census 119th-Congress files): later redistricting is not shown. `not_found` (with the reason) for no shape, a former member, a House seat with no district number, a later-Congress term, or `district` 0 in a state that has numbered districts |
@@ -58,7 +60,7 @@ machine-readable contract is generated from the zod schemas at
 
 | Capability | Method | Cache class |
 |---|---|---|
-| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `votes.shared`, `votes.record`, `states.get`, `states.pairs`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
+| `people.search`, `people.get`, `people.glance`, `people.compare`, `explore.table`, `money.summary`, `votes.list`, `votes.attendance`, `votes.shared`, `votes.search`, `votes.record`, `states.get`, `states.pairs`, `chamber.composition`, `scores.list`, `promises.list`, `races.list`, `races.get` | GET | data: `s-maxage=300, stale-while-revalidate=3600` |
 | `policy.areas`, `frameworks.list`, `explainers.list`, `districts.shape` | GET | reference: `s-maxage=3600, stale-while-revalidate=86400` |
 | `sources.status` | GET | status: `s-maxage=60, stale-while-revalidate=300` |
 | `people.portrait` | GET | binary: see below (`ETag` = sha256; `immutable` only with a matching `v`) |
@@ -168,7 +170,7 @@ repeated keys, and every GET also accepts `input`.
 
 `packages/mcp` is a stdio MCP server (`@modelcontextprotocol/sdk` 1.x) with one tool
 per public capability. Tool names replace the dot with an underscore: `people_search`,
-`people_get`, `people_compare`, `explore_table`, `money_summary`, `votes_list`, `votes_attendance`, `chamber_composition`,
+`people_get`, `people_compare`, `explore_table`, `money_summary`, `votes_list`, `votes_search`, `votes_attendance`, `chamber_composition`,
 `scores_list`, `promises_list`, `policy_areas`, `frameworks_list`, `frameworks_evaluate`,
 `sources_status`, `explore_facets`, `explainers_list`, `people_glance`, `races_list`, `races_get` and `people_portrait` (plus the tools above; one tool per public capability; `people_portrait` returns an image block).
 

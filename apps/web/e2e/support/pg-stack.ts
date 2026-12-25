@@ -220,7 +220,9 @@ export async function startPgStack(options: { restartable?: boolean } = {}): Pro
       throw new Error(`next start did not become healthy: ${stderr}`);
     },
     async stopWeb() {
-      await stopHeld(web, '[pg stack] current web app');
+      // The test's own browser keeps connections open, and the server waits for them (up to
+      // 8 s) before it exits. Nothing here asserts a graceful exit, so do not wait for it.
+      await stopHeld(web, '[pg stack] current web app', 1_000);
     },
     async startMcp() {
       const transport = new StdioClientTransport({

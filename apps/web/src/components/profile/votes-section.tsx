@@ -1,3 +1,4 @@
+import type { CapabilityOutput } from '@civic-ledger/core';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { AttendanceStrip } from '@/components/charts/attendance-strip';
@@ -17,6 +18,7 @@ import {
 } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
 import { VOTE_KEY_CLASS } from '@/lib/vote';
+import { votePurpose, voteTitle } from '@/lib/vote-name';
 import { congressName, partialRecordNote, RATE_HELP, type VoteFigures } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
@@ -24,12 +26,14 @@ import { CongressTabs, NoVotesYet } from './congress-tabs';
 import { ProfileSection } from './section';
 
 const PAGE_SIZE = 10;
+const NO_VOTES: Pick<Votes, 'items' | 'total'> = { items: [], total: 0 };
 
 export async function VotesSection({
   slug,
   area,
   page,
   congress: requested,
+  nominees: onlyNominees = false,
   member,
 }: {
   slug: string;
@@ -37,6 +41,8 @@ export async function VotesSection({
   page: number;
   /** Asked for in the address; one the member has no record of is ignored. */
   congress: number | null;
+  /** Show the votes on the President's nominees, which the usual list leaves out. */
+  nominees?: boolean;
   member: { name: string; state: string | null };
 }) {
   const [areas, sources, usual] = await Promise.all([
@@ -49,14 +55,21 @@ export async function VotesSection({
   // Someone who has only just arrived has no usual Congress, only the one they sit in.
   const opens = usual.congress ?? congresses[0]?.congress ?? null;
   const congress = congresses.some((c) => c.congress === requested) ? requested : opens;
-  const [votes, attendance] = await Promise.all([
-    read('votes.list', {
-      slug,
-      ...(congress === null ? {} : { congress }),
-      ...(activeArea ? { policyArea: activeArea.id } : {}),
-      limit: PAGE_SIZE,
-      offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
-    }),
+  const [votes, nominees, attendance] = await Promise.all([
+    // Most former members have no Congress on file, so there is no vote to look for.
+    congress === null
+      ? NO_VOTES
+      : read('votes.list', {
+          slug,
+          congress,
+          ...(activeArea ? { policyArea: activeArea.id } : {}),
+          nominations: onlyNominees ? 'only' : 'exclude',
+          limit: PAGE_SIZE,
+          offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
+        }),
+    congress === null
+      ? NO_VOTES
+      : read('votes.list', { slug, congress, nominations: 'only', limit: 1 }),
     congress === null || congress === usual.congress
       ? usual
       : read('votes.attendance', { slug, congress }),
@@ -75,12 +88,18 @@ export async function VotesSection({
     ...member,
     inHouse: attendance.chambers.includes('house'),
   });
-  const href = (next: { area?: string | null; page?: number; congress?: number }) => {
+  const href = (next: {
+    area?: string | null;
+    page?: number;
+    congress?: number;
+    nominees?: boolean;
+  }) => {
     const params = new URLSearchParams();
     const c = next.congress ?? congress;
     if (c !== null && c !== opens) params.set('congress', String(c));
     const a = next.area === undefined ? activeArea?.id : next.area;
     if (a) params.set('area', a);
+    if (!a && (next.nominees ?? onlyNominees)) params.set('nominees', '1');
     if (next.page && next.page > 1) params.set('vpage', String(next.page));
     const query = params.toString();
     return `/people/${slug}${query ? `?${query}` : ''}#votes`;
@@ -104,7 +123,7 @@ export async function VotesSection({
       <CongressTabs
         congresses={congresses}
         shown={congress}
-        hrefFor={(c) => href({ congress: c, area: null })}
+        hrefFor={(c) => href({ congress: c, area: null, nominees: false })}
       />
       {notYet ? (
         <NoVotesYet
@@ -114,7 +133,7 @@ export async function VotesSection({
             earlier
               ? {
                   congress: earlier.congress,
-                  href: href({ congress: earlier.congress, area: null }),
+                  href: href({ congress: earlier.congress, area: null, nominees: false }),
                 }
               : null
           }
@@ -159,7 +178,10 @@ export async function VotesSection({
             aria-label="Filter votes by policy area"
             className="flex flex-wrap gap-x-6 border-b border-rule text-sm"
           >
-            <AreaLink href={href({ area: null })} current={activeArea === null}>
+            <AreaLink
+              href={href({ area: null, nominees: false })}
+              current={activeArea === null && !onlyNominees}
+            >
               All areas
             </AreaLink>
             {areas.items
@@ -173,17 +195,27 @@ export async function VotesSection({
         </details>
       ) : null}
 
+      {activeArea || notYet ? null : (
+        <NomineeVotes
+          nominees={nominees}
+          shown={onlyNominees}
+          href={href({ nominees: !onlyNominees })}
+        />
+      )}
+
       {notYet || congress === null ? null : votes.items.length === 0 ? (
-        <p className="mt-6 text-ink-2">
-          {votes.total > 0
-            ? `There are only ${formatNumber(votes.total)} votes here, so this page is empty. `
-            : `No roll calls ${activeArea ? `on ${activeArea.name} bills ` : ''}for this member in the ${congressName(congress)}.`}
-          {votes.total > 0 ? (
-            <Link href={href({})} className="link">
-              Go to the first page
-            </Link>
-          ) : null}
-        </p>
+        <EmptyVotes
+          total={votes.total}
+          kind={
+            activeArea
+              ? `roll calls on ${activeArea.name} bills`
+              : nominees.total > 0
+                ? 'other roll calls'
+                : 'roll calls'
+          }
+          congress={congress}
+          first={href({})}
+        />
       ) : (
         <ScrollRegion label="Roll calls" className="mt-6">
           <table className="w-full text-sm sm:min-w-[44rem]">
@@ -211,67 +243,13 @@ export async function VotesSection({
               </tr>
             </thead>
             <tbody>
-              {votes.items.map((v) => {
-                const bill = v.bill;
-                const billHref = safeHref(bill?.url);
-                return (
-                  <tr
-                    key={`${v.rollcall.chamber}-${v.rollcall.congress}-${v.rollcall.number}`}
-                    className="border-b border-rule align-top"
-                    data-rollcall={`${v.rollcall.chamber}.${v.rollcall.congress}.${v.rollcall.number}`}
-                    data-value={JSON.stringify([v.position, v.tally.yea, v.tally.nay])}
-                  >
-                    <td className="num hidden py-2.5 pr-4 whitespace-nowrap text-ink-2 sm:table-cell">
-                      {formatDate(v.rollcall.voteDate)}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      {bill ? (
-                        billHref ? (
-                          <a className="link" href={billHref} rel="noreferrer">
-                            {shortTitle(bill.title).text}
-                          </a>
-                        ) : (
-                          shortTitle(bill.title).text
-                        )
-                      ) : (
-                        v.rollcall.question
-                      )}
-                      <span className="mt-0.5 block text-xs text-ink-3">
-                        {bill ? `${bill.billType.toUpperCase()} ${bill.number} · ` : ''}
-                        {v.rollcall.chamber === 'senate' ? 'Senate' : 'House'} roll call{' '}
-                        <span className="num">{rollCallNumber(v.rollcall)}</span>
-                        {v.policyArea ? ` · ${v.policyArea.name}` : ''} · {v.rollcall.question}
-                        <SourceMark notes={notes} n={notes.cite(v.rollcall.provenance)} />
-                      </span>
-                      <span className="num mt-1 block text-xs text-ink-2 sm:hidden">
-                        {formatDate(v.rollcall.voteDate)} · {v.rollcall.result} · Yea–Nay{' '}
-                        {v.tally.yea}–{v.tally.nay}
-                      </span>
-                      {bill ? <FullTitle title={bill.title} /> : null}
-                      <PartyBreakdown byParty={v.byParty} tally={v.tally} placement="row" />
-                    </td>
-                    <td className="hidden py-2.5 pr-4 text-ink-2 sm:table-cell">
-                      {v.rollcall.result}
-                    </td>
-                    <td className="num hidden py-2.5 pr-4 text-right whitespace-nowrap text-ink-2 sm:table-cell">
-                      {v.tally.yea}–{v.tally.nay}
-                    </td>
-                    <td className="py-2.5 font-semibold whitespace-nowrap">
-                      {v.position ? (
-                        <span className="inline-flex items-center gap-2" data-position={v.position}>
-                          <span
-                            aria-hidden="true"
-                            className={`vote-key ${VOTE_KEY_CLASS[v.position]}`}
-                          />
-                          {POSITION_LABEL[v.position]}
-                        </span>
-                      ) : (
-                        <span className="font-normal text-ink-3">No record</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+              {votes.items.map((v) => (
+                <VoteRow
+                  key={`${v.rollcall.chamber}-${v.rollcall.congress}-${v.rollcall.number}`}
+                  vote={v}
+                  notes={notes}
+                />
+              ))}
             </tbody>
           </table>
         </ScrollRegion>
@@ -298,6 +276,140 @@ export async function VotesSection({
 
       <SourceList notes={notes} />
     </ProfileSection>
+  );
+}
+
+type Votes = CapabilityOutput<'votes.list'>;
+
+/** One line in place of the nominees a senator votes on, often several times each, by the hundred. */
+function NomineeVotes({
+  nominees,
+  shown,
+  href,
+}: {
+  nominees: Pick<Votes, 'items' | 'total'>;
+  shown: boolean;
+  href: string;
+}) {
+  const [latest] = nominees.items;
+  if (!latest) return null;
+  const count = (
+    <span className="font-semibold text-ink" data-nominee-votes={nominees.total}>
+      {formatNumber(nominees.total)} {nominees.total === 1 ? 'vote' : 'votes'} on the President’s
+      nominees
+    </span>
+  );
+  return (
+    <p className="mt-6 max-w-3xl text-ink-2">
+      {shown ? (
+        <>These are the {count}, including votes to end debate on them. </>
+      ) : (
+        <>
+          {count} {nominees.total === 1 ? 'is' : 'are'} listed apart. The latest:{' '}
+          {shortTitle(voteTitle(latest)).text}
+          {latest.position ? ` (${POSITION_LABEL[latest.position]})` : ''}.{' '}
+        </>
+      )}
+      <Link href={href} scroll={false} className="link inline-flex min-h-9 items-center">
+        {shown ? 'Back to every other vote' : 'See all nominee votes'}
+      </Link>
+    </p>
+  );
+}
+
+function EmptyVotes({
+  total,
+  kind,
+  congress,
+  first,
+}: {
+  total: number;
+  kind: string;
+  congress: number;
+  first: string;
+}) {
+  if (total === 0)
+    return (
+      <p className="mt-6 text-ink-2">
+        No {kind} for this member in the {congressName(congress)}.
+      </p>
+    );
+  return (
+    <p className="mt-6 text-ink-2">
+      There are only {formatNumber(total)} votes here, so this page is empty.{' '}
+      <Link href={first} className="link">
+        Go to the first page
+      </Link>
+    </p>
+  );
+}
+
+function VoteRow({ vote: v, notes }: { vote: Votes['items'][number]; notes: SourceNotes }) {
+  const { bill, rollcall } = v;
+  const title = voteTitle(v);
+  const purpose = votePurpose(v);
+  const titleHref = safeHref(bill ? bill.url : v.officialUrl);
+  const recordHref = safeHref(v.officialUrl);
+  const record = (
+    <>
+      {rollcall.chamber === 'senate' ? 'Senate' : 'House'} roll call{' '}
+      <span className="num">{rollCallNumber(rollcall)}</span>
+    </>
+  );
+  return (
+    <tr
+      className="border-b border-rule align-top"
+      data-rollcall={`${rollcall.chamber}.${rollcall.congress}.${rollcall.number}`}
+      data-value={JSON.stringify([v.position, v.tally.yea, v.tally.nay])}
+    >
+      <td className="num hidden py-2.5 pr-4 whitespace-nowrap text-ink-2 sm:table-cell">
+        {formatDate(rollcall.voteDate)}
+      </td>
+      <td className="py-2.5 pr-4">
+        {titleHref ? (
+          <a className="link" href={titleHref} rel="noreferrer">
+            {shortTitle(title).text}
+          </a>
+        ) : (
+          shortTitle(title).text
+        )}
+        {purpose ? (
+          <span className="mt-0.5 block text-ink-2">Purpose: {shortTitle(purpose).text}</span>
+        ) : null}
+        <span className="mt-0.5 block text-xs text-ink-3">
+          {bill ? `${bill.billType.toUpperCase()} ${bill.number} · ` : ''}
+          {recordHref && bill ? (
+            <a className="link" href={recordHref} rel="noreferrer">
+              {record}
+            </a>
+          ) : (
+            record
+          )}
+          {v.policyArea ? ` · ${v.policyArea.name}` : ''}
+          {title === rollcall.question ? '' : ` · ${rollcall.question}`}
+          <SourceMark notes={notes} n={notes.cite(rollcall.provenance)} />
+        </span>
+        <span className="num mt-1 block text-xs text-ink-2 sm:hidden">
+          {formatDate(rollcall.voteDate)} · {rollcall.result} · Yea–Nay {v.tally.yea}–{v.tally.nay}
+        </span>
+        <FullTitle title={title} />
+        <PartyBreakdown byParty={v.byParty} tally={v.tally} placement="row" />
+      </td>
+      <td className="hidden py-2.5 pr-4 text-ink-2 sm:table-cell">{rollcall.result}</td>
+      <td className="num hidden py-2.5 pr-4 text-right whitespace-nowrap text-ink-2 sm:table-cell">
+        {v.tally.yea}–{v.tally.nay}
+      </td>
+      <td className="py-2.5 font-semibold whitespace-nowrap">
+        {v.position ? (
+          <span className="inline-flex items-center gap-2" data-position={v.position}>
+            <span aria-hidden="true" className={`vote-key ${VOTE_KEY_CLASS[v.position]}`} />
+            {POSITION_LABEL[v.position]}
+          </span>
+        ) : (
+          <span className="font-normal text-ink-3">No record</span>
+        )}
+      </td>
+    </tr>
   );
 }
 

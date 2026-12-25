@@ -46,6 +46,16 @@ describe('explore.facets@1', () => {
     expect(all.withData.dwNominateDim1).toBe(current.withData.dwNominateDim1);
   });
 
+  it('counts hand-checked records for everyone, whatever the scope', async () => {
+    const { curated } = await dispatch('explore.facets', {}, db.ctx());
+    const { items } = await dispatch('frameworks.list', {}, db.ctx());
+    expect(curated.frameworks).toBe(items.length);
+    expect(curated.promises).toBeGreaterThan(0);
+    expect(curated.platformPositions).toBeGreaterThan(0);
+    expect(curated.scorecardScores).toBeGreaterThan(0);
+    expect((await dispatch('explore.facets', { scope: 'all' }, db.ctx())).curated).toEqual(curated);
+  });
+
   it('rejects unexpected input', async () => {
     await expectCapabilityError(
       dispatch('explore.facets', { state: 'ZV' }, db.ctx()),

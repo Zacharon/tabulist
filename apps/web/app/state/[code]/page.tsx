@@ -84,7 +84,7 @@ export default async function StatePage({ params }: Props) {
             <div className="mt-4 max-w-2xl">
               <AddressFinder
                 congress={finderCongress(record.asOf)}
-                label="Your street address, or a ZIP code"
+                label="Your street address, ZIP code, or a member’s name"
               />
             </div>
           )}

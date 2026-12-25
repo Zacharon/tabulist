@@ -6,6 +6,8 @@
  */
 import type { CapabilityOutput } from '@civic-ledger/core';
 import { CapabilityError, notFound } from '../../../../packages/core/src/errors';
+import { measureWords } from '../../../../packages/core/src/search/measures';
+import { matchNames } from '../../../../packages/core/src/search/names';
 import { exploreTable } from '../explore';
 
 /** `people/<slug>.json`: everyone in office, and former members with votes or money on file. */
@@ -31,6 +33,8 @@ export interface VotesIndex {
   rollcalls: [congress: number, chamber: string][];
   /** Policy area id to line numbers. */
   areas: Record<string, number[]>;
+  /** Line numbers of the votes on nominees. */
+  nominations: number[];
 }
 
 export interface RacesFile {
@@ -113,6 +117,12 @@ export function packList(rows: { cells: (string | null | undefined)[]; item: unk
   return `${index.join('\n')}\n\n${bodies.join('\n')}\n`;
 }
 
+/** The two halves of a `packList` file: the index and the items it points into. */
+function splitList(file: string | null): string[] {
+  const at = file?.indexOf('\n\n') ?? -1;
+  return file && at >= 0 ? [file.slice(0, at), file.slice(at + 2)] : [];
+}
+
 const escapeRegExp = (text: string) => text.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
 const CELL = '[^\\t\\n]*';
 
@@ -152,13 +162,34 @@ export function searchList(
 
 async function searchPeople(load: Load, input: Input) {
   // In the capability's order: current first, then by name.
+  const { q, scope, state, chamber, party, limit, offset } = input;
+  const file = await load('people-index.txt');
+  const cells = [scope === 'current' ? '1' : undefined, state, chamber, party];
+  if (!q) return { ...searchList(file, [], cells, input), closeMatch: false, limit, offset };
+  const [index = '', bodies = ''] = splitList(file);
+  const people = index
+    .split('\n')
+    .map((line) => line.split('\t'))
+    .filter((row) => cells.every((want, i) => want === undefined || row[i + 1] === want))
+    .map((row) => ({ text: row[0] ?? '', isCurrent: row[1] === '1', at: Number(row.at(-1)) }));
+  const { order, close } = matchNames(q, people);
+  const items = order.slice(offset, offset + limit).map((i) => {
+    const { at = 0 } = people[i] ?? {};
+    return JSON.parse(bodies.slice(at, bodies.indexOf('\n', at)));
+  });
+  return { items, closeMatch: close, total: order.length, limit, offset };
+}
+
+/** `measures.txt`: every measure, its searchable words and its Congress. */
+async function searchVotes(load: Load, input: Input) {
+  const { q, congress, limit, offset } = input;
   const found = searchList(
-    await load('people-index.txt'),
-    input.q ? [input.q.toLowerCase()] : [],
-    [input.scope === 'current' ? '1' : undefined, input.state, input.chamber, input.party],
+    await load('measures.txt'),
+    q ? measureWords(q) : [],
+    [congress === undefined ? undefined : String(congress)],
     input,
   );
-  return { ...found, limit: input.limit, offset: input.offset };
+  return { ...found, limit, offset };
 }
 
 /** One saved pair as `people.compare` states it; no entry means no shared vote. */
@@ -199,9 +230,12 @@ async function votes(load: Load, input: Input) {
   if (area && !Object.hasOwn(index.areas, area))
     throw notFound(`No policy area "${area}". policy.areas lists them.`);
   const lines = area ? (index.areas[area] ?? []) : [...index.rollcalls.keys()];
+  const nominations = new Set(index.nominations);
   const matches = lines.filter((line) => {
     const [congress, chamber] = index.rollcalls[line] ?? [];
     return (
+      (input.nominations !== 'only' || nominations.has(line)) &&
+      (input.nominations !== 'exclude' || !nominations.has(line)) &&
       (!input.congress || congress === input.congress) &&
       (!input.chamber || chamber === input.chamber) &&
       who?.positions[line] !== '-'
@@ -339,6 +373,7 @@ const ANSWERS: Record<string, (load: Load, input: Input) => Promise<unknown>> = 
     );
   },
   'votes.list': votes,
+  'votes.search': searchVotes,
   'votes.attendance': async (load, { slug, congress }) => {
     const { attendance, otherAttendance, profile } = await record(load, slug);
     if (congress === undefined || congress === attendance.congress) return attendance;

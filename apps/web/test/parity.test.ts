@@ -99,7 +99,9 @@ beforeAll(async () => {
       { slug: a, limit: 5 },
       { policyArea: 'education', congress: 119, chamber: 'senate' },
       { limit: 3, offset: 1 },
+      { nominations: 'exclude', limit: 3 },
     ],
+    'votes.search': [{}, { q: 'act', limit: 3 }, { congress: 119, limit: 2, offset: 1 }],
     'votes.attendance': [
       { slug: a },
       { slug: b, congress: 119 },
@@ -284,6 +286,8 @@ const INVALID: Array<[string, Record<string, unknown>, 'invalid_input' | 'not_fo
   ['explore.facets', { scope: 'everyone' }, 'invalid_input'],
   ['money.summary', { slug: 'a-slug', cycle: 1800 }, 'invalid_input'],
   ['votes.list', { congress: 'x' }, 'invalid_input'],
+  ['votes.list', { nominations: 'some' }, 'invalid_input'],
+  ['votes.search', { limit: 0 }, 'invalid_input'],
   ['votes.attendance', {}, 'invalid_input'],
   ['votes.attendance', { slug: 'a-slug', congress: 0 }, 'invalid_input'],
   ['votes.attendance', { slug: 'nobody-by-this-name' }, 'not_found'],

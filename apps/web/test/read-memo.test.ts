@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CDN_CACHE_SOURCE, cdnCacheHeaderRules, isBundledBuild } from '../src/server/cdn-cache';
 import { createReadMemo, processReadMemo } from '../src/server/read-memo';
 
@@ -67,6 +67,32 @@ describe('bundled-data read memo', () => {
   it('is off for builds that read a live database', () => {
     expect(processReadMemo(null)).toBeNull();
     expect(processReadMemo('snapshot')).toBe(processReadMemo('demo'));
+  });
+});
+
+describe('the capability context of the UI and the API', () => {
+  afterEach(() => {
+    vi.doUnmock('../src/lib/demo');
+    vi.doUnmock('../src/server/readonly-gate');
+    vi.resetModules();
+    globalThis.__civicLedgerApiDb = undefined;
+  });
+
+  it('carries the process memo on a bundled-data build only', async () => {
+    vi.doMock('server-only', () => ({}));
+    vi.doMock('../src/server/readonly-gate', () => ({
+      webReadOnlyGate: () => null,
+      passReadOnlyGate: async () => {},
+    }));
+    // An open handle, so no database is started.
+    globalThis.__civicLedgerApiDb = { db: {} } as typeof globalThis.__civicLedgerApiDb;
+    const contextFor = async (bundled: string | null) => {
+      vi.resetModules();
+      vi.doMock('../src/lib/demo', () => ({ BUNDLED_DATA: bundled }));
+      return (await import('../src/server/db')).webContext();
+    };
+    expect(await contextFor(null)).not.toHaveProperty('memo');
+    expect((await contextFor('snapshot')).memo).toBe(processReadMemo('snapshot'));
   });
 });
 

@@ -90,14 +90,15 @@ afterEach(() => vi.useRealTimers());
 afterAll(() => handle.close());
 
 describe('the build on January 3, 2027', () => {
-  it('reads the faked clock in the database', async () => {
-    at('2027-01-03');
-    const { rows } = await pg.query<{ d: string }>('select current_date::text as d');
-    expect(rows[0]?.d).toBe('2027-01-03');
-  });
+  let built: Awaited<ReturnType<typeof build>>;
+  beforeAll(async () => {
+    built = await build('2027-01-03', nothing);
+    vi.useRealTimers();
+  }, 60_000);
 
   it('publishes with the 119th’s votes, before the source lists the new members', async () => {
-    const { plan, counts, problems } = await build('2027-01-03', nothing);
+    at('2027-01-03');
+    const { plan, counts, problems } = built;
     expect(problems).toEqual([]);
     expect(plan.opening).toBe(true);
     expect(counts.seated_house_rollcall).toBe(0);
@@ -107,7 +108,7 @@ describe('the build on January 3, 2027', () => {
   });
 
   it('refuses when the 119th is not there', async () => {
-    const { plan, counts } = await build('2027-01-03', nothing);
+    const { plan, counts } = built;
     const without = { ...counts, previous_house_vote: 0, previous_house_rollcall: 0 };
     expect(checkSnapshot(without, floorsFor(plan)).join()).toContain('previous_house_rollcall: 0');
   });
@@ -119,16 +120,19 @@ describe('the build on January 3, 2027', () => {
 });
 
 describe('the build on January 20, 2027', () => {
+  let built: Awaited<ReturnType<typeof build>>;
   beforeAll(async () => {
     await seatTheNewCongress();
     await rolls(120, 'house', 1, 12, '2027-01-04');
     await pg.exec(`delete from vote_position v using rollcall r, person p
       where r.id = v.rollcall_id and p.id = v.person_id and r.congress = 120 and p.slug = 'new-1'`);
+    built = await build('2027-01-20', everything);
+    vi.useRealTimers();
   }, 60_000);
 
   it('publishes with votes from one chamber, and still counts the 119th', async () => {
-    const { problems } = await build('2027-01-20', everything);
-    expect(problems).toEqual([]);
+    at('2027-01-20');
+    expect(built.problems).toEqual([]);
     const facets = await dispatch('explore.facets', {}, ctx);
     expect(facets.votes).toEqual({ congress: 119, seated: 120 });
     expect(facets.scopes.current).toBe(535);
@@ -138,7 +142,7 @@ describe('the build on January 20, 2027', () => {
   });
 
   it('says a new member has no votes yet, never 0%', async () => {
-    await build('2027-01-20', everything);
+    at('2027-01-20');
     const now = { isCurrent: true, seated: 120 };
     const silent = await card('new-1');
     expect(silent).toMatchObject({ isCurrent: true, votesCongress: null, missedVoteRate: null });
@@ -157,7 +161,7 @@ describe('the build on January 20, 2027', () => {
   });
 
   it('keeps the 119th record of a member who left', async () => {
-    await build('2027-01-20', everything);
+    at('2027-01-20');
     const left = await card('old-400');
     expect(left).toMatchObject({ isCurrent: false, votesCongress: 119, missedRateStatus: 'rated' });
     expect(left.votesEligible).toBe(560);
@@ -167,7 +171,7 @@ describe('the build on January 20, 2027', () => {
   });
 
   it('gives the Speaker no rate, and says how many roll calls carry no entry', async () => {
-    await build('2027-01-20', everything);
+    at('2027-01-20');
     expect(await card('old-1')).toMatchObject({
       votesHeld: 560,
       votesEligible: 420,
@@ -182,12 +186,17 @@ describe('the build on June 1, 2027', () => {
     const { problems } = await build('2027-06-01', nothing);
     expect(problems.map((p) => p.split(':')[0])).toEqual(['seated_senate_vote', 'seated_bill']);
   });
+});
 
-  it('counts the 120th once each chamber has 100 roll calls, and keeps the 119th', async () => {
+describe('the build on June 1, 2027, with votes from both chambers', () => {
+  beforeAll(async () => {
     await rolls(120, 'house', 13, 145, '2027-01-20');
     await rolls(120, 'senate', 1, 280, '2027-01-20');
     await pg.exec(`insert into bill (congress, bill_type, number, title, introduced_date, url, source_id, source_key, ingest_run_id, retrieved_at)
       values (120, 'hr', 1, 'x', '2027-01-04', 'https://example.org', ${PROV})`);
+  }, 60_000);
+
+  it('counts the 120th once each chamber has 100 roll calls, and keeps the 119th', async () => {
     const { problems } = await build('2027-06-01', nothing);
     expect(problems).toEqual([]);
     expect((await dispatch('states.pairs', {}, ctx)).congress).toBe(120);

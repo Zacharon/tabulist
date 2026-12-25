@@ -68,15 +68,7 @@ export default function DataPage() {
                 </a>
               </dt>
               <dd className="max-w-prose text-ink-2">
-                {about.split('`').map((part, i) =>
-                  i % 2 ? (
-                    <code key={part} className="text-ink">
-                      {part}
-                    </code>
-                  ) : (
-                    part
-                  ),
-                )}
+                {renderInlineCode(about)}
                 {example ? ' The link opens one of them.' : ''}
               </dd>
             </div>
@@ -113,4 +105,24 @@ export default function DataPage() {
       </section>
     </div>
   );
+}
+
+function renderInlineCode(text: string) {
+  const nodes: React.ReactNode[] = [];
+  let offset = 0;
+  for (const [turn, part] of text.split('`').entries()) {
+    if (part) {
+      nodes.push(
+        turn % 2 ? (
+          <code key={offset} className="text-ink">
+            {part}
+          </code>
+        ) : (
+          part
+        ),
+      );
+    }
+    offset += part.length + 1;
+  }
+  return nodes;
 }

@@ -45,7 +45,7 @@ export function AddressFinder({ congress, label }: { congress: number; label: st
       </noscript>
       <p id={`${id}-privacy`} className="mt-3 text-sm text-ink-2">
         Your address goes from your browser straight to the U.S. Census Bureau, which finds the
-        district. Tabulist never receives it. A ZIP code stays on your device.
+        district. Tabulist never receives it. A ZIP code or a name stays on your device.
       </p>
     </form>
   );

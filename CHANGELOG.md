@@ -9,6 +9,24 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- Search (`/search`) for members, states, districts and bills in one box, on every page. It forgives
+  spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
+  word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
+  `people.search` for the API and MCP.
+- The address box takes a member's name and opens their page.
+- Every vote says what it was on where the source does: a nominee and the post, or what a Senate
+  amendment would do. Each links to the House or Senate's own page for it.
+- A senator's votes on nominees are one line with the count and the latest, and a link to them all.
+- Campaign payments on the public site opens on records it can show, and links to FEC.gov for the
+  federal ones.
+- Scorecards, promises, platforms and frameworks are not mentioned until one is on file.
+- The home page chart of how often a state's senators agree spreads out the crowded top row.
+- A page that does not exist offers the search box and where to go next. Methodology on a phone and
+  Sources open with a menu of what is on them.
+- Pages print in light colours, without menus, buttons or forms.
+- A member's GovTrack, OpenSecrets and Wikidata numbers are links.
+- Fixed: "See the latest ones" led nowhere for a member with no such votes, and a page number far out
+  of range could end in an error on policy pages.
 - Phone number, Washington office, website and contact form for members in office, on their page and
   on state and district pages.
 - Download the records (`/data`): every current member as a spreadsheet, and the files behind the
@@ -17,6 +35,7 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Search engines may list the site, from a sitemap of the pages worth finding. Cloudflare's
   cookie-free page counter is allowed and stays off until the owner switches it on.
 - Explore loads the members in office first, not everyone since 1789.
+- State and local opens in a moment on the public site: it reads the list asked for, not all records.
 - Two Congresses side by side: the site keeps the votes, bills and campaign money of the Congress
   before the one in office. A member's Votes section switches between them, findings and rates name
   the one they count, and members who left keep their record.

@@ -16,12 +16,6 @@ import { writeZip } from './support/zip';
  * is handed on), and downloads / decompression must stop at a byte cap with a failed
  * receipt instead of growing without bound.
  */
-let handle: DbHandle;
-beforeEach(async () => {
-  handle = await freshDb();
-});
-afterEach(() => handle.close());
-
 async function fecCopy(): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), 'civic-bounded-'));
   await cp(join(FIXTURES, 'fec-bulk'), dir, { recursive: true });
@@ -94,6 +88,12 @@ describe('streaming FEC parse (H3-05)', () => {
 });
 
 describe('byte caps (H3-05)', () => {
+  let handle: DbHandle;
+  beforeEach(async () => {
+    handle = await freshDb();
+  });
+  afterEach(() => handle.close());
+
   it('fails a download that exceeds the per-file byte cap', async () => {
     const big = Buffer.alloc(4_096, 'x');
     const deps: HttpDeps = {

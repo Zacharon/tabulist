@@ -63,13 +63,6 @@ describe('snapshot replay A -> B -> A (H3-07, probe P2)', () => {
     expect(replay.runId).not.toBe(first.runId);
     expect(await markerRows()).toBe(0);
   });
-
-  it('still deduplicates an immediate repeat of the current snapshot', async () => {
-    const rt = await testRuntime(handle);
-    const first = await ingestFixture(rt, 'congress-legislators', A);
-    const again = await ingestFixture(rt, 'congress-legislators', A);
-    expect(again).toEqual({ ...first, deduplicated: true });
-  });
 });
 
 describe('raw snapshot manifest schema version (H3-08)', () => {

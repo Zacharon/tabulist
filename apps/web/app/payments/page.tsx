@@ -1,8 +1,19 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
+import { parseNonNegativeInt, safeHref } from '@/lib/format';
 import { readOrInvalid } from '@/server/capabilities';
 export const metadata = { title: 'Campaign payments' };
+// Federal contributions are queried from the database, which a static copy does not have.
+const SOURCES = [
+  ...(STATIC_BUILD ? [] : [['FEC', 'Federal contributions'] as const]),
+  ['CO', 'Colorado'],
+  ['HI', 'Hawaii'],
+  ['NY', 'New York'],
+  ['WA', 'Washington'],
+] as const;
+/** What the page opens on. In the static copy, a state whose records name the recipients. */
+const DEFAULT_SOURCE = STATIC_BUILD ? 'WA' : 'FEC';
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export default async function Payments({
   searchParams,
@@ -16,12 +27,12 @@ export default async function Payments({
     const value = params[key];
     if (typeof value === 'string' && value.trim()) query.set(key, value.trim());
   }
-  const offset = Number(params.offset ?? 0);
-  // Federal contributions are queried from the database, which a static copy does not have.
-  const unavailable = STATIC_BUILD && (query.get('source') ?? 'FEC') === 'FEC';
-  const result = unavailable
-    ? { ok: true as const, data: { items: [], next: null } }
-    : await readOrInvalid('payments.list', { ...Object.fromEntries(query), offset });
+  const offset = parseNonNegativeInt(params.offset) ?? 0;
+  // An old link to the federal list opens on the default instead of on nothing.
+  if (!query.has('source') || (STATIC_BUILD && query.get('source') === 'FEC'))
+    query.set('source', DEFAULT_SOURCE);
+  const source = query.get('source');
+  const result = await readOrInvalid('payments.list', { ...Object.fromEntries(query), offset });
   if (!result.ok)
     return (
       <p className="page-frame py-8">
@@ -52,14 +63,14 @@ export default async function Payments({
           Records
           <select
             name="source"
-            defaultValue={query.get('source') ?? 'FEC'}
+            defaultValue={source ?? undefined}
             className="field block w-full h-11 bg-surface"
           >
-            <option value="FEC">Federal contributions</option>
-            <option value="CO">Colorado</option>
-            <option value="HI">Hawaii</option>
-            <option value="NY">New York</option>
-            <option value="WA">Washington</option>
+            {SOURCES.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <label>
@@ -89,24 +100,30 @@ export default async function Payments({
         </button>
       </form>
       <p className="text-sm text-ink-2 py-4 border-b-2 border-ink">
-        {!query.has('source') || query.get('source') === 'FEC'
+        {source === 'FEC'
           ? '2026 cycle · Committee contributions to candidates, including in-kind entries. Negative amounts can be adjustments. The FEC submission ID identifies each record.'
-          : query.get('source') === 'CO'
+          : source === 'CO'
             ? 'October and November 2026 · Colorado TRACER 2026 archive. Search by filer, category or record ID. Amended entries remain visible alongside corrections. Recipient names are omitted.'
             : 'October and November 2026 · State campaign expenditures, including adjustments and grouped expenses. New York covers payments with a named entity. These are filing entries, not reconciled totals.'}{' '}
         <Link className="link" href="/payments">
           Reset filters
         </Link>
       </p>
-      {unavailable ? (
-        <p className="py-6">
-          This static copy cannot search federal contributions. Choose a state above, or search at{' '}
+      {STATIC_BUILD ? (
+        <p className="pt-4 text-sm text-ink-2">
+          These are state campaign records. For contributions to a member of Congress, open the
+          Money section of{' '}
+          <Link className="link" href="/explore">
+            their page
+          </Link>
+          , or search the federal filings at{' '}
           <a className="link" href="https://www.fec.gov/data/receipts/">
             FEC.gov
           </a>
           .
         </p>
-      ) : !items.length ? (
+      ) : null}
+      {!items.length ? (
         <p className="py-6">
           No records here. Try another period, source or name. Missing records do not establish zero
           spending.
@@ -145,16 +162,10 @@ export default async function Payments({
                 {r.feed === 'CO' ? r.category : (r.payee ?? r.reference ?? 'Recipient unavailable')}
               </p>
               {r.memberSlug && (
-                <p className="text-sm flex flex-wrap gap-3">
-                  {['Promises', 'Votes', 'Platform'].map((label) => (
-                    <Link
-                      key={label}
-                      href={`/people/${r.memberSlug}#${label.toLowerCase()}`}
-                      className="link"
-                    >
-                      {label}
-                    </Link>
-                  ))}
+                <p className="text-sm">
+                  <Link href={`/people/${r.memberSlug}`} className="link">
+                    Votes and money on file
+                  </Link>
                 </p>
               )}
               <p className="text-sm">
@@ -172,7 +183,7 @@ export default async function Payments({
             <div className="md:text-right">
               <strong className="num text-xl">{usd.format(r.amountCents / 100)}</strong>
               <p className="text-sm">
-                <a className="link" href={r.url}>
+                <a className="link" href={safeHref(r.url) ?? undefined}>
                   {r.feed === 'FEC'
                     ? `FEC · ${r.reference}`
                     : r.feed === 'CO'

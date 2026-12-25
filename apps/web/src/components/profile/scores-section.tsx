@@ -35,8 +35,9 @@ export async function ScoresSection({
   /** The Congress of the card's estimate; the table below lists every one. */
   congress: number | null;
 }) {
-  const [scores, sources, peers] = await Promise.all([
+  const [scores, { curated }, sources, peers] = await Promise.all([
     read('scores.list', { slug }),
+    read('explore.facets', {}),
     sourceInfos(),
     chamber ? chamberMembers(chamber) : Promise.resolve([]),
   ]);
@@ -51,11 +52,17 @@ export async function ScoresSection({
     ? sameCongress.filter((p) => (p.dwNominateDim1 ?? 0) < latest.dim1).length
     : 0;
 
+  const scorecards = curated.scorecardScores > 0;
+
   return (
     <ProfileSection
       id="scores"
       title="Scores"
-      lede="Independent measures side by side. Each is one method’s view, attributed to whoever made it; none is ours."
+      lede={
+        scorecards
+          ? 'Independent measures side by side. Each is one method’s view, attributed to whoever made it; none is ours.'
+          : 'An academic estimate made from roll-call votes alone. It is one method’s view, not ours.'
+      }
     >
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {latest ? (
@@ -147,100 +154,113 @@ export async function ScoresSection({
           </p>
         )}
 
-        <div>
-          <h3 className="font-semibold">Published scorecards</h3>
-          {scores.scorecards.length === 0 ? (
-            <p className="mt-3 text-sm text-ink-2">No cleared scorecard has scored this member.</p>
-          ) : (
-            <ul className="mt-3 divide-y divide-rule border-y border-rule">
-              {latestByPublisher(scores.scorecards).map(({ latest: s, earlier }) => {
-                const method = safeHref(s.methodologyUrl);
-                const span = s.scale.max - s.scale.min;
-                const position = span > 0 ? (s.score - s.scale.min) / span : 0;
-                return (
-                  <li
-                    key={`${s.publisher.id}-${s.year}`}
-                    data-scorecard={s.publisher.id}
-                    data-value={JSON.stringify([s.year, s.score, s.scale.min, s.scale.max])}
-                    className="py-3"
-                  >
-                    <div className="flex items-baseline justify-between gap-4">
-                      <span className="font-medium">{s.publisher.name}</span>
-                      <span className="num text-lg font-semibold">
-                        {formatScore(s.score)}
-                        <span className="text-sm font-normal text-ink-3">
-                          {' '}
-                          / {formatScore(s.scale.max)}
-                        </span>
-                        <SourceMark notes={notes} n={notes.cite(s.provenance)} />
-                      </span>
-                    </div>
-                    <svg className="mt-2 block h-1.5 w-full" aria-hidden="true">
-                      <rect width="100%" height="6" rx="1" className="fill-sunk" />
-                      <rect
-                        width={`${Math.min(Math.max(position, 0), 1) * 100}%`}
-                        height="6"
-                        rx="1"
-                        className="fill-bar"
-                      />
-                    </svg>
-                    <p className="mt-1.5 text-sm text-ink-2">
-                      Self-described: {s.publisher.selfDescribedOrientation}.{' '}
-                      <span className="num">{s.year}</span> scorecard, scale{' '}
-                      {formatScore(s.scale.min)}–{formatScore(s.scale.max)} ({s.scale.label}).{' '}
-                      {method ? (
-                        <a className="link" href={method} rel="noreferrer">
-                          Methodology
-                        </a>
-                      ) : null}
-                    </p>
-                    {earlier.length > 0 ? (
-                      <p className="mt-1 text-xs text-ink-3">
-                        Earlier:{' '}
-                        {earlier.map((e, i) => (
-                          <span key={e.year}>
-                            {i > 0 ? ', ' : ''}
-                            <span className="num">{e.year}</span> {formatScore(e.score)}
-                            <SourceMark notes={notes} n={notes.cite(e.provenance)} />
-                          </span>
-                        ))}
-                      </p>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {scores.linkOnlyPublishers.length > 0 ? (
-            <div className="mt-6 text-sm text-ink-2">
-              <h4 className="font-semibold text-ink">Listed, not shown</h4>
-              <p className="mt-1">
-                These publishers’ terms of use have not been cleared, so their scores are linked,
-                not copied:
-              </p>
-              <ul className="mt-2 space-y-1">
-                {scores.linkOnlyPublishers.map((p) => {
-                  const url = safeHref(p.url);
-                  return (
-                    <li key={p.id} data-link-only={p.id}>
-                      {url ? (
-                        <a className="link" href={url} rel="noreferrer">
-                          {p.name}
-                        </a>
-                      ) : (
-                        p.name
-                      )}{' '}
-                      (self-described: {p.selfDescribedOrientation})
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
-        </div>
+        {scorecards ? <PublishedScorecards scores={scores} notes={notes} /> : null}
       </div>
       <SourceList notes={notes} />
     </ProfileSection>
+  );
+}
+
+/** What interest groups published, on their own scales, and the publishers we may only link. */
+function PublishedScorecards({
+  scores,
+  notes,
+}: {
+  scores: CapabilityOutput<'scores.list'>;
+  notes: SourceNotes;
+}) {
+  return (
+    <div>
+      <h3 className="font-semibold">Published scorecards</h3>
+      {scores.scorecards.length === 0 ? (
+        <p className="mt-3 text-sm text-ink-2">No cleared scorecard has scored this member.</p>
+      ) : (
+        <ul className="mt-3 divide-y divide-rule border-y border-rule">
+          {latestByPublisher(scores.scorecards).map(({ latest: s, earlier }) => {
+            const method = safeHref(s.methodologyUrl);
+            const span = s.scale.max - s.scale.min;
+            const position = span > 0 ? (s.score - s.scale.min) / span : 0;
+            return (
+              <li
+                key={`${s.publisher.id}-${s.year}`}
+                data-scorecard={s.publisher.id}
+                data-value={JSON.stringify([s.year, s.score, s.scale.min, s.scale.max])}
+                className="py-3"
+              >
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="font-medium">{s.publisher.name}</span>
+                  <span className="num text-lg font-semibold">
+                    {formatScore(s.score)}
+                    <span className="text-sm font-normal text-ink-3">
+                      {' '}
+                      / {formatScore(s.scale.max)}
+                    </span>
+                    <SourceMark notes={notes} n={notes.cite(s.provenance)} />
+                  </span>
+                </div>
+                <svg className="mt-2 block h-1.5 w-full" aria-hidden="true">
+                  <rect width="100%" height="6" rx="1" className="fill-sunk" />
+                  <rect
+                    width={`${Math.min(Math.max(position, 0), 1) * 100}%`}
+                    height="6"
+                    rx="1"
+                    className="fill-bar"
+                  />
+                </svg>
+                <p className="mt-1.5 text-sm text-ink-2">
+                  Self-described: {s.publisher.selfDescribedOrientation}.{' '}
+                  <span className="num">{s.year}</span> scorecard, scale {formatScore(s.scale.min)}–
+                  {formatScore(s.scale.max)} ({s.scale.label}).{' '}
+                  {method ? (
+                    <a className="link" href={method} rel="noreferrer">
+                      Methodology
+                    </a>
+                  ) : null}
+                </p>
+                {earlier.length > 0 ? (
+                  <p className="mt-1 text-xs text-ink-3">
+                    Earlier:{' '}
+                    {earlier.map((e, i) => (
+                      <span key={e.year}>
+                        {i > 0 ? ', ' : ''}
+                        <span className="num">{e.year}</span> {formatScore(e.score)}
+                        <SourceMark notes={notes} n={notes.cite(e.provenance)} />
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {scores.linkOnlyPublishers.length > 0 ? (
+        <div className="mt-6 text-sm text-ink-2">
+          <h4 className="font-semibold text-ink">Listed, not shown</h4>
+          <p className="mt-1">
+            These publishers’ terms of use have not been cleared, so their scores are linked, not
+            copied:
+          </p>
+          <ul className="mt-2 space-y-1">
+            {scores.linkOnlyPublishers.map((p) => {
+              const url = safeHref(p.url);
+              return (
+                <li key={p.id} data-link-only={p.id}>
+                  {url ? (
+                    <a className="link" href={url} rel="noreferrer">
+                      {p.name}
+                    </a>
+                  ) : (
+                    p.name
+                  )}{' '}
+                  (self-described: {p.selfDescribedOrientation})
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </div>
   );
 }
 

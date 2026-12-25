@@ -1,9 +1,10 @@
 /**
- * Browser entry of the static copy. The five search pages are the same components the server
+ * Browser entry of the static copy. The six search pages are the same components the server
  * renders, run here against `shims/capabilities.ts`.
  */
 import { NuqsAdapter } from 'nuqs/adapters/react';
 import type { ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { subscribe } from './shims/location';
 
@@ -18,6 +19,7 @@ const PAGES: Record<string, () => Promise<unknown>> = {
   '/directory': () => import('../app/directory/page'),
   '/explore': () => import('../app/explore/page'),
   '/payments': () => import('../app/payments/page'),
+  '/search': () => import('../app/search/page'),
 };
 
 function searchParams() {
@@ -35,6 +37,15 @@ const load = PAGES[window.location.pathname.replace(/\/$/, '')];
 if (main && load) {
   const root = createRoot(main);
   let latest = 0;
+  // `pending.js` hides the saved page. It is shown again only once the asked-for view has replaced
+  // it: shown any sooner, it would appear for a moment and load its photos. A redirect or an
+  // overtaken view replaces nothing, so it stays hidden (15 seconds at most, set by `pending.js`).
+  const show = (view: ReactNode) => {
+    const page = document.documentElement;
+    if (!page.hasAttribute('data-pending')) return root.render(view);
+    flushSync(() => root.render(view));
+    page.removeAttribute('data-pending');
+  };
   const render = async () => {
     const turn = ++latest;
     try {
@@ -43,11 +54,11 @@ if (main && load) {
         params: Promise.resolve({}),
         searchParams: Promise.resolve(searchParams()),
       });
-      if (turn === latest) root.render(<NuqsAdapter>{tree}</NuqsAdapter>);
+      if (turn === latest) show(<NuqsAdapter>{tree}</NuqsAdapter>);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       if (turn !== latest || message === 'redirect') return;
-      root.render(
+      show(
         <div className="page-frame py-10">
           <h1 className="page-title">This view can’t be shown</h1>
           <p className="mt-3">{message}.</p>
@@ -56,8 +67,6 @@ if (main && load) {
           </a>
         </div>,
       );
-    } finally {
-      document.documentElement.removeAttribute('data-pending');
     }
   };
   subscribe(() => void render());

@@ -1,4 +1,5 @@
 import {
+  bulkUpsert,
   candidacy,
   candidate,
   candidateCycleSummary,
@@ -678,13 +679,7 @@ async function loadContributions(s: State, rows: ContributionRecord[]) {
   }
   if (values.length === 0) return;
   await savepoint(s, (tx) =>
-    tx
-      .insert(committeeContribution)
-      .values(values)
-      .onConflictDoUpdate({
-        target: committeeContribution.fecSubId,
-        set: conflictUpdateSet(committeeContribution),
-      }),
+    bulkUpsert(tx, committeeContribution, values, [committeeContribution.fecSubId]),
   );
   s.counts.add('contributions', values.length);
 }
@@ -716,17 +711,11 @@ async function loadExpenditures(s: State, rows: IeRecord[]) {
   const unique = lastPerKey(values, (v) => `${v.spenderFecCommitteeId}|${v.fecTransactionId}`);
   if (unique.length === 0) return;
   await savepoint(s, (tx) =>
-    tx
-      .insert(independentExpenditure)
-      .values(unique)
-      .onConflictDoUpdate({
-        target: [
-          independentExpenditure.spenderFecCommitteeId,
-          independentExpenditure.fecTransactionId,
-          independentExpenditure.cycle,
-        ],
-        set: conflictUpdateSet(independentExpenditure),
-      }),
+    bulkUpsert(tx, independentExpenditure, unique, [
+      independentExpenditure.spenderFecCommitteeId,
+      independentExpenditure.fecTransactionId,
+      independentExpenditure.cycle,
+    ]),
   );
   s.counts.add('independent_expenditures', unique.length);
 }

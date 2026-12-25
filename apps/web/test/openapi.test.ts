@@ -23,10 +23,6 @@ describe('OpenAPI document', () => {
     await expect(`${JSON.stringify(doc, null, 2)}\n`).toMatchFileSnapshot('golden/openapi.json');
   });
 
-  it('is OpenAPI 3.1', () => {
-    expect(doc.openapi).toBe('3.1.0');
-  });
-
   it('documents every public capability and no operator-only one', () => {
     const documented = Object.keys(doc.paths)
       .filter((p) => p.startsWith('/api/v1/'))

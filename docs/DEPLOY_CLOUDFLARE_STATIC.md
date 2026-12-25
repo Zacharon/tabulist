@@ -34,21 +34,22 @@ pnpm exec tsx scripts/static/build.ts
 cd apps/web/static-copy && npx wrangler@4.176.0 pages dev
 ```
 
-`STATIC_SERVERS` sets how many copies of the app render at once (default 2, about 1 GB of memory
-each). `STATIC_PROFILE_LIMIT=0` saves current members' profiles only. `STATIC_RESUME=1` keeps what
-an interrupted export already saved. `NEXT_PUBLIC_SITE_URL` changes the address printed on the
-Connect page and in the agent card.
+`STATIC_SERVERS` sets how many copies of the app render at once (default 2; the refresh workflow
+uses 4, one per core). Each needs about 2.5 GB of memory at the start. `STATIC_PROFILE_LIMIT=0`
+saves current members' profiles only. `STATIC_RESUME=1` keeps what an interrupted export already
+saved. `NEXT_PUBLIC_SITE_URL` changes the address printed on the Connect page and in the agent card.
 
 ## How it works
 
 | Part | How it is served |
 |---|---|
-| Home, profiles, races, policy areas, frameworks, sources, methodology | HTML saved from the running snapshot build, with the framework scripts removed |
-| Explore, Compare, State and local, PACs and parties, Campaign payments | The same page components, run in the browser (`apps/web/static-copy/client.tsx`) |
+| Home, profiles, races, policy areas, sources, methodology, and frameworks once one is published | HTML saved from the running snapshot build, with the framework scripts removed |
+| Explore, Compare, Search, State and local, PACs and parties, Campaign payments | The same page components, run in the browser (`apps/web/static-copy/client.tsx`) |
 | Filtered Races, Policy and Frameworks addresses | One saved file each; `static-copy/worker.ts` maps the query string to it |
 | `/api/v1/*`, `/mcp`, `/a2a` | `static-copy/connector`, from the files in `/data/v1/` |
 | `/data/v1/*`, `/llms.txt`, `/.well-known/agent-card.json`, `/api/v1/openapi.json` | Saved files, open to any origin |
 | Portraits | Saved files |
+| Browser code | `/_static/chunks/*` is named after its content and kept by browsers for a year; the other `/_static/` files are checked on every visit |
 | A comparison carried to a profile | `static-copy/profile.js` updates the compare button |
 | Profile votes by policy area, Congress and older pages, money by election cycle | `static-copy/profile-sections.tsx` redraws the section from `/data/v1/` |
 
@@ -56,6 +57,10 @@ Code runs only for `/races`, `/races/*`, `/policy/*` and `/frameworks`, plus `/a
 `/a2a` once they are open.
 Those requests count against the free plan's 100,000 a day, which every Worker on the Cloudflare
 account shares. Everything else is a plain file.
+
+State and local reads one saved list from `/data/v1/local/` for its first view, for one state and
+kind, and for officeholders everywhere (`static-copy/directory.ts`). Any other filter loads the
+whole search engine and its records, about 2.7 MB.
 
 ## File limit
 
@@ -110,7 +115,7 @@ election cycle with no totals, returns `not_found` with a reason instead of an e
 
 | Feature | In the static copy |
 |---|---|
-| Federal contribution search (Campaign payments, "FEC") | Notice with a link to FEC.gov; state payments work |
+| Federal contribution search (Campaign payments, "FEC") | Not offered; the page opens on Washington's records and links to FEC.gov |
 | `address.lookup` (Campaign payments, API) | Not shown. The address box on Home works: the browser asks the Census geocoder itself (DECISIONS A108) |
 | State officeholder photos | Not shown; the page says so |
 | Building or editing a framework, and filtering its members | Not shown |

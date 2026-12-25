@@ -1,6 +1,7 @@
 import { office, person, platformPosition, rollcall, votePosition } from '@civic-ledger/db';
 import { and, eq, sql } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { glanceOf, PeopleGlanceOutput } from '../src/capabilities/glance';
 import { dispatch } from '../src/dispatch';
 import { EXPLAINERS } from '../src/explainers/content';
 import { expectCapabilityError, useSeededDb } from './helpers';
@@ -81,6 +82,35 @@ describe('people.glance@1', () => {
     expect(texts).toContainEqual(expect.stringMatching(/^No roll-call votes are loaded/));
     expect(texts).toContainEqual(expect.stringMatching(/^No reviewed platform or promise entries/));
   });
+
+  it.each([
+    ['current', 'avery-ashvale', true],
+    ['former', 'cornelius-oakhurst', false],
+  ])(
+    'gives a %s member the same overview from answers already read, with one query',
+    async (_, slug, isCurrent) => {
+      const ctx = db.ctx();
+      const expected = await dispatch('people.glance', { slug }, ctx);
+      const reads = {
+        profile: await dispatch('people.get', { slug }, ctx),
+        money: await dispatch('money.summary', { slug }, ctx),
+        promises: await dispatch('promises.list', { slug }, ctx),
+        scores: await dispatch('scores.list', { slug }, ctx),
+      };
+      expect(reads.profile.card.isCurrent).toBe(isCurrent);
+      const handle = db.handle();
+      if (handle.kind !== 'pglite') throw new Error('Expected PGlite');
+      const query = vi.spyOn(handle.client, 'query');
+      try {
+        const glance = PeopleGlanceOutput.parse(await glanceOf(ctx, slug, reads));
+        // As text: the saved files must keep the same key order too.
+        expect(JSON.stringify(glance)).toBe(JSON.stringify(expected));
+        expect(query).toHaveBeenCalledTimes(1);
+      } finally {
+        query.mockRestore();
+      }
+    },
+  );
 
   it('returns not_found for an unknown slug and rejects extra input', async () => {
     await expectCapabilityError(

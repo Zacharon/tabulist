@@ -1,4 +1,5 @@
 import {
+  bulkUpsert,
   conflictUpdateSet,
   type Db,
   ideologyScore,
@@ -315,9 +316,14 @@ async function reconcile(
     checkpoint();
     const votes = await deleted(
       tx,
-      sql`delete from vote_position
-        where source_id = ${ctx.sourceId} and ingest_run_id <> ${ctx.ingestRunId}
-          and rollcall_id in (select id from rollcall where congress = ${congress})`,
+      // The stale rows are found first, in one pass. Inside this transaction the planner has no
+      // statistics on the new votes, and otherwise reads all of them again for each roll call.
+      sql`with stale as materialized (
+          select id, rollcall_id from vote_position
+          where source_id = ${ctx.sourceId} and ingest_run_id <> ${ctx.ingestRunId}
+        )
+        delete from vote_position v using stale s join rollcall r on r.id = s.rollcall_id
+        where v.id = s.id and r.congress = ${congress}`,
     );
     checkpoint();
     const scores = await deleted(
@@ -564,13 +570,7 @@ async function loadVotes(db: Db, ctx: LoadContext, votes: VoteRecord[], s: VoteS
   const unique = lastPerKey(rows, (r) => `${r.rollcallId}|${r.personId}`);
   if (unique.length === 0) return;
   await db.transaction((tx) =>
-    tx
-      .insert(votePosition)
-      .values(unique)
-      .onConflictDoUpdate({
-        target: [votePosition.rollcallId, votePosition.personId],
-        set: conflictUpdateSet(votePosition),
-      }),
+    bulkUpsert(tx, votePosition, unique, [votePosition.rollcallId, votePosition.personId]),
   );
   s.counts.add('vote_positions', unique.length);
 }

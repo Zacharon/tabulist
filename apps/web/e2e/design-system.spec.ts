@@ -74,13 +74,15 @@ test.describe('smallest phone', () => {
 test.describe('phone', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('header search is visible and runs the Explore name filter', async ({ page }) => {
+  test('header search is visible and finds a member', async ({ page }) => {
     await page.goto('/people/avery-ashvale');
-    const search = page.getByRole('searchbox', { name: 'Search members by name' });
+    const search = page.getByRole('searchbox', {
+      name: 'Search members, states, ZIP codes and bills',
+    });
     await expect(search).toBeVisible();
     await search.fill('Ashvale');
     await search.press('Enter');
-    await expect(page).toHaveURL(/\/explore\?q=Ashvale/);
+    await expect(page).toHaveURL(/\/search\?q=Ashvale/);
     await expect(page.getByRole('link', { name: 'Avery Ashvale' }).first()).toBeVisible();
   });
 
@@ -179,4 +181,27 @@ test('every summary label and section link on a member record lands on a rendere
   await page.locator('nav[aria-label="On this page"] a[href="#votes"]').click();
   await expect(page).toHaveURL(/#votes$/);
   await expect(page.locator('#votes')).toBeInViewport();
+});
+
+test('the menus on Methodology and Sources only name sections that are there', async ({ page }) => {
+  for (const [path, menu] of [
+    ['/methodology', 'details.disclosure a[href^="#"]'],
+    ['/methodology', 'nav[aria-label="On this page"] a[href^="#"]'],
+    ['/sources', 'nav[aria-label="Jump to a source"] a[href^="#"]'],
+  ] as const) {
+    await page.goto(path);
+    const hrefs = await page
+      .locator(menu)
+      .evaluateAll((all) => all.map((a) => a.getAttribute('href') ?? ''));
+    expect(hrefs.length, `${path} ${menu}`).toBeGreaterThan(0);
+    for (const href of hrefs) await expect(page.locator(href), href).toHaveCount(1);
+  }
+});
+
+test('a printed page is light and has nothing to press', async ({ page }) => {
+  await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
+  await page.goto('/people/avery-ashvale');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(page.locator('form:visible, .btn:visible, .mast nav:visible')).toHaveCount(0);
 });

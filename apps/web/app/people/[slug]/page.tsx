@@ -26,6 +26,7 @@ import {
   formatShare,
   formatYears,
   memberTitle,
+  parsePositiveInt,
   safeHref,
   serviceYears,
 } from '@/lib/format';
@@ -39,7 +40,7 @@ import { comparedNames } from '@/server/compare-names';
 import { sourceInfos } from '@/server/sources';
 import { stateRecord } from '@/server/state-record';
 
-const IDENTIFIER_LINKS: Record<string, { label: string; href: (id: string) => string }> = {
+const IDENTIFIER_LINKS: Record<string, { label: string; href: (id: string) => string | null }> = {
   bioguide: {
     label: 'Congressional Biographical Directory',
     href: (id) => `https://bioguide.congress.gov/search/bio/${encodeURIComponent(id)}`,
@@ -48,9 +49,28 @@ const IDENTIFIER_LINKS: Record<string, { label: string; href: (id: string) => st
     label: 'FEC candidate record',
     href: (id) => `https://www.fec.gov/data/candidate/${encodeURIComponent(id)}/`,
   },
+  govtrack: {
+    label: 'GovTrack member page',
+    href: (id) =>
+      /^\d+$/.test(id)
+        ? `https://www.govtrack.us/congress/members/${encodeURIComponent(id)}`
+        : null,
+  },
   icpsr: {
     label: 'Voteview member page',
     href: (id) => `https://voteview.com/person/${encodeURIComponent(id)}`,
+  },
+  opensecrets: {
+    label: 'OpenSecrets profile',
+    href: (id) =>
+      /^N\d{8}$/.test(id)
+        ? `https://www.opensecrets.org/members-of-congress/summary?cid=${encodeURIComponent(id)}`
+        : null,
+  },
+  wikidata: {
+    label: 'Wikidata item',
+    href: (id) =>
+      /^Q\d+$/.test(id) ? `https://www.wikidata.org/wiki/${encodeURIComponent(id)}` : null,
   },
 };
 
@@ -73,8 +93,10 @@ function sameAs(
   const [bioguide, wikidata] = [id('bioguide'), id('wikidata')];
   return [
     website,
-    bioguide && `https://bioguide.congress.gov/search/bio/${bioguide}`,
-    wikidata && `https://www.wikidata.org/wiki/${wikidata}`,
+    bioguide && `https://bioguide.congress.gov/search/bio/${encodeURIComponent(bioguide)}`,
+    wikidata &&
+      /^Q\d+$/.test(wikidata) &&
+      `https://www.wikidata.org/wiki/${encodeURIComponent(wikidata)}`,
   ].filter((url): url is string => Boolean(url));
 }
 
@@ -134,12 +156,13 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
   const query = await searchParams;
   const slug = safeSlug(rawSlug);
   const chosen = parseCompareIds(firstParam(query.compare));
-  const [profile, record, sources, compared, promises, races] = await Promise.all([
+  const [profile, record, sources, compared, promises, { curated }, races] = await Promise.all([
     readOrNotFound('people.get', { slug }),
     readOrNotFound('votes.record', { slug }),
     sourceInfos(),
     comparedNames(chosen),
     readOrNotFound('promises.list', { slug }),
+    read('explore.facets', {}),
     // The member's election-cycle races (registered there, or sitting there with the seat up).
     read('races.list', { person: slug }).catch((error: unknown) => {
       // The race link is extra: fail soft, but never silently.
@@ -166,13 +189,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
               label: `Add to comparison (${ids.length + 1} of ${COMPARE_MAX})`,
             };
   const { person, card, terms, candidacies, identifiers, platform } = profile;
-  // Nothing curated in either: one line, not two empty sections.
+  // Nothing curated in either: one line, not two empty sections. For nobody at all: no line.
   const saidNothing = promises.summary.total === 0 && platform.length === 0;
-  const sections = saidNothing ? SECTIONS.filter((s) => s.id !== 'platform') : SECTIONS;
-  const cycle = Number.parseInt(firstParam(query.cycle) ?? '', 10);
-  const votesPage = Number.parseInt(firstParam(query.vpage) ?? '', 10);
+  const tracked = curated.promises + curated.platformPositions > 0;
+  const sections = SECTIONS.filter(
+    (s) => !(s.id === 'platform' && saidNothing) && !(s.id === 'promises' && !tracked),
+  );
+  const cycle = parsePositiveInt(query.cycle);
+  const votesPage = parsePositiveInt(query.vpage) ?? 1;
   const area = firstParam(query.area) ?? null;
-  const congress = Number.parseInt(firstParam(query.congress) ?? '', 10);
+  const congress = parsePositiveInt(query.congress);
 
   const headerNotes = new SourceNotes('summary', sources);
   const personMark = headerNotes.cite(person.provenance);
@@ -386,15 +412,16 @@ export default async function PersonPage({ params, searchParams }: PageProps<'/p
           <VotesSection
             slug={slug}
             area={area}
-            page={Number.isInteger(votesPage) && votesPage > 0 ? votesPage : 1}
-            congress={Number.isInteger(congress) ? congress : null}
+            page={votesPage}
+            congress={congress}
+            nominees={firstParam(query.nominees) === '1'}
             member={{ name, state: card.state }}
           />
         </Boundary>
         <Boundary fallback={<SectionFallback id="money" title="Money" />}>
-          <MoneySection slug={slug} cycle={Number.isInteger(cycle) ? cycle : null} />
+          <MoneySection slug={slug} cycle={cycle} />
         </Boundary>
-        {saidNothing ? (
+        {!tracked ? null : saidNothing ? (
           <ProfileSection id="promises" title="Promises and platform">
             <p className="text-ink-2" data-promises data-value="[0,0,0,null]">
               No campaign promises have been curated for this member yet.{' '}

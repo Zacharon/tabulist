@@ -66,10 +66,13 @@ pnpm install          # workspace deps (lockfile committed)
 pnpm db:migrate       # apply SQL migrations (PGlite at .pglite/dev, or DATABASE_URL)
 pnpm db:seed          # load the fictional dev dataset (refuses DATABASE_URL without --allow-postgres)
 pnpm --filter @civic-ledger/web dev   # web app on http://127.0.0.1:3000
+pnpm check:changed    # while working: lint, types and unit tests for what this branch changed
 pnpm check            # lint + typecheck + test + build
 ```
 
 To load real data instead of the fictional seed, run `pnpm ingest all` (operator guide: [docs/INGEST.md](docs/INGEST.md)). Other scripts: `pnpm db:generate` (Drizzle migration from schema changes), `pnpm curate:validate` (check `data/curated/**` YAML), `pnpm demo:build` (the demo build). Copy `.env.example` to `.env` for local overrides; never commit it.
+
+**Several worktrees.** With `PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE=true`, worktrees link to one shared copy of the packages, and a new one installs in seconds instead of minutes. Set the variable for every command in that worktree, not only `pnpm install`: pnpm reinstalls when it changes, and the web build needs it to follow the links. Set it per worktree rather than for the whole machine, because it affects every pnpm project, and branches from before this note cannot build with it.
 
 | Path | Holds |
 |---|---|
