@@ -7,6 +7,7 @@ import type { CapabilityName } from '@civic-ledger/core';
 import { CapabilityError } from '../../../../packages/core/src/errors';
 import { matchNames, plainText } from '../../../../packages/core/src/search/names';
 import { answer, type Load, type PersonFile, sharedOf } from '../connector/lookup';
+import { savedDirectory } from '../directory';
 import { exploreTable } from '../explore';
 
 // biome-ignore lint/suspicious/noExplicitAny: one dispatcher for several capability shapes.
@@ -30,7 +31,10 @@ function data(name: string): Promise<Any> {
 export const record: Load = (path) => {
   let file = records.get(path);
   if (!file) {
-    file = fetch(`/data/v1/${path}`).then((res) => {
+    // Browsers keep these files for an hour. The directory reads two together, so it asks whether
+    // each is current: after an update, one old and one new file would show rows under a wrong date.
+    const cache = path.startsWith('local') ? 'no-cache' : 'default';
+    file = fetch(`/data/v1/${path}`, { cache }).then((res) => {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`Could not load ${path}`);
       return res.text();
@@ -62,6 +66,15 @@ const local: Partial<Record<CapabilityName, () => Promise<Any>>> = {
 };
 
 const notFound = (message: string) => new CapabilityError('not_found', message);
+
+async function runLocal(name: CapabilityName, input: Any): Promise<Any> {
+  const saved = name === 'directory.list' && (await savedDirectory(record, input));
+  if (saved) return saved;
+  const capability = await local[name]?.();
+  const parsed = capability.input.safeParse(input);
+  if (!parsed.success) throw new CapabilityError('invalid_input', 'Invalid filters');
+  return capability.handler({}, parsed.data);
+}
 
 /** Someone in office is in the small file Explore opens on; a former member, in their own record. */
 async function memberCard(slug: string): Promise<Any> {
@@ -102,13 +115,7 @@ async function table(input: Any): Promise<Any> {
 }
 
 async function run(name: CapabilityName, input: Any): Promise<Any> {
-  const loader = local[name];
-  if (loader) {
-    const capability = await loader();
-    const parsed = capability.input.safeParse(input);
-    if (!parsed.success) throw new CapabilityError('invalid_input', 'Invalid filters');
-    return capability.handler({}, parsed.data);
-  }
+  if (local[name]) return runLocal(name, input);
   if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
   if (name === 'sources.status') return data('sources');
   if (name === 'states.pairs') return data('senate-pairs');

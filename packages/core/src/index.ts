@@ -66,3 +66,4 @@ export {
   seatKey,
 } from './races/seat';
 export * from './schemas/common';
+export * from './vote-agreement';
