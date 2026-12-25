@@ -352,6 +352,9 @@ write(
     ]),
     '/_next/static/*',
     '  Cache-Control: public, max-age=31536000, immutable',
+    // No other rule may set Cache-Control here: the values would be joined.
+    '/_static/chunks/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
     '/people/*/portrait',
     '  Content-Type: image/jpeg',
     // The pages are for search results; the files behind them are not.

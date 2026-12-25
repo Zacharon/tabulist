@@ -49,6 +49,9 @@ export async function bundleClient(outdir: string): Promise<void> {
     outdir,
     bundle: true,
     splitting: true,
+    // Named after their content, so build.ts lets browsers keep this folder for a year. The entry
+    // files keep fixed names and must stay outside it.
+    chunkNames: 'chunks/[name]-[hash]',
     format: 'esm',
     minify: true,
     jsx: 'automatic',
