@@ -26,4 +26,4 @@ export {
   readOnlyVerdict,
 } from './readonly-attestation';
 export * from './schema';
-export { conflictUpdateSet } from './upsert';
+export { bulkUpsert, conflictUpdateSet, jsonRows } from './upsert';

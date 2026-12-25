@@ -1,4 +1,5 @@
 import {
+  bulkUpsert,
   conflictUpdateSet,
   type Db,
   ideologyScore,
@@ -564,13 +565,7 @@ async function loadVotes(db: Db, ctx: LoadContext, votes: VoteRecord[], s: VoteS
   const unique = lastPerKey(rows, (r) => `${r.rollcallId}|${r.personId}`);
   if (unique.length === 0) return;
   await db.transaction((tx) =>
-    tx
-      .insert(votePosition)
-      .values(unique)
-      .onConflictDoUpdate({
-        target: [votePosition.rollcallId, votePosition.personId],
-        set: conflictUpdateSet(votePosition),
-      }),
+    bulkUpsert(tx, votePosition, unique, [votePosition.rollcallId, votePosition.personId]),
   );
   s.counts.add('vote_positions', unique.length);
 }
