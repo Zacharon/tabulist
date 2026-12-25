@@ -193,7 +193,8 @@ describe('deterministic glance wording', () => {
 });
 
 it('writes an amount in the unit it rounds to', () => {
-  expect(compactCents(999_499_00)).toBe('$999K');
-  expect(compactCents(999_950_00)).toBe('$1M');
+  expect(compactCents(999_499_99)).toBe('$999K');
+  expect(compactCents(999_500_00)).toBe('$1M');
+  expect(compactCents(999_499_999_99)).toBe('$999M');
   expect(compactCents(999_500_000_00)).toBe('$1B');
 });

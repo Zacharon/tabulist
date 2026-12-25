@@ -92,6 +92,8 @@ describe('formatFecName', () => {
     expect(formatFecName('MADONNA')).toBe('Madonna');
     expect(formatFecName('JOHN SMITH III')).toBe('John Smith III');
     expect(formatFecName('SMITH, IV')).toBe('Smith, IV');
+    for (const suffix of ['(II)', '(III)', '(IV)'])
+      expect(formatFecName(`JOHN SMITH ${suffix}`)).toBe(`John Smith ${suffix}`);
     expect(formatFecName('  SMITH,   ')).toBe('Smith');
     expect(formatFecName('')).toBe('');
   });
