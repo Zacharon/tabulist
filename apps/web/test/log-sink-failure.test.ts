@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { loadApiConfig } from '../src/server/api/config';
 import { createGuard } from '../src/server/api/guard';
 import { createHealthHandler, type HealthReport } from '../src/server/api/health';
@@ -91,8 +91,11 @@ describe.each(sinks)('broken log sink (%s)', (_label, makeLogger) => {
   });
 
   it('a development guard without a trusted header still answers (shared-bucket warning)', async () => {
+    // The guard warns once per process, so load a copy that has not warned yet.
+    vi.resetModules();
+    const fresh = await import('../src/server/api/guard');
     const config = loadApiConfig({}).rateLimit;
-    const guard = createGuard({
+    const guard = fresh.createGuard({
       limiter: new InMemoryRateLimiter(100, () => 0),
       config,
       logger: makeLogger(),

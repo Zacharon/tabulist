@@ -6,5 +6,11 @@ export const gunzipSync = (bytes: Uint8Array) => {
   return { toString: () => strFromU8(out) };
 };
 export const Buffer = {
-  from: (base64: string) => Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)),
+  /** A plain loop: `Uint8Array.from` with a callback is over ten times slower on these megabytes. */
+  from: (base64: string) => {
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  },
 };

@@ -26,6 +26,7 @@ import { CongressTabs, NoVotesYet } from './congress-tabs';
 import { ProfileSection } from './section';
 
 const PAGE_SIZE = 10;
+const NO_VOTES: Pick<Votes, 'items' | 'total'> = { items: [], total: 0 };
 
 export async function VotesSection({
   slug,
@@ -54,17 +55,21 @@ export async function VotesSection({
   // Someone who has only just arrived has no usual Congress, only the one they sit in.
   const opens = usual.congress ?? congresses[0]?.congress ?? null;
   const congress = congresses.some((c) => c.congress === requested) ? requested : opens;
-  const inCongress = congress === null ? {} : { congress };
   const [votes, nominees, attendance] = await Promise.all([
-    read('votes.list', {
-      slug,
-      ...inCongress,
-      ...(activeArea ? { policyArea: activeArea.id } : {}),
-      nominations: onlyNominees ? 'only' : 'exclude',
-      limit: PAGE_SIZE,
-      offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
-    }),
-    read('votes.list', { slug, ...inCongress, nominations: 'only', limit: 1 }),
+    // Most former members have no Congress on file, so there is no vote to look for.
+    congress === null
+      ? NO_VOTES
+      : read('votes.list', {
+          slug,
+          congress,
+          ...(activeArea ? { policyArea: activeArea.id } : {}),
+          nominations: onlyNominees ? 'only' : 'exclude',
+          limit: PAGE_SIZE,
+          offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
+        }),
+    congress === null
+      ? NO_VOTES
+      : read('votes.list', { slug, congress, nominations: 'only', limit: 1 }),
     congress === null || congress === usual.congress
       ? usual
       : read('votes.attendance', { slug, congress }),
@@ -282,7 +287,7 @@ function NomineeVotes({
   shown,
   href,
 }: {
-  nominees: Votes;
+  nominees: Pick<Votes, 'items' | 'total'>;
   shown: boolean;
   href: string;
 }) {

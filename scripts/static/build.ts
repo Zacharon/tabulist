@@ -22,6 +22,7 @@ import { districtId, placeHref } from '../../apps/web/src/lib/finder/places';
 import { raceHref } from '../../apps/web/src/lib/races';
 import { PUBLIC_API, SITE_URL } from '../../apps/web/src/lib/site';
 import { STATE_NAMES } from '../../apps/web/src/lib/states';
+import { createReadMemo } from '../../apps/web/src/server/read-memo';
 import { agentCard } from '../../apps/web/static-copy/connector/a2a';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
 import { variantKey } from '../../apps/web/static-copy/variant-key.js';
@@ -35,6 +36,7 @@ import { allowAnalytics, recordOf, robotsTxt, sitemap, withHead } from './head';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
+/** Each needs about 2.5 GB while it loads the archive. The refresh workflow has room for four. */
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
@@ -60,7 +62,8 @@ const handle = createDb({
   kind: 'pglite',
   archive: join(webDir, 'bundle-db.tar.gz'),
 });
-const ctx = { db: handle.db };
+// The archive does not change, so loads shared by many records run once.
+const ctx = { db: handle.db, memo: createReadMemo() };
 const rows: CapabilityOutput<'explore.table'>['rows'] = [];
 let scorecardColumns: CapabilityOutput<'explore.table'>['scorecardColumns'] = [];
 for (let offset = 0; ; offset += 100) {
@@ -109,7 +112,9 @@ if (PUBLIC_API) {
 }
 write('llms.txt', llmsText(PUBLIC_API ? operations : null, SITE_URL));
 await handle.close();
-console.log(`Records: ${rows.length} members, ${current.length} current.`);
+console.log(
+  `Records: ${rows.length} members, ${current.length} current. Saving pages with ${SERVERS} servers.`,
+);
 
 // 2. The built app, several copies because each renders one page at a time.
 const next = createRequire(join(webDir, 'package.json')).resolve('next/dist/bin/next');
@@ -349,6 +354,9 @@ write(
       ...addressFrame.flatMap((h) => [`  ! ${h.key}`, `  ${h.key}: ${h.value}`]),
     ]),
     '/_next/static/*',
+    '  Cache-Control: public, max-age=31536000, immutable',
+    // No other rule may set Cache-Control here: the values would be joined.
+    '/_static/chunks/*',
     '  Cache-Control: public, max-age=31536000, immutable',
     '/people/*/portrait',
     '  Content-Type: image/jpeg',

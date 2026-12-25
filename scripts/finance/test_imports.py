@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import east
 from import_states import SOURCES, build
-from review import verified
+from review import PAYMENTS, review, verified
 
 
 class StateIndexes(unittest.TestCase):
@@ -38,6 +38,61 @@ class StateIndexes(unittest.TestCase):
                      [dict(self.row, url="javascript:alert(1)")]):
             with self.assertRaises(ValueError):
                 build("CO", 2026, rows)
+
+
+class Review(unittest.TestCase):
+    """Colorado's filing index and its payments are published together."""
+
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name) / "reviewed"
+        self.folder.mkdir()
+        self.destination = Path(temporary.name) / "filing-editions.json"
+        self.payments = self.destination.with_name(PAYMENTS)
+        self.destination.write_text(json.dumps({"AZ": {"count": 1}, "payments": {"count": 9}}))
+        self.payments.write_text("before")
+
+    def add(self, state, payment_days=()):
+        edition = build(state, 2026, [StateIndexes.row])
+        (self.folder / (state + ".json")).write_text(json.dumps(edition))
+        if payment_days:
+            with gzip.open(self.folder / "CO-expenditures.ndjson.gz", "wt") as stream:
+                for key, day in enumerate(payment_days):
+                    stream.write(json.dumps({"key": str(key), "day": day}) + "\n")
+        return edition
+
+    def test_colorado_updates_both_files(self):
+        edition = self.add("CO", ("2026-09-30", "2026-10-01", "2026-11-02"))
+        review(self.folder, self.destination)
+        self.assertEqual(json.loads(self.destination.read_bytes()), {"AZ": {"count": 1}, "CO": edition})
+        payments = json.loads(self.payments.read_bytes())
+        self.assertEqual((payments["count"], payments["retrieved"]), (2, edition["retrieved"]))
+        rows = json.loads(gzip.decompress(base64.b64decode(payments["records"])))
+        self.assertEqual([r["day"] for r in rows], ["2026-11-02", "2026-10-01"])
+
+    def test_other_states_leave_the_payments_alone(self):
+        self.add("PA")
+        review(self.folder, self.destination)
+        self.assertEqual(set(json.loads(self.destination.read_bytes())), {"AZ", "PA"})
+        self.assertEqual(self.payments.read_text(), "before")
+
+    def test_a_failed_colorado_review_changes_neither_file(self):
+        before = self.destination.read_bytes()
+        self.add("CO", ("2026-09-30",))
+        with self.assertRaisesRegex(ValueError, "payment period"):
+            review(self.folder, self.destination)
+        self.add("CO", ("2026-10-01",))
+        write = Path.write_bytes
+        for full in (self.destination.name, PAYMENTS):
+            def write_or_fail(path, data):
+                if path.name.startswith(full):
+                    raise OSError("No space left")
+                return write(path, data)
+            with patch.object(Path, "write_bytes", write_or_fail), self.assertRaises(OSError):
+                review(self.folder, self.destination)
+            self.assertEqual((self.destination.read_bytes(), self.payments.read_text()), (before, "before"))
+        self.assertEqual(len(list(self.destination.parent.iterdir())), 3)
 
 
 class LouisianaCommittees(unittest.TestCase):
