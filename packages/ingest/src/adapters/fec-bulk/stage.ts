@@ -93,6 +93,8 @@ export async function dedupeStagedPas2(db: Db, check: Check = noCheck): Promise<
     order by dkey, file_num desc, (case when sub_id = '' then 0 else sub_id::numeric end) desc, seq`),
   );
   check();
+  await indexPages(db, PAS2_KEPT);
+  check();
   const [stats] = rowsOf<{ superseded: number; after: number; kept: number }>(
     await db.execute(
       sql.raw(`with g as (
@@ -189,6 +191,8 @@ export async function dedupeStagedIe(db: Db, check: Check = noCheck): Promise<Ie
     order by spender_id, tran_id, candidate_id, support_oppose, amount_cents, coalesce(exp_date, ''), file_num desc, seq`),
   );
   check();
+  await indexPages(db, IE_KEPT);
+  check();
   const [stats] = rowsOf<Record<keyof IeSqlStats | 'ok', number>>(
     await db.execute(
       sql.raw(`select
@@ -228,6 +232,11 @@ export function keptIePages(db: Db, check: Check = noCheck): AsyncGenerator<IeSt
 
 export async function dropIeStage(db: Db): Promise<void> {
   await db.execute(sql.raw(`drop table if exists ${IE_STAGE}, ${IE_KEPT}`));
+}
+
+/** Without it every page of `pages` reads and sorts the whole kept table again. */
+async function indexPages(db: Db, table: string): Promise<void> {
+  await db.execute(sql.raw(`create unique index on ${table} (seq)`));
 }
 
 /** Keyset pages of a kept table in input order (`seq`); `check` runs before each page. */
