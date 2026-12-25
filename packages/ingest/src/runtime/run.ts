@@ -176,24 +176,7 @@ export async function runIngest(rawInput: unknown, rt: IngestRuntime): Promise<I
             snapshotChecksum: taken.checksum,
             startedAt: run.startedAt,
           });
-          const retained = await retainedEvidenceMatches(
-            rt.rawRoot,
-            loaded.snapshotLocator,
-            taken.checksum,
-          );
-          const pending = staged;
-          staged = null;
-          if (retained) {
-            // Same bytes are already retained under the publication's locator.
-            await discardStagedSnapshot(rt.rawRoot, pending);
-          } else {
-            // The publication predates 0009 (or lost its evidence): keep this copy.
-            const kept = await finalizeSnapshot(rt.rawRoot, pending, `check-${check.id}`);
-            log.warn(
-              { checkId: check.id, locator: kept.locator },
-              'publication has no retained evidence; kept the unchanged copy',
-            );
-          }
+          await settleUnchanged(rt.rawRoot, staged, loaded.snapshotLocator, check.id, log);
           log.info(
             { currentRunId: loaded.id, checkId: check.id },
             'snapshot unchanged; recorded a check and returned the current run',
@@ -204,9 +187,8 @@ export async function runIngest(rawInput: unknown, rt: IngestRuntime): Promise<I
       let snapshot = taken;
       let snapshotLocator = taken.directory;
       if (staged) {
-        const pending = staged;
+        const kept = await finalizeSnapshot(rt.rawRoot, staged, String(run.id));
         staged = null;
-        const kept = await finalizeSnapshot(rt.rawRoot, pending, String(run.id));
         snapshot = kept.snapshot;
         snapshotLocator = kept.locator;
       }
@@ -248,11 +230,7 @@ export async function runIngest(rawInput: unknown, rt: IngestRuntime): Promise<I
       );
       return toReceipt(done, false);
     } catch (error) {
-      if (staged) {
-        await discardStagedSnapshot(rt.rawRoot, staged).catch((cleanup: unknown) =>
-          log.warn({ err: cleanup }, 'could not remove the staged snapshot'),
-        );
-      }
+      if (staged) await removeStaged(rt.rawRoot, staged, log);
       const cancelled = control.cancellationReason();
       const message = cancelled
         ? `cancelled: ${cancelled}. Rolled back; nothing was committed.`
@@ -273,6 +251,45 @@ export async function runIngest(rawInput: unknown, rt: IngestRuntime): Promise<I
   } finally {
     control.dispose();
     await lock.release();
+  }
+}
+
+/** Discards a staged snapshot; a failure is only logged, so it cannot hide the run's outcome. */
+async function removeStaged(rawRoot: string, staged: RawSnapshot, log: Logger): Promise<void> {
+  await discardStagedSnapshot(rawRoot, staged).catch((cleanup: unknown) =>
+    log.warn({ err: cleanup }, 'could not remove the staged snapshot'),
+  );
+}
+
+/**
+ * Keeps or discards the staged copy of an unchanged snapshot. The check is already committed and
+ * the run's own row is gone, so nothing here may fail the run.
+ */
+async function settleUnchanged(
+  rawRoot: string,
+  staged: RawSnapshot,
+  locator: string | null,
+  checkId: number,
+  log: Logger,
+): Promise<void> {
+  // Same bytes are already retained under the publication's locator.
+  if (await retainedEvidenceMatches(rawRoot, locator, staged.checksum)) {
+    await removeStaged(rawRoot, staged, log);
+    return;
+  }
+  // The publication predates 0009 (or lost its evidence): keep this copy.
+  try {
+    const kept = await finalizeSnapshot(rawRoot, staged, `check-${checkId}`);
+    log.warn(
+      { checkId, locator: kept.locator },
+      'publication has no retained evidence; kept the unchanged copy',
+    );
+  } catch (error) {
+    log.warn(
+      { err: error, checkId },
+      'publication has no retained evidence, and the unchanged copy could not be kept',
+    );
+    await removeStaged(rawRoot, staged, log);
   }
 }
 

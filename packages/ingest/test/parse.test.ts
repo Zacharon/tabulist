@@ -88,4 +88,16 @@ describe('CSV readers', () => {
       /spe_id/,
     );
   });
+
+  it('passes on an error from the file instead of losing it', async () => {
+    const broken = () =>
+      Readable.from(
+        (async function* () {
+          yield 'a|b\n';
+          throw new Error('the disk went away');
+        })(),
+      );
+    await expect(collect(fecPipeRows(broken(), 2))).rejects.toThrow('the disk went away');
+    await expect(collect(headerCsvRows(broken(), []))).rejects.toThrow('the disk went away');
+  });
 });

@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dispatchByName } from '@civic-ledger/core';
@@ -10,6 +11,12 @@ import { ingestFixture, testRuntime } from '../packages/ingest/test/helpers';
 import { type MigratedDatabase, migratedDatabase, urlFor } from './helpers';
 
 const ROLES_SQL = fileURLToPath(new URL('../scripts/db/roles.sql', import.meta.url));
+
+// Roles belong to the whole server, which may be the developer's own (PG_TEST_URL) and outlive the
+// run: names nobody else uses, dropped at the end.
+const suffix = randomBytes(4).toString('hex');
+const WEB = `roles_web_${suffix}`;
+const LOADER = `roles_loader_${suffix}`;
 
 let db: MigratedDatabase;
 let readerUrl: string;
@@ -44,15 +51,18 @@ beforeAll(async () => {
   await exec(db.database.url, script);
   await exec(
     db.database.url,
-    `create role civic_web login password 'web-pw' in role civic_readonly;
-     alter role civic_web set default_transaction_read_only = on;
-     create role civic_loader login password 'loader-pw' in role civic_ingest;`,
+    `create role ${WEB} login password 'web-pw' in role civic_readonly;
+     alter role ${WEB} set default_transaction_read_only = on;
+     create role ${LOADER} login password 'loader-pw' in role civic_ingest;`,
   );
   const admin = inject('pgAdminUrl');
-  readerUrl = urlFor(admin, db.database.name, { name: 'civic_web', password: 'web-pw' });
-  ingestUrl = urlFor(admin, db.database.name, { name: 'civic_loader', password: 'loader-pw' });
+  readerUrl = urlFor(admin, db.database.name, { name: WEB, password: 'web-pw' });
+  ingestUrl = urlFor(admin, db.database.name, { name: LOADER, password: 'loader-pw' });
 });
-afterAll(() => db?.cleanup());
+afterAll(async () => {
+  await db?.cleanup();
+  await exec(inject('pgAdminUrl'), `drop role if exists ${WEB}, ${LOADER}`);
+});
 
 describe('read-only role (web and MCP)', () => {
   it('reads tables, views and the materialized read model', async () => {
@@ -137,7 +147,7 @@ describe('ingest role', () => {
     const result = await exec(
       db.database.url,
       `select r.rolname, r.rolsuper, r.rolcreatedb, r.rolcreaterole from pg_roles r
-        where r.rolname in ('civic_web', 'civic_loader', 'civic_readonly', 'civic_ingest')
+        where r.rolname in ('${WEB}', '${LOADER}', 'civic_readonly', 'civic_ingest')
           and (r.rolsuper or r.rolcreatedb or r.rolcreaterole)`,
     );
     expect(result.rows).toEqual([]);

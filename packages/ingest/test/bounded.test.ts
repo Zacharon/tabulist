@@ -9,7 +9,7 @@ import { zipEntry } from '../src/parse/zip';
 import type { HttpDeps } from '../src/runtime/http';
 import { runIngest } from '../src/runtime/run';
 import { FIXTURES, freshDb, ingestFixture, SCOPES, testRuntime } from './helpers';
-import { writeZip } from './support/zip';
+import { writeZip, zipBuffer } from './support/zip';
 
 /**
  * H3-05: FEC pas2 / IE parsing must stream (no whole-file arrays before the first record
@@ -113,5 +113,20 @@ describe('byte caps (H3-05)', () => {
     const receipt = await ingestFixture(rt, 'fec-bulk');
     expect(receipt.status).toBe('failed');
     expect(receipt.error).toMatch(/exceeds the 200-byte decompression cap/);
+  });
+
+  it('writes a failed receipt when a zip turns out to be damaged part-way through', async () => {
+    const rt = await testRuntime(handle);
+    await ingestFixture(rt, 'congress-legislators');
+    const dir = await fecCopy();
+    const name = 'itpas2.txt';
+    const line = `${await firstPas2Line()}\n`;
+    const zip = zipBuffer(name, Buffer.from(line.repeat(50), 'latin1'));
+    // The index at the end stays intact; the compressed data after the local header does not.
+    zip.fill(0xff, 30 + name.length + 40, 30 + name.length + 60);
+    await writeFile(join(dir, 'pas226.zip'), zip);
+    const receipt = await ingestFixture(rt, 'fec-bulk', dir);
+    expect(receipt.status).toBe('failed');
+    expect(receipt.error).toMatch(/invalid|incorrect|too many bytes|not enough bytes/);
   });
 });

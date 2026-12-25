@@ -160,6 +160,12 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the
   collector now picks the requested year first.
+- Ingest: a zip or file that breaks part-way through reading ends the run with a `failed` receipt that
+  names the cause. The process used to exit and leave the run marked `running`.
+- Ingest: when the raw copy of a download cannot be filed away, the staged files are removed, and an
+  unchanged check still returns its receipt instead of `ingest_run N disappeared`.
+- The operations monitor judges the database archive and the raw-snapshot archive separately, so a
+  bad one no longer reports the other as missing.
 - The restore preflight connection (the check that the target is empty) now has a 60 s
   statement timeout, a 30 s lock timeout and a 90 s client-side cap, so a hung target fails
   the restore instead of stalling it (readiness VC-011). The server limits are set on the
