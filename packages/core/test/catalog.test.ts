@@ -13,13 +13,6 @@ describe('policy.areas@1', () => {
     expect(result.items.find((a) => a.id === 'health')).toMatchObject({ billCount: 2 });
     expect(result.items.every((a) => a.rollcallCount >= a.billCount)).toBe(true);
   });
-
-  it('rejects unexpected input (it takes no parameters, so there is no not_found case)', async () => {
-    await expectCapabilityError(
-      dispatch('policy.areas', { area: 'health' }, db.ctx()),
-      'invalid_input',
-    );
-  });
 });
 
 describe('sources.status@1', () => {

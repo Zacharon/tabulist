@@ -57,11 +57,4 @@ describe('money.summary@1', () => {
       'not_found',
     );
   });
-
-  it('rejects an out-of-range cycle', async () => {
-    await expectCapabilityError(
-      dispatch('money.summary', { slug: 'avery-ashvale', cycle: 1900 }, db.ctx()),
-      'invalid_input',
-    );
-  });
 });

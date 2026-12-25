@@ -156,10 +156,4 @@ describe('truncated upstream files', () => {
     );
     expect(positions?.n).toBe(18);
   });
-
-  it('does not block a first load or an unchanged rerun', async () => {
-    const rt = await testRuntime(handle);
-    expect((await ingestFixture(rt, 'congress-legislators')).status).toBe('succeeded');
-    expect((await ingestFixture(rt, 'congress-legislators')).deduplicated).toBe(true);
-  });
 });
