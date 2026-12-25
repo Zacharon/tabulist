@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { HOUSE_SEATS } from '@civic-ledger/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answerCensus,
   answerZip,
@@ -12,6 +12,7 @@ import {
 import { answerName, namesFile } from '../src/lib/finder/names';
 import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
 import { searchPlaces } from '../src/lib/finder/search-places';
+import { mountSiteSearch } from '../src/lib/finder/site-search';
 import { STATE_NAMES } from '../src/lib/states';
 
 const zipFile = readFileSync(new URL('../public/zip-districts.txt', import.meta.url), 'utf8');
@@ -66,6 +67,94 @@ describe('a name in the address box', () => {
   it('explains a street without a house number', () => {
     for (const typed of ['Main Street', 'Main St, Madison, WI'])
       expect(answerName(file, typed)).toMatchObject({ kind: 'help' });
+  });
+});
+
+describe('the masthead search', () => {
+  /** Whether the form would be sent to `/search?q=…`, and what the page says when it is not. */
+  function send(typed: string) {
+    let submit = (_: { preventDefault(): void }) => {};
+    let sent = true;
+    const said: string[] = [];
+    const element = () => ({
+      append() {},
+      set textContent(text: string) {
+        said.push(text);
+      },
+    });
+    vi.stubGlobal('document', { createElement: element });
+    const parts: Record<string, unknown> = {
+      'input[type=search]': { value: typed },
+      '[data-search-status]': { replaceChildren() {}, append() {} },
+    };
+    const form = {
+      dataset: {},
+      querySelector: (selector: string) => parts[selector],
+      addEventListener: (_: string, listener: typeof submit) => {
+        submit = listener;
+      },
+    };
+    mountSiteSearch(form as unknown as HTMLFormElement, () => {});
+    submit({
+      preventDefault: () => {
+        sent = false;
+      },
+    });
+    return { sent, said };
+  }
+
+  it.each([
+    'Apt 4, 12 Main St, Madison, WI 53703',
+    'Apt 4, 12 Main St, Madison, WI',
+    'Apt 4 12 Broadway',
+    'Flat B, 12 High Road',
+    '#4, 12 Main St',
+    'PO Box 12, Madison, WI 53703',
+    'P.O.Box 9',
+    'Post Office Box 9',
+    'Jo Doe, PO Box 12',
+    'Jo Doe, 12 Fox Run',
+    'Jo Doe, 450 Maple Madison WI',
+    'Calle Luna 14',
+    'Urb. Las Gladiolas 150 Calle A, San Juan',
+    'HC 2 Box 14, Ely, MN',
+    'W123 N456 Main St',
+    'N6W23001 Bluemound Rd',
+    'One Main Street, Madison',
+    'Main St, Madison, WI',
+    'Elm House 12, Madison, WI',
+    'The White House, 1600 Pennsylvania Avenue NW',
+    'Madison 53703 WI',
+    'Madison,WI53703',
+    '537031234',
+  ])('keeps an address on the page: %s', async (typed) => {
+    const { sent, said } = send(typed);
+    expect(sent).toBe(false);
+    await vi.waitFor(() => expect(said.join(' ')).toContain('the box on the home page'));
+  });
+
+  it.each([
+    'Bernie Sanders',
+    'George Wesley Street, of Virginia, to be Director',
+    'Smith, John',
+    'TX-10',
+    'Texas 10th district',
+    'HR 1',
+    'H.Con.Res. 14',
+    'S. 359 Supreme Court Ethics',
+    '1234',
+    'Main Street Parity Act',
+    'Wall Street reform',
+    'Title 7 of the Dodd-Frank Wall Street Reform',
+    'Route 66 Centennial',
+    'COVID-19 Origin Act of 2023',
+    'National Defense Authorization Act for Fiscal Year 2026',
+    'Condemning the violent June 2025 riots in Los Angeles, California',
+    'Providing for consideration of the bill (H.R. 11244) to authorize appropriations',
+    'Duties in Accord With Presidential Proclamation 10414”.',
+    'To designate the facility of the United States Postal Service located at 119 Main Street in Plains, Georgia',
+  ])('still searches for a name, a place or a bill: %s', (typed) => {
+    expect(send(typed)).toEqual({ sent: true, said: [] });
   });
 });
 

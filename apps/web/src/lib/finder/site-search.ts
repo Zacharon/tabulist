@@ -1,4 +1,4 @@
-import { answerZip, congressOn, readQuestion } from './lookup';
+import { answerZip, congressOn, isHomeAddress, readQuestion } from './lookup';
 import { type Answer, choose, fetchText, ZIP_FILE } from './mount';
 import { placeHref } from './places';
 
@@ -18,7 +18,7 @@ export function mountSiteSearch(
   const answer = async (): Promise<Answer | null> => {
     const question = readQuestion(input.value);
     if (question.kind === 'state') return { kind: 'go', href: placeHref(question.id) };
-    if (question.kind === 'address')
+    if (isHomeAddress(question))
       return {
         kind: 'choices',
         text: 'Street addresses go in the box on the home page, which sends them only to the U.S. Census Bureau.',
@@ -30,8 +30,8 @@ export function mountSiteSearch(
   };
 
   const submit = async (event: Event) => {
-    const { kind } = readQuestion(input.value);
-    if (kind !== 'state' && kind !== 'zip' && kind !== 'address') return;
+    const question = readQuestion(input.value);
+    if (question.kind !== 'state' && question.kind !== 'zip' && !isHomeAddress(question)) return;
     event.preventDefault();
     const found = (await answer()) ?? {
       kind: 'help' as const,

@@ -12,7 +12,8 @@ export type Question =
   | { kind: 'zip'; zip: string }
   | { kind: 'address'; address: string }
   | { kind: 'name'; name: string }
-  | { kind: 'help'; text: string };
+  /** `home`: it says where someone lives, though not in a way that finds a district. */
+  | { kind: 'help'; text: string; home?: true };
 
 export type Answer =
   | { kind: 'go'; href: string }
@@ -28,25 +29,80 @@ const STATES = new Map(
   ]),
 );
 
+/** Numbers of bills, laws, districts, dates and years: "H.R. 11244", "title 5", "June 3, 2025". */
+const NOT_A_HOUSE = [
+  /\b(?:h\.? ?r|s(?=[. ])|[hs]\.? ?(?:j\.? ?|con\.? ?)?res)\.? ?\d+\b/gi,
+  /\b(?:titles?|sections?|chapter|part|division|law|proclamation|order(?: no)?|e\.?o|district|year|fy|of)\.? ?\d+(?:-\d+)?\b/gi,
+  /\b(?:january|february|march|april|may|june|july|august|september|october|november|december) \d+(?:, \d{4})?\b/gi,
+];
+
+/** A bill that names a post office gives its street; that is a title, not someone's home. */
+const BILL_TITLE = /\b(?:act|designate|postal service)\b/i;
+
+const WORDS = "(?: [\\w./'’-]+)";
+const STREET =
+  '(?:street|st|avenue|ave|av|road|rd|boulevard|blvd|lane|ln|drive|dr|highway|hwy|parkway|pkwy|terrace|ter|turnpike|tpke)\\b';
+/** These are also words in the titles of bills, so they need a plain number before them. */
+const PLACE =
+  '(?:court|ct|place|pl|plaza|way|circle|cir|square|sq|trail|trl|loop|alley|pike|row|broadway)\\b';
+const HOME = [
+  // A ZIP code, but not five digits of a longer number or of a record's ID.
+  /(?:^|[^\da-z$])[a-z]*\d{5}(?:-?\d{4})?(?!\d)/i,
+  /\b(?:p\.? ?o\.? ?)?box (?:no\.? ?|number )?#?\d|\bp\.? ?o\.? ?b(?:ox)?\.? ?#?\d/i,
+  // "Apt 4", "Flat B, 12 Broadway"
+  /^(?:apt|apartment|flat|unit|suite|ste|room|rm|floor|fl|lot|trailer|building|bldg)\b\.? ?(?:#? ?\d+[a-z]?\b|[a-z]\b.*\d)/i,
+  /^(?:apt|unit|flat|ste)\d/i,
+  // "Jo, 12 Main St", "One Main Street", and Wisconsin's "W123 N456 Main St"
+  new RegExp(
+    `(?:^|[^\\w-])(?:[nsew]?\\d+[a-z]?(?:[-/nsew]+\\d+)*|one|two|three|four|five|six|seven|eight|nine|ten)${WORDS}{1,4} ${STREET}`,
+    'i',
+  ),
+  new RegExp(`(?:^|[^\\w-])\\d+[a-z]?${WORDS}{0,4} ${PLACE}`, 'i'),
+  /\b[nsew]\d+ ?[nsew]\d+\b/i,
+  // "Jo, 12 Fox Run"
+  /, ?#?\d+[a-z]? [a-z]/i,
+  /\b(?:calle|avenida|urb|urbanizaci[oó]n)\b.*\d/i,
+  // A street, then a town: "Main St, Madison", but not "George Street, of Virginia"
+  new RegExp(`\\w ${STREET}\\.?(?: [nsew]{1,2}\\b\\.?)?, ?(?!of\\b)\\w`, 'i'),
+];
+
+/** Whether text that starts with a letter still says where someone lives. */
+function namesAHome(text: string): boolean {
+  if (BILL_TITLE.test(text)) return false;
+  const rest = NOT_A_HOUSE.reduce((left, numbers) => left.replace(numbers, ' '), text);
+  if (HOME.some((pattern) => pattern.test(rest))) return true;
+  // "Elm House 12, Madison, WI"
+  const end = /(?:^|[\s,#])\d.*,(.*)$/.exec(rest)?.[1]?.trim().toLowerCase().replace(/\.$/, '');
+  return end !== undefined && (STATES.has(end) || STATES.has(end.split(' ').at(-1) ?? ''));
+}
+
 /** Decides what was typed. Nothing here leaves the device. */
 export function readQuestion(typed: string): Question {
   const text = typed.replace(/\s+/g, ' ').trim();
   if (!text) return { kind: 'help', text: `Type your street address, such as ${EXAMPLE}.` };
   const state = STATES.get(text.toLowerCase().replace(/\.$/, ''));
   if (state) return { kind: 'state', id: state };
-  if (/^(p\.? ?o\.?|post office) box\b/i.test(text))
+  if (/^(p\.? ?o\.? ?|post office )box\b/i.test(text))
     return {
       kind: 'help',
+      home: true,
       text: 'A post office box does not say which district you live in. Type the street address of your home.',
     };
   const zip = /(?:^|[\s,])(\d{5})(?:-\d{4})?$/.exec(text)?.[1];
   // "Madison, WI 53703" has no street, so only its ZIP code can help.
   if (zip && !/\d/.test(text.replace(/\d{5}(-\d{4})?$/, ''))) return { kind: 'zip', zip };
-  if (!/^\d/.test(text)) return { kind: 'name', name: text };
-  if (/^[\d-]+$/.test(text))
-    return { kind: 'help', text: 'A ZIP code has five digits. A street address works too.' };
+  if (!/^\d/.test(text) && !namesAHome(text)) return { kind: 'name', name: text };
+  if (/^[\d-]+$/.test(text)) {
+    const help = 'A ZIP code has five digits. A street address works too.';
+    // "537031234" is a ZIP code too; "1234" may be a bill.
+    return { kind: 'help', text: help, ...(/\d{5}/.test(text) && { home: true }) };
+  }
   return { kind: 'address', address: text };
 }
+
+/** Text that must not be put in a page address or sent to this site; a ZIP code is answered apart. */
+export const isHomeAddress = (question: Question) =>
+  question.kind === 'address' || (question.kind === 'help' && question.home === true);
 
 const placeLink = (id: string) => ({ href: placeHref(id), label: placeName(id) });
 export const toPlace = (id: string): Answer => ({ kind: 'go', href: placeHref(id) });

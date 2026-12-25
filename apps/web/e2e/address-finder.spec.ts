@@ -123,10 +123,15 @@ test('the masthead search keeps a ZIP code and an address out of the page addres
   const search = page.getByRole('searchbox', {
     name: 'Search members, states, ZIP codes and bills',
   });
-  await search.fill(ADDRESS);
-  await search.press('Enter');
-  await expect(page.locator('[data-search-status]')).toContainText('the box on the home page');
-  await expect(page).toHaveURL(/\/races$/);
+  const asked: string[] = [];
+  page.on('request', (request) => asked.push(decodeURIComponent(request.url())));
+  for (const typed of [ADDRESS, `Apt 4, ${ADDRESS} 53703`, 'PO Box 12, Madison, WI 53703']) {
+    await search.fill(typed);
+    await search.press('Enter');
+    await expect(page.locator('[data-search-status]')).toContainText('the box on the home page');
+    await expect(page).toHaveURL(/\/races$/);
+  }
+  expect(asked.filter((url) => /Main.St|Box.12/i.test(url))).toEqual([]);
   await search.fill('53703');
   await search.press('Enter');
   await expect(page).toHaveURL(/\/district\/wi-2$/);

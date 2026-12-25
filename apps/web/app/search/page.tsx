@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { PartyChip } from '@/components/party-chip';
 import { SearchBox } from '@/components/site-search';
 import { type SourceInfo, SourceList, SourceMark, SourceNotes } from '@/components/sources';
-import { readQuestion } from '@/lib/finder/lookup';
+import { isHomeAddress, readQuestion } from '@/lib/finder/lookup';
 import { districtId, placeName } from '@/lib/finder/places';
 import { searchPlaces } from '@/lib/finder/search-places';
 import {
@@ -48,8 +48,8 @@ export default async function SearchPage({ searchParams }: PageProps<'/search'>)
   const q = first(query.q);
   const everyone = first(query.scope) === 'all';
   // A home address belongs in the other box, which keeps it off this site.
-  const located = q ? readQuestion(q).kind : 'help';
-  const lookUp = q !== '' && located !== 'zip' && located !== 'address';
+  const question = readQuestion(q);
+  const lookUp = q !== '' && question.kind !== 'zip' && !isHomeAddress(question);
   const [people, measures, sources] = lookUp
     ? await Promise.all([
         findPeople(q, everyone),
