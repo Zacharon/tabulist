@@ -7,7 +7,7 @@
  * The daily refresh runs it twice: on the copy before the upload, and on the live site after it.
  * A site that still serves yesterday's copy fails, because its load date is not this build's.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { root } from '../site/bundle';
 
@@ -30,6 +30,7 @@ type Check = {
   init?: RequestInit;
   ok: (res: Response, body: string) => boolean;
 };
+const [chunk] = readdirSync(join(dist, '_static/chunks'));
 const has = (text: string) => (res: Response, body: string) => res.ok && body.includes(text);
 const checks: Check[] = [
   { path: '/', what: `says "${loaded}"`, ok: has(loaded) },
@@ -40,6 +41,18 @@ const checks: Check[] = [
     what: 'loads the scripts for its Share and Compare buttons',
     ok: (res, body) =>
       res.ok && ['page.js', 'profile.js'].every((file) => body.includes(`/_static/${file}`)),
+  },
+  {
+    path: `/_static/chunks/${chunk}`,
+    what: 'is kept by browsers for a year',
+    ok: (res) =>
+      res.ok && res.headers.get('cache-control') === 'public, max-age=31536000, immutable',
+  },
+  {
+    path: '/_static/client.js',
+    what: 'is checked for a new version on every visit',
+    ok: (res) =>
+      res.ok && res.headers.get('cache-control') === 'public, max-age=0, must-revalidate',
   },
   {
     path: '/address-lookup',
