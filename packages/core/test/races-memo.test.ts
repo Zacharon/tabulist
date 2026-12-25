@@ -94,6 +94,12 @@ describe('race loads shared through ctx.memo', () => {
       counted(() => dispatch('races.get', { seat: 'zv-1' }, ctx));
     await get(shared);
     expect((await get(shared)).queries).toBeLessThan((await get(db.ctx())).queries - 5);
+
+    // Nor does it grow with the states and chambers asked for.
+    const size = kept.size;
+    for (const input of [{ state: 'ZV' }, { state: 'ZW', chamber: 'house' }, { chamber: 'senate' }])
+      await dispatch('races.list', input as never, shared);
+    expect(kept.size).toBe(size);
   });
 
   it('keeps nothing without a memo, so a live database is read every time', async () => {

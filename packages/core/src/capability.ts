@@ -1,7 +1,11 @@
 import type { Db } from '@civic-ledger/db';
 import type { z } from 'zod';
 
-/** Keeps the result of a load under a key, so the next call with that key does not repeat it. */
+/**
+ * Keeps the result of a load under a key, so the next call with that key does not repeat it. It must
+ * forget everything when the UTC date changes, since loads may read the database's `current_date`,
+ * and forget a load that failed. `createReadMemo` in apps/web does both.
+ */
 export interface CapabilityMemo {
   run<T>(key: string, load: () => Promise<T>): Promise<T>;
 }

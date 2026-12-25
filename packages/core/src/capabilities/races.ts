@@ -230,13 +230,13 @@ const filed = (r: { office: string; state: string; district: number | null }): F
 /**
  * The loads behind every race answer that do not depend on the member or seat asked about. With
  * `ctx.memo` (a frozen database) each runs once and is shared; without it each call reads the
- * database. A key names everything its load depends on, and never a member. Results may be
+ * database. A key names what its load depends on besides the current date, never a member. Results may be
  * shared, so callers must not change them: the types say read-only.
  */
 function raceLookups({ db, today, memo }: CapabilityContext) {
   const once = <T>(name: string, on: unknown[], load: () => Promise<T>): Promise<T> =>
     memo ? memo.run(`races:${name}:${JSON.stringify(on)}`, load) : load();
-  // JSON writes an unset `today` or filter as null, which no set value can be.
+  // JSON writes an unset `today` as null, which no set value can be.
   return {
     cycle: (requested: number | undefined): Promise<number> =>
       requested === undefined
@@ -248,9 +248,15 @@ function raceLookups({ db, today, memo }: CapabilityContext) {
       cycle: number,
       { chamber, state }: { chamber?: Chamber; state?: string },
     ): Promise<readonly Readonly<Incumbent>[]> =>
-      once('incumbents', [cycle, today, chamber, state], () =>
-        loadIncumbents(db, cycle, { chamber, state }, today),
-      ),
+      // One shared list for every filter: a list per state and chamber would crowd out other reads.
+      memo
+        ? once('incumbents', [cycle, today], () => loadIncumbents(db, cycle, {}, today)).then(
+            (all) =>
+              all.filter(
+                (i) => (!chamber || i.chamber === chamber) && (!state || i.state === state),
+              ),
+          )
+        : loadIncumbents(db, cycle, { chamber, state }, today),
     sources: (cycle: number): Promise<Readonly<RaceSources>> =>
       once('sources', [cycle], () => sourcesFor(db, cycle)),
     houseWinners: (
