@@ -182,12 +182,17 @@ describe('the build on June 1, 2027', () => {
     const { problems } = await build('2027-06-01', nothing);
     expect(problems.map((p) => p.split(':')[0])).toEqual(['seated_senate_vote', 'seated_bill']);
   });
+});
 
-  it('counts the 120th once each chamber has 100 roll calls, and keeps the 119th', async () => {
+describe('the build on June 1, 2027, with votes from both chambers', () => {
+  beforeAll(async () => {
     await rolls(120, 'house', 13, 145, '2027-01-20');
     await rolls(120, 'senate', 1, 280, '2027-01-20');
     await pg.exec(`insert into bill (congress, bill_type, number, title, introduced_date, url, source_id, source_key, ingest_run_id, retrieved_at)
       values (120, 'hr', 1, 'x', '2027-01-04', 'https://example.org', ${PROV})`);
+  }, 60_000);
+
+  it('counts the 120th once each chamber has 100 roll calls, and keeps the 119th', async () => {
     const { problems } = await build('2027-06-01', nothing);
     expect(problems).toEqual([]);
     expect((await dispatch('states.pairs', {}, ctx)).congress).toBe(120);
