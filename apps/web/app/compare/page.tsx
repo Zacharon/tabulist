@@ -526,8 +526,8 @@ function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; mat
           {list}
           {matches.total > matches.items.length ? (
             <p className="mt-2 text-sm text-ink-2">
-              The first {formatNumber(matches.items.length)} of {formatNumber(matches.total)}. Type
-              more of the name to narrow them.
+              Only some of the {formatNumber(matches.total)} matches are listed. Type more of the
+              name to narrow them.
             </p>
           ) : null}
         </>

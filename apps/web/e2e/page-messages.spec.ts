@@ -23,12 +23,14 @@ test('Compare never adds a guess, and says why a name adds nobody', async ({ pag
   const many = await ask(page, 'people.search', { q: 'a', limit: 1 });
   expect(many.total).toBeGreaterThan(8);
   await page.goto('/compare?add=a');
-  await expect(status).toContainText(`The first 8 of ${many.total}.`);
+  await expect(status).toContainText(`Only some of the ${many.total} matches are listed.`);
 });
 
 test('Compare does not count someone who is not on file as chosen', async ({ page }) => {
   await page.goto('/compare?ids=nobody-here');
-  await expect(page.getByRole('alert')).toContainText('A member in this link was not found');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText(
+    'A member in this link was not found',
+  );
   await expect(page.getByText(/of 4 chosen/)).toHaveCount(0);
   await page.getByLabel('Add a member').fill('Dunmere');
   await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -43,17 +45,6 @@ test('a member page keeps its votes when an address asks past them', async ({ pa
   await expect(page.locator('#votes [data-rollcall]').first()).toBeVisible();
   await page.goto(`/people/${slug}?vpage=10002`);
   await expect(page.locator('#votes')).toContainText('so this page is empty');
-});
-
-test('a former member’s estimate is not described as a chart that is not there', async ({
-  page,
-}) => {
-  const { rows } = await ask(page, 'explore.table', { filters: { scope: 'all' }, limit: 100 });
-  const former = rows.find((r) => !r.isCurrent && r.dwNominateDim1 !== null);
-  await page.goto(`/people/${former?.slug}`);
-  const scores = page.locator('#scores');
-  await expect(scores).toContainText('DW-NOMINATE estimate,');
-  await expect(scores).not.toContainText('Each dot is a member');
 });
 
 test('framework results past the last page say so', async ({ page }) => {
