@@ -1,6 +1,11 @@
 import type { Db } from '@civic-ledger/db';
 import type { z } from 'zod';
 
+/** Keeps the result of a load under a key, so the next call with that key does not repeat it. */
+export interface CapabilityMemo {
+  run<T>(key: string, load: () => Promise<T>): Promise<T>;
+}
+
 export interface CapabilityContext {
   db: Db;
   /**
@@ -9,6 +14,11 @@ export interface CapabilityContext {
    * `current_date` applies; tests set it so a fixture date never expires.
    */
   today?: string;
+  /**
+   * Shares loads between calls. Set it only when `db` cannot change while the memo lives, and use
+   * one memo per database. Without it nothing is kept, which a live database needs.
+   */
+  memo?: CapabilityMemo;
 }
 
 /**
