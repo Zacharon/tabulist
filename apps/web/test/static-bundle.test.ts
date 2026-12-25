@@ -20,7 +20,7 @@ describe('static copy: zod carries only its English messages', () => {
       bundleWorker(join(dir, 'closed.js'), {}, false),
       bundleWorker(join(dir, 'open.js'), {}, true),
     ]);
-    code.browser = readdirSync(join(dir, 'browser'))
+    code.browser = readdirSync(join(dir, 'browser'), { recursive: true, encoding: 'utf8' })
       .filter((name) => name.endsWith('.js'))
       .map((name) => readFileSync(join(dir, 'browser', name), 'utf8'))
       .join('\n');
