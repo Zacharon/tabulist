@@ -9,6 +9,23 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = Number(process.env.E2E_PORT ?? 3300);
 const SCALE_PORT = Number(process.env.E2E_SCALE_PORT ?? 3301);
 
+// Only `performance` reads the 600-row server, and servers start one after the other, so a run
+// limited to other projects (the desktop shards in CI) skips it. No `--project` runs them all.
+const projects = process.argv.flatMap((arg, i, args) => {
+  if (arg.startsWith('--project=')) return [arg.slice('--project='.length)];
+  return arg === '--project' ? [args[i + 1] ?? ''] : [];
+});
+const needsScale =
+  projects.length === 0 || projects.some((name) => !['desktop', 'screenshots'].includes(name));
+
+const server = (port: number, extraPeople = '') => ({
+  command: `node e2e/support/start-server.mjs ${port}${extraPeople}`,
+  url: `http://localhost:${port}/sources`,
+  timeout: 180_000,
+  reuseExistingServer: false,
+  stdout: 'ignore' as const,
+});
+
 export default defineConfig({
   testDir: './e2e',
   outputDir: './test-results',
@@ -42,20 +59,5 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: [
-    {
-      command: `node e2e/support/start-server.mjs ${PORT}`,
-      url: `http://localhost:${PORT}/sources`,
-      timeout: 180_000,
-      reuseExistingServer: false,
-      stdout: 'ignore',
-    },
-    {
-      command: `node e2e/support/start-server.mjs ${SCALE_PORT} 560`,
-      url: `http://localhost:${SCALE_PORT}/sources`,
-      timeout: 180_000,
-      reuseExistingServer: false,
-      stdout: 'ignore',
-    },
-  ],
+  webServer: [server(PORT), ...(needsScale ? [server(SCALE_PORT, ' 560')] : [])],
 });
