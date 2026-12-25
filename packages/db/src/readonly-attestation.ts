@@ -20,7 +20,10 @@ export interface ReadOnlySessionFacts {
   createDb: boolean;
   /** Tables, views, matviews and sequences in application schemas that the login owns. */
   ownedRelations: number;
-  /** Tables/views with DELETE, TRUNCATE or TRIGGER, or INSERT or UPDATE on any column. */
+  /**
+   * Tables/views with DELETE, TRUNCATE or TRIGGER, or INSERT or UPDATE on any column, plus one
+   * for membership in `pg_write_all_data`.
+   */
   writableRelations: number;
   /** Sequences the login can advance or set (USAGE or UPDATE). */
   writableSequences: number;
@@ -71,7 +74,8 @@ const APPLICATION_SCHEMA = `n.nspname not in ('pg_catalog', 'information_schema'
  * current one: a membership that is not inherited still allows `set role`, and `session_user`
  * is the login itself even when its settings start it in another role. Writing on a single
  * column counts. The two server roles can run programs or write files as the database's own
- * system user, which PostgreSQL's manual equates with superuser. The privilege functions sit
+ * system user, which PostgreSQL's manual equates with superuser. `pg_write_all_data` is counted
+ * by name because it also covers tables that do not exist yet. The privilege functions sit
  * inside CASE because the planner may evaluate quals in any order, and
  * `has_sequence_privilege` on a table raises 42809.
  */
@@ -94,7 +98,9 @@ select
          then exists (select 1 from acts_as w
            where has_table_privilege(w.oid, c.oid, 'DELETE, TRUNCATE, TRIGGER')
              or has_any_column_privilege(w.oid, c.oid, 'INSERT, UPDATE'))
-         else false end) as writable_relations,
+         else false end)
+    + (select count(*)::int from acts_as where rolname = 'pg_write_all_data')
+    as writable_relations,
   (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
      where ${APPLICATION_SCHEMA}
        and case when c.relkind = 'S'

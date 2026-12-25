@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { type DbConfig, dbConfigFromEnv } from '@civic-ledger/db';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { type MigratedDatabase, migratedDatabase, urlFor } from './helpers';
+import { createTestDatabase, type MigratedDatabase, migratedDatabase, urlFor } from './helpers';
 
 /**
  * T-O O1 on a real server: what a login placed in DATABASE_URL_READONLY can actually do decides
@@ -28,6 +28,9 @@ const LOGINS = {
   roleMaker: `att_role_maker_${suffix}`,
   switchesToRoleMaker: `att_to_maker_${suffix}`,
   serverProgram: `att_program_${suffix}`,
+  middle: `att_middle_${suffix}`,
+  twoSteps: `att_two_steps_${suffix}`,
+  writeAll: `att_write_all_${suffix}`,
 } as const;
 const PASSWORD = `pw-${suffix}`;
 
@@ -62,6 +65,8 @@ beforeAll(async () => {
        LOGINS.startsAsReader,
        LOGINS.switchesToRoleMaker,
        LOGINS.serverProgram,
+       LOGINS.twoSteps,
+       LOGINS.writeAll,
      ]
        .map(
          (name) => `create role ${name} login password '${PASSWORD}' in role civic_readonly;
@@ -75,6 +80,9 @@ beforeAll(async () => {
      grant civic_ingest to ${LOGINS.startsAsReader};
      alter role ${LOGINS.startsAsReader} set role = 'civic_readonly';
      grant ${LOGINS.roleMaker} to ${LOGINS.switchesToRoleMaker} with inherit false;
+     create role ${LOGINS.middle} nologin in role civic_ingest;
+     grant ${LOGINS.middle} to ${LOGINS.twoSteps} with inherit false;
+     grant pg_write_all_data to ${LOGINS.writeAll};
      grant pg_execute_server_program to ${LOGINS.serverProgram};
      do $$ declare t record; begin
        for t in select tablename from pg_tables where schemaname = 'public' loop
@@ -184,6 +192,13 @@ describe('read-only credential attestation on Postgres', () => {
       ['writable_relations', 'writable_sequences'],
     ],
     [
+      'can reach the ingest role through another role',
+      'twoSteps',
+      `set role civic_ingest; ${update}`,
+      ['writable_relations', 'writable_sequences'],
+    ],
+    ['may write to every table', 'writeAll', update, ['writable_relations', 'writable_sequences']],
+    [
       'starts as civic_readonly but can switch back to itself',
       'startsAsReader',
       `reset role; set role none; ${update}`,
@@ -203,6 +218,25 @@ describe('read-only credential attestation on Postgres', () => {
     const { env, config } = productionConfig(urls[login]);
     const result = await attestReadOnlyCredentials(config, env);
     expect(result).toMatchObject({ action: 'refuse', problems, warnings: [] });
+  });
+
+  it('refuses a login that may write to every table before there are any', async () => {
+    const { attestReadOnlyCredentials } = await attestation();
+    const empty = await createTestDatabase();
+    try {
+      const check = async (name: string) => {
+        const url = urlFor(empty.url, empty.name, { name, password: PASSWORD });
+        const { env, config } = productionConfig(url);
+        return attestReadOnlyCredentials(config, env);
+      };
+      expect(await check(LOGINS.reader)).toMatchObject({ action: 'accept', problems: [] });
+      expect(await check(LOGINS.writeAll)).toMatchObject({
+        action: 'refuse',
+        problems: ['writable_relations'],
+      });
+    } finally {
+      await empty.drop();
+    }
   });
 
   it('accepts a civic_readonly member login set up as OPERATIONS.md describes', async () => {

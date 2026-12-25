@@ -499,6 +499,21 @@ describe('static connector: A2A', () => {
     expect(result.message.parts[0].data.items).toEqual([]);
   });
 
+  it('reads a sentence split over several text parts', async () => {
+    const { items } = await dispatch(
+      'people.search',
+      { scope: 'current', limit: 100 },
+      stack().ctx,
+    );
+    const who = items.find((p) => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(p.fullName));
+    const [first, last] = who?.fullName.split(' ') ?? [];
+    const { result } = await send('SendMessage', {
+      message: { parts: [{ text: `How did ${first}` }, { text: `${last} vote?` }] },
+    });
+    const found = result.message.parts[0].data.items.map((p: { slug: string }) => p.slug);
+    expect(found).toContain(who?.slug);
+  });
+
   it('uses the protocol error codes', async () => {
     const code = async (...args: Parameters<typeof send>) => (await send(...args)).error.code;
     expect(await code('SendMessage', message({ text: 'x' }), '0.3')).toBe(-32009);

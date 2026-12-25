@@ -101,24 +101,24 @@ load and refresh but cannot change the schema.
 
 The variables above only prove that `DATABASE_URL_READONLY` is *set*. Before the first read,
 the web app (at startup in `instrumentation.ts`, and again before the first read of a
-request path), and the MCP server (at startup) ask the database what that login can actually do
-(`packages/db/src/readonly-attestation.ts`, one catalog query on a separate connection). Each
-finding covers the login and every role it is a member of, inherited or not, because it could
-`SET ROLE` to them:
+request path), the MCP server and `pnpm ingest:report` (both at startup) ask the
+database what that login can actually do (`packages/db/src/readonly-attestation.ts`, one
+catalog query on a separate connection). Each finding covers the login and every role it is a
+member of, inherited or not, because it could `SET ROLE` to them:
 
 | Finding | Meaning | Production | Elsewhere |
 |---|---|---|---|
 | `superuser`, `create_role`, `create_db` | Role attributes that can write or grant themselves write; `superuser` also covers membership in `pg_execute_server_program` or `pg_write_server_files` | refuse | warn |
 | `owns_relations` | The login owns a table, view, matview or sequence | refuse | warn |
-| `writable_relations` | `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE`/`TRIGGER` on any application table or view, or `INSERT`/`UPDATE` on one of its columns | refuse | warn |
+| `writable_relations` | `INSERT`/`UPDATE`/`DELETE`/`TRUNCATE`/`TRIGGER` on any application table or view, or `INSERT`/`UPDATE` on one of its columns, or membership in `pg_write_all_data` | refuse | warn |
 | `writable_sequences` | `USAGE`/`UPDATE` on a sequence (`nextval`/`setval`) | refuse | warn |
 | `create_on_schema`, `create_on_database` | Can create objects or schemas | refuse | warn |
 | `default_transaction_read_only_off` | The login does not set it (A44 says it should) | warn | warn |
 
 Refuse means: in production, unless `DB_ALLOW_OWNER_CREDENTIALS=1`, the web process exits 1
-at startup (`refusing to start: database configuration`) and the MCP server exits 1. If
-the database was unreachable at startup, the web starts anyway and checks again before the
-first read. A refusal found then is permanent for that process: reads answer `internal`
+at startup (`refusing to start: database configuration`), and so do the MCP server and
+`pnpm ingest:report`. If the database was unreachable at startup, the web starts anyway and
+checks again before the first read. A refusal found then is permanent for that process: reads answer `internal`
 errors, and `/api/health` reports the database as `down` while `/api/live` stays up. Until
 the check succeeds, production reads fail closed; development lets them through. A missing
 `default_transaction_read_only` only warns: `begin read write` overrides it, so privileges
@@ -128,7 +128,17 @@ The line carries codes only, never the URL or the role name. PGlite is skipped. 
 Postgres 17 by `test-pg/readonly-attestation.pgtest.ts`: an owner, superuser or
 `civic_ingest` login is refused, so is a `civic_readonly` login with a column grant or a role
 it can switch to and write, and a plain `civic_readonly` login is accepted.
-`pnpm ingest:report` does not run the check yet (see T-O evidence).
+When the check cannot run, the MCP server exits 1, and so does `pnpm ingest:report` in
+production.
+
+The check does not look at:
+
+- default privileges, which decide who may write to tables created later;
+- temporary tables and large objects, which stock PostgreSQL lets every login create;
+- `MAINTAIN` (refreshing materialized views, vacuuming);
+- the replication attribute;
+- `pg_signal_backend` (stopping other sessions);
+- functions that run with their owner's rights (`SECURITY DEFINER`).
 
 **Connection budget.** Every process has its own pool (`DB_POOL_MAX`, default 10), and
 ingest holds one extra connection for the source lock plus one for the load
