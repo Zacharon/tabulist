@@ -36,6 +36,7 @@ import { allowAnalytics, recordOf, robotsTxt, sitemap, withHead } from './head';
 import { brokenLinks } from './links';
 
 const dist = join(webDir, 'dist');
+/** Each needs about 2.5 GB while it loads the archive. The refresh workflow has room for four. */
 const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
@@ -111,7 +112,9 @@ if (PUBLIC_API) {
 }
 write('llms.txt', llmsText(PUBLIC_API ? operations : null, SITE_URL));
 await handle.close();
-console.log(`Records: ${rows.length} members, ${current.length} current.`);
+console.log(
+  `Records: ${rows.length} members, ${current.length} current. Saving pages with ${SERVERS} servers.`,
+);
 
 // 2. The built app, several copies because each renders one page at a time.
 const next = createRequire(join(webDir, 'package.json')).resolve('next/dist/bin/next');
