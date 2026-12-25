@@ -139,7 +139,15 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @civic-ledger/web exec playwright install --with-deps chromium
+      # The runner image already has the libraries Chromium needs; apt runs only if one is missing.
+      - name: Install headless Chromium
+        run: |
+          pnpm --filter @civic-ledger/web exec playwright install --only-shell chromium
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep 'not found'; then
+            pnpm --filter @civic-ledger/web exec playwright install-deps chromium
+          fi
       - name: Seed check (fictional dev data, PGlite)
         run: pnpm db:seed
       - run: pnpm --filter @civic-ledger/web build
@@ -191,7 +199,15 @@ jobs:
       - run: pnpm --filter @civic-ledger/web build
       - run: pnpm --filter @civic-ledger/web build
         working-directory: rollback-baseline
-      - run: pnpm --filter @civic-ledger/web exec playwright install --with-deps chromium
+      # The runner image already has the libraries Chromium needs; apt runs only if one is missing.
+      - name: Install headless Chromium
+        run: |
+          pnpm --filter @civic-ledger/web exec playwright install --only-shell chromium
+          browser=$(find "$HOME/.cache/ms-playwright" -name chrome-headless-shell -type f -print -quit)
+          test -n "$browser"
+          if ldd "$browser" | grep 'not found'; then
+            pnpm --filter @civic-ledger/web exec playwright install-deps chromium
+          fi
       - run: pnpm --filter @civic-ledger/web exec playwright test --config playwright.rollback.config.ts
       - name: Rollback traces on failure
         if: failure()
