@@ -229,6 +229,11 @@ async function votes(load: Load, input: Input) {
     load('votes.txt'),
     input.slug ? record(load, input.slug) : null,
   ]);
+  const rows = text ? text.split('\n') : [];
+  // Positions are matched to roll calls by place alone, so files of two updates must never meet.
+  const count = index.rollcalls.length;
+  if (rows.length !== count || (who && who.positions.length !== count))
+    throw new Error('The vote files are from different updates');
   const area = input.policyArea;
   if (area && !Object.hasOwn(index.areas, area))
     throw notFound(`No policy area "${area}". policy.areas lists them.`);
@@ -244,7 +249,6 @@ async function votes(load: Load, input: Input) {
       who?.positions[line] !== '-'
     );
   });
-  const rows = (text ?? '').split('\n');
   return {
     person: who?.attendance.person ?? null,
     items: matches.slice(input.offset, input.offset + input.limit).map((line) => ({
