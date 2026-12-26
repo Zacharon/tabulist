@@ -31,6 +31,7 @@ import {
   congressBasis,
   dispatch,
   glanceOf,
+  isNomination,
   PeopleGlanceOutput,
   registry,
 } from '../../packages/core/src';
@@ -177,19 +178,25 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   const lineOf = new Map(items.map((item, line) => [keyOf(item.rollcall), line]));
   const areas: VotesIndex['areas'] = {};
   const policy = await read('policy.areas', {});
-  for (const { id } of policy.items) {
+  for (const { id } of policy.items) areas[id] = [];
+  for (const [line, { policyArea }] of items.entries())
+    if (policyArea) areas[policyArea.id]?.push(line);
+  // `items` names one bill's area per roll call; an area counts the roll calls of all its bills.
+  for (const { id, rollcallCount } of policy.items) {
+    if (areas[id]?.length === rollcallCount) continue;
     const inArea = await everyPage((offset) =>
       read('votes.list', { policyArea: id, limit: 100, offset }),
     );
     areas[id] = inArea.map((item) => lineOf.get(keyOf(item.rollcall)) as number);
   }
-  const nominations = await everyPage((offset) =>
-    read('votes.list', { nominations: 'only', limit: 100, offset }),
-  );
+  const nominations = await ctx.db
+    .select({ congress: rollcall.congress, chamber: rollcall.chamber, number: rollcall.number })
+    .from(rollcall)
+    .where(isNomination);
   write('votes-index.json', {
     rollcalls: items.map((i) => [i.rollcall.congress, i.rollcall.chamber]),
     areas,
-    nominations: nominations.map((item) => lineOf.get(keyOf(item.rollcall)) as number),
+    nominations: nominations.map((row) => lineOf.get(keyOf(row)) as number).sort((a, b) => a - b),
   } satisfies VotesIndex);
   write('policy-areas.json', policy);
   const measures = await everyPage((offset) => read('votes.search', { limit: 100, offset }));
