@@ -1,6 +1,8 @@
 /**
- * Writes `apps/web/public/zip-districts.txt`: which House districts each ZIP code touches, for
- * the address box on the home page (docs/CAPABILITIES.md). Run it again when districts change:
+ * Writes `apps/web/public/zip-districts-by-prefix.txt`: which House districts each ZIP code
+ * touches, for the address box on the home page (docs/CAPABILITIES.md). Codes that share their
+ * first three digits are written once per district, so `546:01,03` is 54601 and 54603. Run it
+ * again when districts change:
  *
  *   curl -o cd.txt https://www2.census.gov/geo/docs/maps-data/data/rel2020/cd-sld/tab20_cd11920_zcta520_natl.txt
  *   pnpm exec tsx scripts/zip-districts.ts cd.txt 119
@@ -42,10 +44,21 @@ for (const line of lines) {
   const id = districtId(state, Number(geoid.slice(2)));
   byDistrict.set(id, [...(byDistrict.get(id) ?? []), code]);
 }
+
+/** 54601, 54603 and 54701 become `546:01,03 547:01`. */
+function grouped(codes: string[]): string {
+  const byPrefix = new Map<string, string[]>();
+  for (const code of codes.sort()) {
+    const prefix = code.slice(0, 3);
+    byPrefix.set(prefix, [...(byPrefix.get(prefix) ?? []), code.slice(3)]);
+  }
+  return [...byPrefix].map(([prefix, ends]) => `${prefix}:${ends.join(',')}`).join(' ');
+}
+
 if (byDistrict.size < 435) throw new Error(`Only ${byDistrict.size} districts found`);
 const body = [...byDistrict]
   .sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))
-  .map(([id, codes]) => `${id} ${codes.sort().join(' ')}`);
-const out = join(import.meta.dirname, '../apps/web/public/zip-districts.txt');
+  .map(([id, codes]) => `${id} ${grouped(codes)}`);
+const out = join(import.meta.dirname, '../apps/web/public/zip-districts-by-prefix.txt');
 writeFileSync(out, `${[congress, ...body].join('\n')}\n`);
 console.log(`${byDistrict.size} districts, ${new Set([...byDistrict.values()].flat()).size} ZIPs`);

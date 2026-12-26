@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { HOUSE_SEATS } from '@civic-ledger/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -7,6 +7,7 @@ import {
   CENSUS_GEOCODER,
   censusUrl,
   congressOn,
+  districtsOfZip,
   readQuestion,
 } from '../src/lib/finder/lookup';
 import { answerName, namesFile } from '../src/lib/finder/names';
@@ -14,7 +15,10 @@ import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
 import { searchPlaces } from '../src/lib/finder/search-places';
 import { STATE_NAMES } from '../src/lib/states';
 
-const zipFile = readFileSync(new URL('../public/zip-districts.txt', import.meta.url), 'utf8');
+const zipFile = readFileSync(
+  new URL('../public/zip-districts-by-prefix.txt', import.meta.url),
+  'utf8',
+);
 const match = (geoid: unknown, congress = 119) => ({
   geographies: { [`${congress}th Congressional Districts`]: [{ GEOID: geoid }] },
 });
@@ -107,6 +111,43 @@ describe('ZIP codes', () => {
   it('never guesses for an unknown code or another Congress', () => {
     expect(answerZip(zipFile, '00000', 119)).toMatchObject({ kind: 'help' });
     expect(answerZip(zipFile, '53703', 120)).toMatchObject({ kind: 'help' });
+  });
+
+  it('matches the first three digits and the last two inside one group', () => {
+    const file = '119\nwi-2 535:01,43 537:03\nwi-3 535:43,90 546:01,03\nwy 820:01\n';
+    const of = (zip: string) => districtsOfZip(file, zip, 119);
+    // Two districts share 535, and one code in it is split between them.
+    expect(of('53501')).toEqual(['wi-2']);
+    expect(of('53590')).toEqual(['wi-3']);
+    expect(of('53543')).toEqual(['wi-2', 'wi-3']);
+    // The first three digits are listed but the code is not, even if its ending is in another group.
+    for (const zip of ['53503', '53701', '54643', '54690', '82003'])
+      expect(of(zip), zip).toEqual([]);
+    // An ending is never read across two others, nor a prefix out of the middle of a group.
+    for (const zip of ['53514', '01535', '43537', '00119']) expect(of(zip), zip).toEqual([]);
+  });
+
+  it('says a code is not listed when only its first three digits are', () => {
+    expect(zipFile).toMatch(/\nwi-2 [^\n]*\b537:/);
+    expect(districtsOfZip(zipFile, '53799', 119)).toEqual([]);
+    expect(answerZip(zipFile, '53799', 119)).toMatchObject({
+      kind: 'help',
+      text: expect.stringContaining('No district is listed for ZIP code 53799'),
+    });
+  });
+
+  it('writes each group of first digits once per district', () => {
+    const [, ...lines] = zipFile.trim().split('\n');
+    for (const line of lines) {
+      expect(line).toMatch(/^[a-z]{2}(-\d+)?( \d{3}:\d\d(,\d\d)*)+$/);
+      const prefixes = [...line.matchAll(/ (\d{3}):/g)].map((m) => m[1]);
+      expect(new Set(prefixes).size).toBe(prefixes.length);
+    }
+  });
+
+  it('left its old address, so a page opened before the change says the list did not load', () => {
+    // Old code would read the grouped list without an error and call every ZIP code unlisted.
+    expect(existsSync(new URL('../public/zip-districts.txt', import.meta.url))).toBe(false);
   });
 
   it('lists only districts that have a page, and every district there is', () => {
