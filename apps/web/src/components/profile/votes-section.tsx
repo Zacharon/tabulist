@@ -8,6 +8,7 @@ import { Pagination } from '@/components/pagination';
 import { ScrollRegion } from '@/components/scroll-region';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { type Attendance, monthLabel } from '@/lib/attendance';
+import { votePath } from '@/lib/congress';
 import {
   formatDate,
   formatNumber,
@@ -392,6 +393,9 @@ function VoteRow({ vote: v, notes }: { vote: Votes['items'][number]; notes: Sour
         <span className="num mt-1 block text-xs text-ink-2 sm:hidden">
           {formatDate(rollcall.voteDate)} · {rollcall.result} · Yea–Nay {v.tally.yea}–{v.tally.nay}
         </span>
+        <a className="link text-sm" href={votePath(rollcall)}>
+          See the roll call
+        </a>
         <FullTitle title={title} />
         <PartyBreakdown byParty={v.byParty} tally={v.tally} placement="row" />
       </td>

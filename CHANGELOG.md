@@ -9,6 +9,16 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- How did my members vote? (`/congress`): pick your members by ZIP code or by state and district, and
+  see how each voted on every recorded vote. The browser can remember them. No account is needed, and
+  the ZIP code never leaves the device.
+- Every roll call and every bill with a recorded vote has its own address to share. Home, search and
+  member pages link to them.
+- This week in Congress, and a quiz that compares your answers on up to ten real votes with how your
+  members voted. It shows each answer behind the count.
+- Campaign payments can be filtered by payer, recipient, category, amount and corrections, and sorted
+  by date or amount. The page says what each source covers and leaves out, and links to the filing
+  indexes of Madison, Phoenix and Portland.
 - Search (`/search`) for members, states, districts and bills in one box, on every page. It forgives
   spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better

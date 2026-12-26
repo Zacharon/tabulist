@@ -1,5 +1,5 @@
 /**
- * Browser entry of the static copy. The six search pages are the same components the server
+ * Browser entry of the static copy. The interactive pages are the same components the server
  * renders, run here against `shims/capabilities.ts`.
  */
 import { NuqsAdapter } from 'nuqs/adapters/react';
@@ -15,6 +15,7 @@ type Page = (props: {
 
 const PAGES: Record<string, () => Promise<unknown>> = {
   '/committees': () => import('../app/committees/page'),
+  '/congress': () => import('../app/congress/page'),
   '/compare': () => import('../app/compare/page'),
   '/directory': () => import('../app/directory/page'),
   '/explore': () => import('../app/explore/page'),

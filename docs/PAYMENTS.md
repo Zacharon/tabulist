@@ -23,6 +23,12 @@ State dates are the publishers' expenditure or schedule dates. Payees can be org
 
 `GET /api/v1/payments.list?source=HI&month=2026-11&q=ActBlue`, MCP `payments_list`, and `/payments` use the same registry entry. Sources are FEC (default), CO, HI, NY and WA. Omit month for all available dates. Exact FEC IDs select the corresponding committee or candidate. Use the returned offset `next` for another 25 entries. The demo exposes no real payments.
 
+The static page defaults to Washington. The database-backed service defaults to FEC. A link to federal filings on the static site explains where to find them. The Madison, Phoenix and Portland links open filing indexes. The counts there refer to documents. Only reviewed transaction editions enter the payment search.
+
+The page accepts signed `minDollars` and `maxDollars` with up to two decimal places. Use integer `minAmountCents` and `maxAmountCents` for the API and MCP. Bounds are inclusive. Use `amountSign=negative` for adjustments. Set `sort` to `date_desc`, `date_asc`, `amount_desc` or `amount_asc`. Refine the search with `payer`, `payee`, `category` or a source-specific `feed` such as `HI-PAC` for Hawaii. Only Colorado supports `amendmentStatus` filtering by original, amended or correction. Original requires both flags to be explicitly false.
+
+For example, `/payments?source=WA&month=2026-11&amountSign=negative&sort=amount_asc` opens the most negative reported Washington amounts first. Keep filters constant when following `next`. A null total means the complete count is unavailable. Check `scannedPeriods` and `coverage` for the scope of the result. A page past the last record has an empty list even when earlier pages have matches.
+
 ## Refresh and history
 
 `node scripts/payment-edition.mjs 2026-11 data/raw/review-1` fetches a completed month. It refuses to overwrite a prior edition and rejects empty, capped, malformed or duplicate-key inputs. A single feed reaching 50,000 entries requires a paginated collector before promotion. The JSON includes the source query, retrieval date, SHA-256 and row count for each feed, plus compressed normalized records.
