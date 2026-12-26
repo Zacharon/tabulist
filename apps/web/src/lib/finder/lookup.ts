@@ -168,13 +168,22 @@ export function congressOn(day: Date): number {
   return Math.floor((day.getFullYear() - (before ? 1 : 0) - 1789) / 2) + 1;
 }
 
-/** `zip-districts.txt`: the Congress on the first line, then `wi-3 54601 54603 …` per line. */
+/**
+ * `zip-districts-by-prefix.txt`: the Congress on the first line, then `wi-3 546:01,03 …` per line,
+ * where `546:01,03` is 54601 and 54603.
+ */
 export function districtsOfZip(file: string, zip: string, congress: number): string[] | null {
   const [stamp, ...lines] = file.split('\n');
   if (Number(stamp) !== congress) return null;
-  return lines
-    .filter((line) => line.includes(` ${zip}`))
-    .map((line) => line.split(' ', 1)[0] ?? '');
+  const prefix = ` ${zip.slice(0, 3)}:`;
+  const lists = (line: string) => {
+    const at = line.indexOf(prefix);
+    if (at < 0) return false;
+    // Only this group's endings: the next group on the line belongs to other ZIP codes.
+    const [ends = ''] = line.slice(at + prefix.length).split(' ', 1);
+    return ends.split(',').includes(zip.slice(3));
+  };
+  return lines.filter(lists).map((line) => line.split(' ', 1)[0] ?? '');
 }
 
 export function answerZip(file: string, zip: string, congress: number): Answer {

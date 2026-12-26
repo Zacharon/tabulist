@@ -176,8 +176,11 @@ async function loadIndustryMap(
   }
   counts.set('committees_considered', committees.length);
   counts.set('committees_coded', codings.length);
-  counts.set('committees_coded_explicit', codings.filter((c) => c.method === 'curated').length);
-  counts.set('committees_coded_by_rule', codings.filter((c) => c.method !== 'curated').length);
+  // A listed committee can carry any method, so the method does not say how it was coded.
+  const listedKeys = new Set(explicit.map((e) => e.key));
+  const codedExplicit = codings.filter((c) => listedKeys.has(c.sourceKey)).length;
+  counts.set('committees_coded_explicit', codedExplicit);
+  counts.set('committees_coded_by_rule', codings.length - codedExplicit);
 }
 
 async function loadFrameworks(
