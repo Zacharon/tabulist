@@ -69,6 +69,8 @@ const checks: Check[] = [
     ok: (res, body) => res.ok && body.length > 100_000 && !body.includes('<html'),
   },
   { path: '/member-names.txt', what: 'names Tammy Baldwin', ok: has('\tTammy Baldwin\twi\n') },
+  { path: '/congress', what: 'has the interactive roll calls', ok: has('/_static/client.js') },
+  { path: '/data/v1/congress.json', what: 'has recorded positions', ok: has('"positions":') },
   { path: '/search', what: 'has its script', ok: has('/_static/client.js') },
   { path: '/data/v1/measures.txt', what: 'has bills to search', ok: has('"rollcalls":') },
   { path: '/races', what: `says "${loaded}"`, ok: has(loaded) },
