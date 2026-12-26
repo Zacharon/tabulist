@@ -97,10 +97,16 @@ const YEAR = new RegExp(
   `^20\\d\\d (?!(?!highway)${STREET}|${PLACE}|[nsew]{1,2}\\b|(?:.* )?(?:apt|unit|suite|rural route)\\b)[^\\d,#]+$`,
   'i',
 );
+// A unit letter can identify a home without a second number. In a bill
+// title ending in "Act", the "a" in "Building a …" is an article.
+const LETTERED_UNIT =
+  /\b(?:apartment|apt|flat|unit|suite|ste|room|rm|floor|lot|trailer|trlr|building(?! a .+ act$)|bldg)\.? [a-z]\b/i;
+
 /** Whether text that starts with a number is a search; one that ends in a state is an address. */
 const isNumberedSearch = (text: string) =>
-  NUMBERED_BILL.test(text) ||
-  (YEAR.test(text) && ![1, 2, 3].some((n) => isState(text.split(' ').slice(-n).join(' '))));
+  !LETTERED_UNIT.test(text) &&
+  (NUMBERED_BILL.test(text) ||
+    (YEAR.test(text) && ![1, 2, 3].some((n) => isState(text.split(' ').slice(-n).join(' ')))));
 
 /** Accents and wide characters off, for the patterns above. */
 const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '');
