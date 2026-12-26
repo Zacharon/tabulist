@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compactCents } from '../src/glance/format';
 import {
   buildGlance,
   type GlanceFacts,
@@ -189,4 +190,11 @@ describe('deterministic glance wording', () => {
       }
     }
   });
+});
+
+it('writes an amount in the unit it rounds to', () => {
+  expect(compactCents(999_499_99)).toBe('$999K');
+  expect(compactCents(999_500_00)).toBe('$1M');
+  expect(compactCents(999_499_999_99)).toBe('$999M');
+  expect(compactCents(999_500_000_00)).toBe('$1B');
 });

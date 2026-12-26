@@ -22,8 +22,9 @@ export function compactCents(cents: number): string {
   const dollars = cents / 100;
   const abs = Math.abs(dollars);
   const sign = dollars < 0 ? MINUS : '';
-  if (abs >= 1e9) return `${sign}$${trimZero(abs / 1e9)}B`;
-  if (abs >= 1e6) return `${sign}$${trimZero(abs / 1e6)}M`;
+  // From where the smaller unit would round to 1000: $999,600 is $1M, not $1000K.
+  if (abs >= 999.5e6) return `${sign}$${trimZero(abs / 1e9)}B`;
+  if (abs >= 999.5e3) return `${sign}$${trimZero(abs / 1e6)}M`;
   if (abs >= 1e3) return `${sign}$${trimZero(abs / 1e3)}K`;
   return `${sign}$${integer.format(Math.round(abs))}`;
 }

@@ -230,4 +230,23 @@ describe('notice and input checks', () => {
       );
     }
   });
+
+  it('lists a candidate once while a single-seat state has no seat on file', async () => {
+    // As on January 1, before the new Congress's terms are loaded.
+    const cleanup = await addCandidates([
+      { id: 'H6WY00001', name: 'WYOMING, ZERO', office: 'H', state: 'WY', district: 0 },
+      { id: 'H6WY00002', name: 'WYOMING, ONE', office: 'H', state: 'WY', district: 1 },
+    ]);
+    try {
+      const { unplaced } = await dispatch('races.list', { state: 'WY' }, db.ctx());
+      expect(
+        unplaced.map((u) => [u.registrations, u.candidates.map((c) => c.fecCandidateId)]),
+      ).toEqual([
+        [1, ['H6WY00001']],
+        [1, ['H6WY00002']],
+      ]);
+    } finally {
+      await cleanup();
+    }
+  });
 });
