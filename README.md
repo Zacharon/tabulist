@@ -70,7 +70,7 @@ pnpm check:changed    # while working: lint, types and unit tests for what this 
 pnpm check            # lint + typecheck + test + build
 ```
 
-To load real data instead of the fictional seed, run `pnpm ingest all` (operator guide: [docs/INGEST.md](docs/INGEST.md)). Other scripts: `pnpm db:generate` (Drizzle migration from schema changes), `pnpm curate:validate` (check `data/curated/**` YAML), `pnpm demo:build` (the demo build). Copy `.env.example` to `.env` for local overrides; never commit it.
+To load real data instead of the fictional seed, run `pnpm ingest all` (operator guide: [docs/INGEST.md](docs/INGEST.md)). Other scripts: `pnpm db:generate` (Drizzle migration from schema changes), `pnpm curate:validate` (check `data/curated/**` YAML), `pnpm demo:build` (the demo build). `.env.example` lists the optional settings. No command reads a root `.env` file, so set them in your shell, for example `DATABASE_URL=postgres://... pnpm db:migrate`; never commit real values.
 
 **Several worktrees.** With `PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE=true`, worktrees link to one shared copy of the packages, and a new one installs in seconds instead of minutes. Set the variable for every command in that worktree, not only `pnpm install`: pnpm reinstalls when it changes, and the web build needs it to follow the links. Set it per worktree rather than for the whole machine, because it affects every pnpm project, and branches from before this note cannot build with it.
 

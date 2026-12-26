@@ -406,7 +406,7 @@ async function main() {
   });
   if (command === 'help' || !command) {
     process.stdout.write(
-      'backup cli: backup | restore --manifest <daily/key.manifest.json> --target-database <empty-db> [--execute] [--report <file>] | retention [--execute]\nConnections and encryption key are environment-only. Restore and retention default to preview.\n',
+      'backup cli: backup | restore --manifest <daily/key.manifest.json> --target-database <empty-db> [--execute] [--report <file>] [--web-base-url <url>] | retention [--execute --plan <reviewed-preview.json>]\nConnections and encryption key are environment-only. Restore and retention default to preview.\n',
     );
     return;
   }

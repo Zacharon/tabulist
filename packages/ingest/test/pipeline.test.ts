@@ -13,6 +13,7 @@ import {
   insertFictionalPerson,
   rows,
   testRuntime,
+  writeYaml,
 } from './helpers';
 
 /** Loads every committed fixture through `ingest.run@1`, in pipeline order, once. */
@@ -362,6 +363,25 @@ describe('curated', () => {
       from person_card where slug = 'andy-barr-b001282'`);
     expect(card).toMatchObject({ party: 'Republican', dim1: 0.489, cycle: 2026, votes: 3 });
     expect(Number(card?.receipts)).toBeGreaterThan(0);
+  });
+
+  it('counts a listed committee as listed whatever its method', async () => {
+    const [listed] = await q<{ id: string }>(
+      sql`select fec_committee_id as id from committee order by 1 limit 1`,
+    );
+    const dir = await curatedFixture();
+    await writeYaml(
+      dir,
+      'industry_map/90-listed.yaml',
+      `schema_version: 1
+committees:
+  - { fec_committee_id: ${listed?.id}, industry: party-committees, method: connected_org, confidence: 1 }
+`,
+    );
+    const { counts, error } = await ingestFixture(await testRuntime(handle), 'curated', dir);
+    expect(error).toBeNull();
+    expect(counts.committees_coded_explicit).toBe(1);
+    expect(counts.committees_coded_by_rule).toBe((counts.committees_coded ?? 0) - 1);
   });
 });
 
