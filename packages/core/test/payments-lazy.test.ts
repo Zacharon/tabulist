@@ -2,7 +2,12 @@ import { expect, it, vi } from 'vitest';
 import { dispatch } from '../src/index';
 import { useSeededDb } from './helpers';
 
-const october = vi.hoisted(() => ({ loads: 0 }));
+const october = vi.hoisted(() => {
+  // Other files in this worker can already have October in the period cache.
+  // Start the reader cold before importing dispatch so the mock sees its first load.
+  vi.resetModules();
+  return { loads: 0 };
+});
 vi.mock('../src/payments/2026-10.json', async (original) => {
   october.loads++;
   return original();
