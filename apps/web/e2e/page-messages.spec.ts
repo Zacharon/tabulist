@@ -42,6 +42,42 @@ test('Compare does not count someone who is not on file as chosen', async ({ pag
   await expect(page).toHaveURL(/ids=dana-dunmere$/);
 });
 
+test('Compare keeps valid choices and drops unknown members from a shared link', async ({
+  page,
+}) => {
+  const main = page.getByRole('main');
+  await page.goto('/compare?ids=missing-one,dana-dunmere,missing-two,nobody-here');
+  await expect(main.getByRole('alert')).toContainText('missing-one');
+  await expect(main.getByText('Add a member (1 of 4 chosen)')).toBeVisible();
+  await expect(main.getByText(/Dana Dunmere is chosen/)).toBeVisible();
+  await main.getByLabel('Add a member').fill('Wren Willowmere');
+  await main.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page).toHaveURL(/ids=dana-dunmere,wren-willowmere$/);
+
+  await page.goto('/compare?ids=dana-dunmere,nobody-here,wren-willowmere');
+  await expect(main.getByRole('alert')).toContainText('nobody-here');
+  await expect(main.getByText('Add a member (2 of 4 chosen)')).toBeVisible();
+  await expect(main.getByRole('table', { name: /Side-by-side comparison/ })).toBeVisible();
+  await expect(main.locator('input[name=ids]')).toHaveValue('dana-dunmere,wren-willowmere');
+});
+
+test('Compare lets the reader choose when a match is already in the list', async ({ page }) => {
+  const status = page.getByRole('main').getByRole('status');
+  await page.goto('/compare?ids=wren-willowmere&add=Wren');
+  await expect(status).toContainText('Wren Willowmere is already chosen.');
+  await status.getByRole('link', { name: /Philippa Wrenfield/ }).click();
+  await expect(page).toHaveURL(/ids=wren-willowmere,philippa-wrenfield$/);
+});
+
+test('Compare labels a misspelling even if the closest match is already chosen', async ({
+  page,
+}) => {
+  const status = page.getByRole('main').getByRole('status');
+  await page.goto('/compare?ids=dana-dunmere&add=Dunmera');
+  await expect(status).toContainText('Nobody is named “Dunmera”.');
+  await expect(status).toContainText('Dana Dunmere is already chosen.');
+});
+
 test('a member page keeps its votes when an address asks past them', async ({ page }) => {
   const { rows } = await ask(page, 'explore.table', { filters: { chamber: 'house' }, limit: 1 });
   const slug = rows[0]?.slug;
