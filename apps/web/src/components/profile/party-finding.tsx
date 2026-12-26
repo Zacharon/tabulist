@@ -12,6 +12,7 @@ import {
 } from '@/lib/format';
 import { partyMembers, partySentence } from '@/lib/party-record';
 import { ENOUGH_VOTES, outOfVotes } from '@/lib/state-finding';
+import { speakerNote } from '@/lib/vote';
 import { congressBegan, congressName, noVotesYet } from '@/lib/vote-record';
 
 type Record = CapabilityOutput<'votes.record'>;
@@ -215,6 +216,7 @@ function MemberVote({ vote }: { vote: Vote }) {
   const { rollcall, party, partyTally, tally } = vote;
   const title = shortTitle(vote.title ?? rollcall.question ?? 'Roll call', 130);
   const href = safeHref(vote.officialUrl);
+  const note = speakerNote(rollcall, tally, ['Yes', 'No']);
   // The date beside it says which session; the record's own number is enough here.
   const name = `${HOUSE[rollcall.chamber]} roll call ${rollCallNumber({ ...rollcall, session: null })}`;
   const totals =
@@ -239,6 +241,7 @@ function MemberVote({ vote }: { vote: Vote }) {
             name
           )}
         </p>
+        {note && <p className="mt-1 text-sm text-ink-2">{note}</p>}
       </div>
     </li>
   );

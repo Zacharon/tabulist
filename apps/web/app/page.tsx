@@ -11,6 +11,7 @@ import { serializeExplore } from '@/lib/explore-params';
 import { formatDate, formatNumber, shortTitle } from '@/lib/format';
 import { SITE_URL } from '@/lib/site';
 import { ENOUGH_VOTES, lowestAgreement } from '@/lib/state-finding';
+import { speakerNote } from '@/lib/vote';
 import { congressBegan, congressName, congressYears } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
 import { sourceInfos } from '@/server/sources';
@@ -117,6 +118,7 @@ export default async function HomePage() {
         <ol className="grid md:grid-cols-3 gap-x-8 my-4">
           {recent.items.map(({ rollcall: r, bill, description, sourceTally }) => {
             const what = description || bill?.title || r.question;
+            const note = speakerNote(r, sourceTally);
             return (
               <li key={votePath(r)} className="border-t border-rule py-4">
                 <p className="text-sm text-ink-2">
@@ -130,6 +132,7 @@ export default async function HomePage() {
                   {what !== r.question && `${r.question} · `}
                   {r.result || 'Result unavailable'} · {sourceTally.yea} yea, {sourceTally.nay} nay
                 </p>
+                {note && <p className="mt-1 text-sm text-ink-2">{note}</p>}
               </li>
             );
           })}

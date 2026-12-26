@@ -18,7 +18,7 @@ import {
   shortTitle,
 } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
-import { VOTE_KEY_CLASS } from '@/lib/vote';
+import { speakerNote, VOTE_KEY_CLASS } from '@/lib/vote';
 import { votePurpose, voteTitle } from '@/lib/vote-name';
 import { congressName, partialRecordNote, RATE_HELP, type VoteFigures } from '@/lib/vote-record';
 import { read } from '@/server/capabilities';
@@ -349,6 +349,7 @@ function VoteRow({ vote: v, notes }: { vote: Votes['items'][number]; notes: Sour
   const { bill, rollcall } = v;
   const title = voteTitle(v);
   const purpose = votePurpose(v);
+  const note = speakerNote(rollcall, v.sourceTally);
   const titleHref = safeHref(bill ? bill.url : v.officialUrl);
   const recordHref = safeHref(v.officialUrl);
   const record = (
@@ -377,6 +378,7 @@ function VoteRow({ vote: v, notes }: { vote: Votes['items'][number]; notes: Sour
         {purpose ? (
           <span className="mt-0.5 block text-ink-2">Purpose: {shortTitle(purpose).text}</span>
         ) : null}
+        {note && <span className="mt-0.5 block text-ink-2">{note}</span>}
         <span className="mt-0.5 block text-xs text-ink-3">
           {bill ? `${bill.billType.toUpperCase()} ${bill.number} · ` : ''}
           {recordHref && bill ? (
