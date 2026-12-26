@@ -158,6 +158,8 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
+  January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the
   collector now picks the requested year first.
 - The restore preflight connection (the check that the target is empty) now has a 60 s

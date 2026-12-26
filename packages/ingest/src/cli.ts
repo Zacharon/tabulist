@@ -11,6 +11,7 @@ import { createDb, type DbConfig, dbConfigFromEnv } from '@civic-ledger/db';
 import { runMigrations } from '@civic-ledger/db/migrate';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { ADAPTERS, PIPELINE_ORDER } from './adapters/registry';
+import { defaultScope } from './default-scope';
 import { deadlineFromEnv, limitsFromEnv } from './runtime/limits';
 import { createLogger } from './runtime/logger';
 import { runIngest } from './runtime/run';
@@ -18,10 +19,7 @@ import { shrinkGuardFromEnv } from './runtime/shrink-guard';
 
 /** `pnpm ingest <source|all>`: the operator entry point for ingest.run@1. */
 const REPO_ROOT = fileURLToPath(new URL('../../../', import.meta.url));
-const now = new Date();
-const year = now.getUTCFullYear();
-const DEFAULT_CONGRESS = Math.floor((year - 1789) / 2) + 1;
-const DEFAULT_CYCLE = year % 2 === 0 ? year : year + 1;
+const DEFAULTS = defaultScope();
 const implemented = Object.keys(ADAPTERS);
 
 const positiveInt = (label: string) => (value: string) => {
@@ -53,13 +51,13 @@ const program = new Command('ingest')
     '--congress <n>',
     'congress for voteview / govinfo-billstatus',
     positiveInt('--congress'),
-    DEFAULT_CONGRESS,
+    DEFAULTS.congress,
   )
   .option(
     '--cycle <yyyy>',
     'two-year cycle (even year) for fec-bulk',
     positiveInt('--cycle'),
-    DEFAULT_CYCLE,
+    DEFAULTS.cycle,
   )
   .option(
     '--snapshot <dir>',
