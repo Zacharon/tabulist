@@ -115,19 +115,24 @@ export default async function HomePage() {
             : 'No roll calls on file.'}
         </p>
         <ol className="grid md:grid-cols-3 gap-x-8 my-4">
-          {recent.items.map(({ rollcall: r, bill, description, sourceTally }) => (
-            <li key={votePath(r)} className="border-t border-rule py-4">
-              <p className="text-sm text-ink-2">
-                {r.chamber === 'house' ? 'House' : 'Senate'} · {formatDate(r.voteDate)}
-              </p>
-              <a className="link font-semibold" href={votePath(r)}>
-                {shortTitle(description || bill?.title || r.question, 115).text}
-              </a>
-              <p className="text-sm mt-2">
-                {r.result || 'Result unavailable'} · {sourceTally.yea} yea, {sourceTally.nay} nay
-              </p>
-            </li>
-          ))}
+          {recent.items.map(({ rollcall: r, bill, description, sourceTally }) => {
+            const what = description || bill?.title || r.question;
+            return (
+              <li key={votePath(r)} className="border-t border-rule py-4">
+                <p className="text-sm text-ink-2">
+                  {r.chamber === 'house' ? 'House' : 'Senate'} · {formatDate(r.voteDate)}
+                </p>
+                <a className="link font-semibold" href={votePath(r)}>
+                  {shortTitle(what, 115).text}
+                </a>
+                <p className="text-sm mt-2">
+                  {/* A bill can win a majority and lose a motion that needs two thirds. */}
+                  {what !== r.question && `${r.question} · `}
+                  {r.result || 'Result unavailable'} · {sourceTally.yea} yea, {sourceTally.nay} nay
+                </p>
+              </li>
+            );
+          })}
         </ol>
         <div className="flex flex-wrap gap-x-6 gap-y-3">
           <a className="link" href="/congress#all">
