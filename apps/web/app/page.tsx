@@ -5,9 +5,10 @@ import { JsonLd } from '@/components/json-ld';
 import { SourceList, SourceMark, SourceNotes } from '@/components/sources';
 import { Finding } from '@/components/states/finding';
 import { StateAgreement } from '@/components/states/state-agreement';
+import { votePath } from '@/lib/congress';
 import { DEMO_BUILD } from '@/lib/demo';
 import { serializeExplore } from '@/lib/explore-params';
-import { formatDate, formatNumber } from '@/lib/format';
+import { formatDate, formatNumber, shortTitle } from '@/lib/format';
 import { SITE_URL } from '@/lib/site';
 import { ENOUGH_VOTES, lowestAgreement } from '@/lib/state-finding';
 import { congressBegan, congressName, congressYears } from '@/lib/vote-record';
@@ -43,10 +44,11 @@ const QUESTIONS = [
 ] as const;
 
 export default async function HomePage() {
-  const [pairs, composition, sources] = await Promise.all([
+  const [pairs, composition, sources, recent] = await Promise.all([
     read('states.pairs', {}),
     read('chamber.composition', {}),
     sourceInfos(),
+    read('votes.list', { limit: 3 }),
   ]);
   // Which state leads is a rule anyone can apply, not a choice, and the page says the rule.
   const lead = lowestAgreement(pairs.items);
@@ -93,6 +95,54 @@ export default async function HomePage() {
           </Finding>
         )}
       </div>
+
+      <section className="page-frame mt-12" aria-labelledby="recent">
+        <div className="border-t-2 border-ink pt-4 flex flex-wrap justify-between gap-3">
+          <h2 id="recent" className="section-title">
+            Latest votes in Congress
+          </h2>
+          <a href="/congress" className="link font-semibold">
+            How did my members vote?
+          </a>
+        </div>
+        <p className="mt-2 text-ink-2">
+          <a className="link" href="/congress#week">
+            This week in Congress
+          </a>{' '}
+          ·{' '}
+          {recent.items.length
+            ? 'The latest three roll calls on file appear below.'
+            : 'No roll calls on file.'}
+        </p>
+        <ol className="grid md:grid-cols-3 gap-x-8 my-4">
+          {recent.items.map(({ rollcall: r, bill, description, sourceTally }) => (
+            <li key={votePath(r)} className="border-t border-rule py-4">
+              <p className="text-sm text-ink-2">
+                {r.chamber === 'house' ? 'House' : 'Senate'} · {formatDate(r.voteDate)}
+              </p>
+              <a className="link font-semibold" href={votePath(r)}>
+                {shortTitle(description || bill?.title || r.question, 115).text}
+              </a>
+              <p className="text-sm mt-2">
+                {r.result} · {sourceTally.yea} yea, {sourceTally.nay} nay
+              </p>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap gap-x-6 gap-y-3">
+          <a className="link" href="/congress#all">
+            All votes and bills
+          </a>
+          <a className="link" href="/congress#quiz">
+            Take the roll-call quiz
+          </a>
+          {!DEMO_BUILD && (
+            <a className="link" href="/payments">
+              Explore campaign money
+            </a>
+          )}
+        </div>
+      </section>
 
       <section aria-labelledby="states" className="page-frame mt-16 md:mt-20">
         <h2 id="states" className="section-title">

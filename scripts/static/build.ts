@@ -41,7 +41,7 @@ const SERVERS = Number(process.env.STATIC_SERVERS ?? 2);
 const FIRST_PORT = 3410;
 /** Rendered in the browser, so their saved HTML is only the unfiltered first view. */
 const CLIENT_PAGES = [
-  ...['/explore', '/compare', '/directory', '/committees', '/payments', '/search'],
+  ...['/explore', '/compare', '/directory', '/committees', '/payments', '/search', '/congress'],
 ];
 const VARIANT_PATHS = /^\/(races|policy|frameworks)(\/|$)/;
 

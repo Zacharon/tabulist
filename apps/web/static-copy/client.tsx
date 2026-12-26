@@ -15,6 +15,7 @@ type Page = (props: {
 
 const PAGES: Record<string, () => Promise<unknown>> = {
   '/committees': () => import('../app/committees/page'),
+  '/congress': () => import('../app/congress/page'),
   '/compare': () => import('../app/compare/page'),
   '/directory': () => import('../app/directory/page'),
   '/explore': () => import('../app/explore/page'),

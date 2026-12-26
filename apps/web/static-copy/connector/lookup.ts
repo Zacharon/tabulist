@@ -43,7 +43,10 @@ export interface RacesFile {
   people: Record<string, string[]>;
 }
 
-export const POSITION_CODES = { yea: 'y', nay: 'n', present: 'p', not_voting: 'x' } as const;
+import { POSITION_CODES } from '../../../../packages/core/src/position-codes';
+
+export { POSITION_CODES };
+
 const POSITIONS = new Map(Object.entries(POSITION_CODES).map(([name, code]) => [code, name]));
 
 /** Kinds with a file per state. Filing indexes and past elections are left to the site. */

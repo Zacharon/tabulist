@@ -3,8 +3,7 @@
  * file is a real capability's output, so the same rules and provenance apply. The files are also
  * public downloads: static requests are free, so bulk readers should use them, not the API.
  */
-import { person, rollcall, votePosition } from '@civic-ledger/db';
-import { eq } from 'drizzle-orm';
+
 import { z } from 'zod';
 import { SITE_URL } from '../../apps/web/src/lib/site';
 import type { Operation } from '../../apps/web/static-copy/connector/catalog';
@@ -15,7 +14,6 @@ import {
   LOCAL_SORTS,
   normalize,
   type PersonFile,
-  POSITION_CODES,
   packList,
   type RacesFile,
   shardOf,
@@ -29,9 +27,11 @@ import {
   type CapabilityName,
   type CapabilityOutput,
   congressBasis,
+  congressFile,
   dispatch,
   glanceOf,
   PeopleGlanceOutput,
+  positionMatrix,
   registry,
 } from '../../packages/core/src';
 import { measureText } from '../../packages/core/src/search/measures';
@@ -199,27 +199,8 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
   );
 
   // Read directly: votes.list pages one member at a time, over an hour for the whole roster.
-  const positions = new Map<string, string[]>();
-  const recorded = await ctx.db
-    .select({
-      slug: person.slug,
-      rollcallId: votePosition.rollcallId,
-      congress: rollcall.congress,
-      chamber: rollcall.chamber,
-      number: rollcall.number,
-      position: votePosition.position,
-    })
-    .from(votePosition)
-    .innerJoin(person, eq(person.id, votePosition.personId))
-    .innerJoin(rollcall, eq(rollcall.id, votePosition.rollcallId));
-  const noPositions = () => Array<string>(items.length).fill('-');
-  for (const row of recorded) {
-    const line = lineOf.get(keyOf(row));
-    if (line === undefined) throw new Error(`Roll call ${keyOf(row)} is not in votes.list`);
-    const own = positions.get(row.slug) ?? noPositions();
-    own[line] = POSITION_CODES[row.position];
-    positions.set(row.slug, own);
-  }
+  const { recorded, positions, noPositions } = await positionMatrix(ctx, items);
+  write('congress.json', congressFile(items, rows, positions));
 
   // Counted from the rows above: `people.compare` takes over a minute for every pair at once.
   const { record } = await congressBasis(ctx.db);

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { PartyChip } from '@/components/party-chip';
 import { SearchBox } from '@/components/site-search';
 import { type SourceInfo, SourceList, SourceMark, SourceNotes } from '@/components/sources';
+import { billPath, votePath } from '@/lib/congress';
 import { readQuestion } from '@/lib/finder/lookup';
 import { districtId, placeName } from '@/lib/finder/places';
 import { searchPlaces } from '@/lib/finder/search-places';
@@ -263,6 +264,18 @@ function Measure({
           vote
         )}
         <SourceMark notes={notes} n={notes.cite(rollcall.provenance)} />
+        <a className="link" href={votePath(rollcall)}>
+          See how members voted
+        </a>
+        {m.bill && (
+          <>
+            {' '}
+            ·{' '}
+            <a className="link" href={billPath(m.bill)}>
+              Bill record
+            </a>
+          </>
+        )}
         {m.rollcalls > 1 ? ` ${formatNumber(m.rollcalls)} roll calls in all.` : ''}
       </p>
     </li>

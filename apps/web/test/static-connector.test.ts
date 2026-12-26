@@ -1,4 +1,4 @@
-import { type CapabilityName, dispatch } from '@civic-ledger/core';
+import { type CapabilityName, dispatch, readCongressFile } from '@civic-ledger/core';
 import { rollcall } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -52,6 +52,17 @@ beforeAll(async () => {
   });
 }, 120_000);
 
+it('serves the same atomic vote and member file as the database-backed site', async () => {
+  const { ctx } = stack();
+  const data = await readCongressFile(ctx);
+  expect(JSON.parse(files.get('data/v1/congress.json') ?? 'null')).toEqual(data);
+  expect(data.members.length).toBeGreaterThan(0);
+  for (const member of data.members) {
+    const file = JSON.parse((await load('people/' + member.slug + '.json')) ?? 'null');
+    expect(member.positions).toEqual(file.positions);
+    expect(member.positions.length).toBe(data.votes.length);
+  }
+});
 describe('static copy: the spreadsheet of members', () => {
   it('has one row for each member in office, with the figures their page shows', async () => {
     const [header = '', ...lines] = (files.get('data/v1/members.csv') ?? '').trim().split('\r\n');
