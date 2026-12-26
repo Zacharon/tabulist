@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { stampZipList } from './support/zip-list';
 
 /**
  * The address box: a typed address goes from the browser to the Census geocoder and nowhere
@@ -7,7 +8,6 @@ import { expect, type Page, test } from '@playwright/test';
  */
 const ADDRESS = '2 E Main St, Madison, WI';
 const GEOCODER = /^https:\/\/geocoding\.geo\.census\.gov\//;
-const LAYER = '119th Congressional Districts';
 
 const box = (page: Page) => page.getByLabel('Your street address, ZIP code, or a member’s name');
 const status = (page: Page) => page.locator('[data-finder-status]');
@@ -22,7 +22,10 @@ async function find(page: Page, typed: string) {
   await page.getByRole('button', { name: 'Find my members' }).click();
 }
 
-/** Answers the geocoder with one match per district, and records what every request carried. */
+/**
+ * Answers the geocoder with one match per district, in the Congress it was asked about, and
+ * records what every request carried.
+ */
 async function census(page: Page, geoids: string[] | null) {
   const asked: string[] = [];
   const elsewhere: string[] = [];
@@ -33,7 +36,8 @@ async function census(page: Page, geoids: string[] | null) {
   await page.route(GEOCODER, async (route) => {
     asked.push(route.request().url());
     if (!geoids) return route.abort();
-    const addressMatches = geoids.map((GEOID) => ({ geographies: { [LAYER]: [{ GEOID }] } }));
+    const layer = new URL(route.request().url()).searchParams.get('layers') ?? '';
+    const addressMatches = geoids.map((GEOID) => ({ geographies: { [layer]: [{ GEOID }] } }));
     await route.fulfill({
       contentType: 'text/javascript',
       body: `answer(${JSON.stringify({ result: { addressMatches } })})`,
@@ -52,10 +56,13 @@ test('an address leads to its district, and only the Census Bureau is told the a
   await expect(page.locator('form[data-finder]')).toContainText(
     'Your address goes from your browser straight to the U.S. Census Bureau',
   );
+  const congress = await page.locator('form[data-finder]').getAttribute('data-congress');
   await find(page, ADDRESS);
   await expect(page).toHaveURL(/\/district\/wi-2$/);
   expect(asked).toHaveLength(1);
-  expect(new URL(asked[0] as string).searchParams.get('address')).toBe(ADDRESS);
+  const { searchParams } = new URL(asked[0] as string);
+  expect(searchParams.get('address')).toBe(ADDRESS);
+  expect(searchParams.get('layers')).toBe(`${congress}th Congressional Districts`);
   expect(elsewhere.length).toBeGreaterThan(0);
   for (const request of elsewhere) expect(decodeURIComponent(request)).not.toMatch(/Main.St/i);
   await page.goBack();
@@ -85,6 +92,8 @@ test('an unknown address, a silent service and an empty box are explained in pla
 test('a split ZIP code offers its districts, and the ZIP code is never sent', async ({ page }) => {
   const { asked, elsewhere } = await census(page, ['5502']);
   await open(page);
+  const congress = await page.locator('form[data-finder]').getAttribute('data-congress');
+  await stampZipList(page, Number(congress));
   await find(page, '53543');
   await expect(status(page)).toContainText('ZIP code 53543 is split between 2 House districts');
   const choices = status(page).getByRole('link');
@@ -118,6 +127,9 @@ test('a member’s name opens the member, and a near miss asks first', async ({ 
 test('the masthead search keeps a ZIP code and an address out of the page address', async ({
   page,
 }) => {
+  // This box goes by the visitor's own clock.
+  await page.clock.setFixedTime('2026-12-26T12:00:00Z');
+  await stampZipList(page, 119);
   await page.goto('/races');
   await expect(page.locator('form[data-site-search][data-ready]')).toBeVisible();
   const search = page.getByRole('searchbox', {
