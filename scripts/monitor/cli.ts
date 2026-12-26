@@ -1,10 +1,9 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { verifyManifest } from '../backup/archive';
-import { verifyRawManifest } from '../backup/raw';
 import { safeError } from '../backup/safety';
 import { createStore } from '../backup/storage';
+import { readArchives } from './archives';
 import {
   assess,
   digest,
@@ -91,44 +90,13 @@ async function main() {
     } catch {
       /* Missing status is itself a finding. */
     }
-    let backupTakenAt: string | null = null;
-    let backupAuthenticated = false;
-    let rawBackupTakenAt: string | null = null;
-    let rawBackupAuthenticated = false;
-    try {
-      const store = await createStore();
-      const latest = verifyManifest(
-        await store.json('latest.json'),
-        process.env.BACKUP_ENCRYPTION_KEY ?? '',
-      );
-      for (const file of Object.values(latest.files)) {
-        if ((await store.size(file.key)) !== file.bytes)
-          throw new Error('archive object is missing or truncated');
-      }
-      backupTakenAt = latest.takenAt;
-      backupAuthenticated = true;
-      const raw = verifyRawManifest(
-        await store.json('latest-raw.json'),
-        process.env.BACKUP_ENCRYPTION_KEY ?? '',
-      );
-      for (const file of [raw.files[0], raw.files.at(-1)]) {
-        if (file && (await store.size(file.key)) !== file.encryptedBytes)
-          throw new Error('raw archive object missing');
-      }
-      rawBackupTakenAt = raw.takenAt;
-      rawBackupAuthenticated = true;
-    } catch {
-      /* Never include storage errors or credentials in public drafts. */
-    }
+    const archives = await readArchives(createStore, process.env.BACKUP_ENCRYPTION_KEY ?? '');
     observation = {
       time: new Date().toISOString(),
       liveStatus: live.status,
       readyStatus: ready.status,
       sources: sourceRecords,
-      backupTakenAt,
-      backupAuthenticated,
-      rawBackupTakenAt,
-      rawBackupAuthenticated,
+      ...archives,
       expectedScopes: expectedScopesFromEnv(process.env),
     };
   }

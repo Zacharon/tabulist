@@ -1297,7 +1297,8 @@ body:has(:is(.home-grid, .search-page)) .site-search {
   gap: 0.25rem 1.25rem;
   margin-top: 0.5rem;
 }
-.finder-status li a {
+.finder-status li a,
+.finder-status button {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;

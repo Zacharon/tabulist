@@ -60,7 +60,7 @@ export const VotesListInput = z.strictObject({
  * description names the post ("Ann Example, of Ohio, to be Secretary of State"). Checked against
  * the source's nomination numbers for the 118th and 119th Congresses: all 969, and no other vote.
  */
-const isNomination = and(
+export const isNomination = and(
   eq(rollcall.chamber, 'senate'),
   or(
     eq(rollcall.question, 'On the Nomination'),
