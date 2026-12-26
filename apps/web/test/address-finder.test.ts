@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { HOUSE_SEATS } from '@civic-ledger/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   answerCensus,
   answerZip,
@@ -13,6 +13,7 @@ import {
 import { answerName, namesFile } from '../src/lib/finder/names';
 import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
 import { searchPlaces } from '../src/lib/finder/search-places';
+import { mountSiteSearch } from '../src/lib/finder/site-search';
 import { STATE_NAMES } from '../src/lib/states';
 
 const zipFile = readFileSync(
@@ -70,6 +71,186 @@ describe('a name in the address box', () => {
   it('explains a street without a house number', () => {
     for (const typed of ['Main Street', 'Main St, Madison, WI'])
       expect(answerName(file, typed)).toMatchObject({ kind: 'help' });
+  });
+});
+
+describe('the masthead search', () => {
+  /** What a search does: opens a page, sends the form to `/search?q=…`, or says something. */
+  function send(typed: string) {
+    let submit = (_: { preventDefault(): void }) => {};
+    let sent = true;
+    const said: string[] = [];
+    const opened: string[] = [];
+    const clicks: (() => void)[] = [];
+    const element = () => ({
+      append() {},
+      addEventListener: (_: string, click: () => void) => clicks.push(click),
+      set textContent(text: string) {
+        said.push(text);
+      },
+    });
+    vi.stubGlobal('document', { createElement: element });
+    const input = { value: typed };
+    const parts: Record<string, unknown> = {
+      'input[type=search]': input,
+      '[data-search-status]': { replaceChildren() {}, append() {} },
+    };
+    const form = {
+      dataset: {},
+      querySelector: (selector: string) => parts[selector],
+      addEventListener: (_: string, listener: typeof submit) => {
+        submit = listener;
+      },
+    };
+    mountSiteSearch(form as unknown as HTMLFormElement, (href) => opened.push(href));
+    submit({
+      preventDefault: () => {
+        sent = false;
+      },
+    });
+    return { sent, said, opened, clicks, input };
+  }
+
+  it.each([
+    'Apt 4, 12 Main St, Madison, WI 53703',
+    'Apt 4, 12 Main St, Madison, WI',
+    'Apt 4 12 Broadway',
+    'Flat B, 12 High Road',
+    '#4, 12 Main St',
+    'Jo Doe, 12 Fox Run',
+    'Jo Doe, 450 Maple Madison WI',
+    'Calle Luna 14',
+    'Urb. Las Gladiolas 150 Calle A, San Juan',
+    'HC 2 Box 14, Ely, MN',
+    'W123 N456 Main St',
+    'N6W23001 Bluemound Rd',
+    'One Main Street, Madison',
+    'Main St, Madison, WI',
+    'Elm House 12, Madison, WI',
+    'The White House, 1600 Pennsylvania Avenue NW',
+    'Madison 53703 WI',
+    'Madison,WI53703',
+    // A word from a bill's title does not outweigh a ZIP code, a unit or a grid number.
+    'Apt 4, 12 Act St, Madison, WI 53703',
+    'Jo Doe, 123 Postal Service Rd, Madison, WI 53703',
+    'W123 N456 Postal Service Rd',
+    // "of" and "S" come before a house number too.
+    'Jo Doe of 12 Main St',
+    'Care of 123 Main St',
+    'Jo Doe S 123 Main St',
+    'S 123 Oak Ct',
+    'S 123 Broadway',
+    'Jo Doe 12 Main',
+    'Jo Doe 450 Maple Madison WI',
+    'Jo Doe\n12 Main St\nMadison, WI',
+    'Apt B Main St',
+    'RR 2, Madison',
+    'Rural Route 2',
+    'Highway 12, Madison, WI',
+    'US-12, Madison, WI',
+    'County Rd A, Madison, WI',
+    'PMB 123',
+    'PSC 1234, APO AE',
+    'USS Example, FPO AP',
+    'Urbanización Villa Carolina 4',
+    'Carr. 2 Km 45',
+    'Oak Way, Madison, WI',
+    'Elm Cir, Madison, WI',
+    'Pine Ct, Madison, WI',
+    'Oak Pl, Madison, WI',
+    'Fox Trail, Madison, WI',
+    '１２ Main St',
+  ])('keeps an address on the page: %s', async (typed) => {
+    const { sent, said } = send(typed);
+    expect(sent).toBe(false);
+    await vi.waitFor(() => expect(said.join(' ')).toContain('the box on the home page'));
+  });
+
+  it.each(['PO Box 12, Madison, WI 53703', 'P.O.Box 9', 'Post Office Box 9', 'Jo Doe, PO Box 12'])(
+    'says what works in place of a post office box: %s',
+    async (typed) => {
+      const { sent, said } = send(typed);
+      expect(sent).toBe(false);
+      await vi.waitFor(() =>
+        expect(said.join(' ')).toContain('Your street address or five-digit ZIP code does'),
+      );
+    },
+  );
+
+  it('reads a ZIP code with its last four digits as that ZIP code', () => {
+    for (const typed of ['537031234', '53703 1234', '53703-1234'])
+      expect(readQuestion(typed)).toEqual({ kind: 'zip', zip: '53703' });
+  });
+
+  it('searches for what was held back only once the visitor asks', async () => {
+    const { said, opened, clicks, input } = send('Two Lane Highway, Ohio & more');
+    input.value = '12 Main St';
+    await vi.waitFor(() => expect(said).toContain('Not an address? Search for it'));
+    expect(opened).toEqual([]);
+    clicks[0]?.();
+    expect(opened).toEqual(['/search?q=Two+Lane+Highway%2C+Ohio+%26+more&anyway=1']);
+  });
+
+  it('does not offer to send a ZIP code that is split or could not be looked up', async () => {
+    vi.stubGlobal('fetch', async () => new Response(zipFile));
+    vi.useFakeTimers({ now: new Date(2026, 11, 25), toFake: ['Date'] });
+    const split = send('60614');
+    await vi.waitFor(() => expect(split.said.join(' ')).toContain('is split between'));
+    vi.stubGlobal('fetch', async () => new Response(null, { status: 503 }));
+    const failed = send('53703');
+    await vi.waitFor(() => expect(failed.said.join(' ')).toContain('did not load'));
+    vi.useRealTimers();
+    for (const { said, clicks } of [split, failed]) {
+      expect(said.join(' ')).not.toContain('Not an address?');
+      expect(clicks).toEqual([]);
+    }
+  });
+
+  it('holds back text too long to be read', () => {
+    expect(readQuestion('farm bill '.repeat(19)).kind).toBe('name');
+    expect(readQuestion('farm bill '.repeat(21)).kind).toBe('address');
+  });
+
+  it('reads very long text in a moment', () => {
+    const start = performance.now();
+    for (const part of ['1 aaaaaaaaaa ', '1', 'calle ', 'x st ', 'a, ', 's 1 ', '1/'])
+      readQuestion(`a ${part.repeat(50_000 / part.length)}`);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it.each([
+    'Bernie Sanders',
+    'George Wesley Street, of Virginia, to be Director',
+    'Smith, John',
+    'Sarah Lane, California',
+    'George Street, Virginia',
+    'TX-10',
+    'FL 10',
+    'fl 1',
+    'Fl. 12',
+    'Texas 10th district',
+    'House District 12, Florida',
+    'HR 1',
+    'HR 10545',
+    'S10001',
+    'Pub. L. 119-12345',
+    'House Bill 1234, Texas',
+    'Executive Order 14110',
+    'H.Con.Res. 14',
+    'S. 359 judicial ethics',
+    '1234',
+    'Main Street Parity Act',
+    'Wall Street reform',
+    'Title 7 of the Dodd-Frank Wall Street Reform',
+    'Route 66 Centennial',
+    'COVID-19 Origin Act of 2023',
+    'National Defense Authorization Act for Fiscal Year 2026',
+    'Condemning the violent June 2025 riots in Los Angeles, California',
+    'Providing for consideration of the bill (H.R. 11244) to authorize appropriations',
+    'Duties in Accord With Presidential Proclamation 10414”.',
+    'To designate the facility of the United States Postal Service located at 119 Main Street in Plains, Georgia',
+  ])('still searches for a name, a place or a bill: %s', (typed) => {
+    expect(send(typed)).toMatchObject({ sent: true, said: [] });
   });
 });
 
