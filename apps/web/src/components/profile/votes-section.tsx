@@ -28,12 +28,18 @@ import { ProfileSection } from './section';
 const PAGE_SIZE = 10;
 const NO_VOTES: Pick<Votes, 'items' | 'total'> = { items: [], total: 0 };
 
+/** The latest vote on a nominee, and how many there are. */
+const latestNominee = async (slug: string, congress: number | null) =>
+  congress === null
+    ? NO_VOTES
+    : read('votes.list', { slug, congress, nominations: 'only', limit: 1 });
+
 export async function VotesSection({
   slug,
   area,
   page,
   congress: requested,
-  nominees: onlyNominees = false,
+  nominees: askedNominees = false,
   member,
 }: {
   slug: string;
@@ -55,6 +61,9 @@ export async function VotesSection({
   // Someone who has only just arrived has no usual Congress, only the one they sit in.
   const opens = usual.congress ?? congresses[0]?.congress ?? null;
   const congress = congresses.some((c) => c.congress === requested) ? requested : opens;
+  const nomineeVotes = latestNominee(slug, congress);
+  // With none to show, the usual list answers: a representative votes on no nominee.
+  const onlyNominees = askedNominees && (await nomineeVotes).total > 0;
   const [votes, nominees, attendance] = await Promise.all([
     // Most former members have no Congress on file, so there is no vote to look for.
     congress === null
@@ -65,11 +74,9 @@ export async function VotesSection({
           ...(activeArea ? { policyArea: activeArea.id } : {}),
           nominations: onlyNominees ? 'only' : 'exclude',
           limit: PAGE_SIZE,
-          offset: (Math.max(page, 1) - 1) * PAGE_SIZE,
+          offset: Math.min((Math.max(page, 1) - 1) * PAGE_SIZE, 100_000),
         }),
-    congress === null
-      ? NO_VOTES
-      : read('votes.list', { slug, congress, nominations: 'only', limit: 1 }),
+    nomineeVotes,
     congress === null || congress === usual.congress
       ? usual
       : read('votes.attendance', { slug, congress }),
@@ -255,17 +262,7 @@ export async function VotesSection({
         </ScrollRegion>
       )}
 
-      {votes.total > PAGE_SIZE ? (
-        <div className="mt-4">
-          <Pagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={votes.total}
-            hrefFor={(p) => href({ page: p })}
-            label="Vote pages"
-          />
-        </div>
-      ) : null}
+      <VotePages votes={votes} page={page} hrefFor={(p) => href({ page: p })} />
 
       {votes.items.length > 0 ? (
         <p className="mt-4 max-w-3xl text-sm text-ink-3">
@@ -280,6 +277,30 @@ export async function VotesSection({
 }
 
 type Votes = CapabilityOutput<'votes.list'>;
+
+/** Page numbers, but not under an empty page: "49,901–12 of 12" says nothing. */
+function VotePages({
+  votes,
+  page,
+  hrefFor,
+}: {
+  votes: Pick<Votes, 'items' | 'total'>;
+  page: number;
+  hrefFor: (page: number) => string;
+}) {
+  if (votes.items.length === 0 || votes.total <= PAGE_SIZE) return null;
+  return (
+    <div className="mt-4">
+      <Pagination
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={votes.total}
+        hrefFor={hrefFor}
+        label="Vote pages"
+      />
+    </div>
+  );
+}
 
 /** One line in place of the nominees a senator votes on, often several times each, by the hundred. */
 function NomineeVotes({
@@ -336,7 +357,8 @@ function EmptyVotes({
     );
   return (
     <p className="mt-6 text-ink-2">
-      There are only {formatNumber(total)} votes here, so this page is empty.{' '}
+      {total === 1 ? 'There is only 1 vote' : `There are only ${formatNumber(total)} votes`} here,
+      so this page is empty.{' '}
       <Link href={first} className="link">
         Go to the first page
       </Link>

@@ -160,6 +160,10 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- Compare shows near spellings as a choice instead of adding someone who was not typed, says when a list
+  is cut short, and names a member who is already chosen. Explore and the framework builder keep the
+  spaces and quick edits you type. Member, race and framework pages no longer describe votes, charts,
+  winners or registrations that are not there.
 - `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
   January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the

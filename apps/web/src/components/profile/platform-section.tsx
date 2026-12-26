@@ -111,7 +111,7 @@ export async function PlatformSection({ slug, platform }: { slug: string; platfo
                           className="link"
                           href={`/people/${slug}?area=${p.policyArea.id}#votes`}
                         >
-                          All {votes.total} votes in {p.policyArea.name}
+                          Their votes in {p.policyArea.name}, by Congress
                         </Link>
                       </li>
                     ) : null}
