@@ -55,12 +55,11 @@ function askCensus(address: string, congress: number): Promise<Answer> {
   });
 }
 
-/** A whole file, so what was typed is never part of a request; null when it does not load. */
+/** A whole file, so what was typed is never part of a request; null when it does not load in time. */
 export const fetchText = (path: typeof ZIP_FILE | typeof NAMES_FILE): Promise<string | null> =>
-  fetch(path).then(
-    (res) => (res.ok ? res.text() : null),
-    () => null,
-  );
+  fetch(path, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+    .then((res) => (res.ok ? res.text() : null))
+    .catch(() => null);
 
 async function lookUp(typed: string, congress: number): Promise<Answer> {
   const question = readQuestion(typed);

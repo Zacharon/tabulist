@@ -58,10 +58,12 @@ export const votesSearch = defineCapability({
   output: VotesSearchOutput,
   async handler({ db }, { q, congress, limit, offset }) {
     const words = q === undefined ? [] : measureWords(q);
+    // "?" has no word to look for, which is not the same as asking for every measure.
+    if (q !== undefined && words.length === 0) return { items: [], total: 0, limit, offset };
     const found = (await measures(db)).filter((measure) => {
       if (congress !== undefined && measure.congress !== congress) return false;
       const text = words.length > 0 ? measureText(measure) : '';
-      return words.every((word) => text.includes(word));
+      return words.every((spellings) => spellings.some((word) => text.includes(word)));
     });
     return { items: found.slice(offset, offset + limit), total: found.length, limit, offset };
   },
