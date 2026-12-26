@@ -12,7 +12,7 @@ import { answerName } from './names';
 export type { Answer };
 
 const FRAME = '/address-lookup.html';
-export const ZIP_FILE = '/zip-districts.txt';
+export const ZIP_FILE = '/zip-districts-by-prefix.txt';
 const NAMES_FILE = '/member-names.txt';
 const TIMEOUT_MS = 15_000;
 

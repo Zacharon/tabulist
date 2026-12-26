@@ -365,7 +365,6 @@ export async function restoreBackup(options: {
     const report = await compareAgainst({
       url: options.targetUrl,
       record,
-      refreshIfEmpty: true,
       webBaseUrl: options.webBaseUrl,
     });
     report.timingsMs.restoreTotal = Math.round(performance.now() - started);
@@ -407,7 +406,7 @@ async function main() {
   });
   if (command === 'help' || !command) {
     process.stdout.write(
-      'backup cli: backup | restore --manifest <daily/key.manifest.json> --target-database <empty-db> [--execute] [--report <file>] | retention [--execute]\nConnections and encryption key are environment-only. Restore and retention default to preview.\n',
+      'backup cli: backup | restore --manifest <daily/key.manifest.json> --target-database <empty-db> [--execute] [--report <file>] [--web-base-url <url>] | retention [--execute --plan <reviewed-preview.json>]\nConnections and encryption key are environment-only. Restore and retention default to preview.\n',
     );
     return;
   }

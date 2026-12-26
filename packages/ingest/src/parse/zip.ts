@@ -1,4 +1,4 @@
-import { type Readable, Transform } from 'node:stream';
+import { pipeline, type Readable, Transform } from 'node:stream';
 import { finished } from 'node:stream/promises';
 import { openPromise } from 'yauzl';
 
@@ -25,8 +25,8 @@ function capped(source: Readable, label: string, maxBytes: number): Readable {
       callback(null, chunk);
     },
   });
-  source.on('error', (error) => counter.destroy(error));
-  return source.pipe(counter);
+  // Also closes the source when the reader stops early, or the zip file would stay open.
+  return pipeline(source, counter, () => {});
 }
 
 /**

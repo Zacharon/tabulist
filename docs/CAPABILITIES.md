@@ -183,9 +183,12 @@ The address box on Home takes a street address, a ZIP code or a state and opens
 `/district/<state>-<district>` or `/state/<code>`. The server has no part in it
 (DECISIONS A108):
 
-- **ZIP code or state**: looked up in the browser, in `public/zip-districts.txt` (Census
-  relationship file, written by `scripts/zip-districts.ts`). A ZIP in more than one district
-  lists each one and asks for the street address.
+- **ZIP code or state**: looked up in the browser, in
+  `public/zip-districts-by-prefix.txt` (Census relationship file, written by
+  `scripts/zip-districts.ts`), which the page downloads whole. Each line is a district and its
+  codes grouped by their first three digits: `546:01,03` is 54601 and 54603. A ZIP in more than
+  one district lists each one and asks for the street address. Rename the file if its format
+  changes, so a page that is already open says the list did not load instead of misreading it.
 - **Street address**: sent by the browser to the U.S. Census geocoder and nowhere else, from
   `public/address-lookup.html`, a sandboxed frame with its own content policy. The site never
   receives, stores or logs it, and it is never put in a page address. The line under the box

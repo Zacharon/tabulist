@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { dispatch, type IngestRunReceipt, type IngestScope } from '@civic-ledger/core';
 import type { DbHandle } from '@civic-ledger/db';
@@ -175,6 +175,38 @@ describe('staging cleanup', () => {
     const rt = await testRuntime(handle, { http: server.deps });
     const failed = await fetchRun(rt, 'congress-legislators');
     expect(failed).toMatchObject({ status: 'failed', snapshotLocator: null, check: null });
+    expect(await readdir(join(rt.rawRoot, 'congress-legislators', '.staging'))).toEqual([]);
+  });
+
+  /** Puts a file where the day's evidence directory belongs, so nothing can be kept there. */
+  async function blockEvidence(rawRoot: string) {
+    for (const wait of [0, 86_400_000]) {
+      const day = new Date(Date.now() + wait).toISOString().slice(0, 10);
+      const path = join(rawRoot, 'congress-legislators', day);
+      await rm(path, { recursive: true, force: true });
+      await mkdir(join(rawRoot, 'congress-legislators'), { recursive: true });
+      await writeFile(path, '');
+    }
+  }
+
+  it('a changed snapshot that cannot be kept fails the run and leaves no staged files', async () => {
+    const server = await legislatorsServer();
+    const rt = await testRuntime(handle, { http: server.deps });
+    await blockEvidence(rt.rawRoot);
+    const failed = await fetchRun(rt, 'congress-legislators');
+    expect(failed).toMatchObject({ status: 'failed', snapshotLocator: null });
+    expect(failed.error).toMatch(/EEXIST|ENOTDIR/);
+    expect(await readdir(join(rt.rawRoot, 'congress-legislators', '.staging'))).toEqual([]);
+  });
+
+  it('an unchanged check still returns its receipt when its copy cannot be kept', async () => {
+    const server = await legislatorsServer();
+    const rt = await testRuntime(handle, { http: server.deps });
+    const first = await fetchRun(rt, 'congress-legislators');
+    await blockEvidence(rt.rawRoot);
+    const second = await fetchRun(rt, 'congress-legislators');
+    expect(second).toMatchObject({ runId: first.runId, status: 'succeeded', deduplicated: true });
+    expect(second.check).not.toBeNull();
     expect(await readdir(join(rt.rawRoot, 'congress-legislators', '.staging'))).toEqual([]);
   });
 });
