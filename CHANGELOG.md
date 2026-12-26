@@ -170,6 +170,11 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- The latest votes on the home page name the question put, such as a motion to suspend the rules. A bill
+  that won a majority but lost such a motion was shown only as "Failed".
+- On the public site, a member's filtered or older votes could sit beside the wrong roll calls for up to an
+  hour after an update, when the browser held an old file and fetched a new one. Files read together are
+  now checked with the server each time, and files that do not match show an error, not votes.
 - `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
   January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the

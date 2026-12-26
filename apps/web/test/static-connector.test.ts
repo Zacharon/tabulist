@@ -9,8 +9,9 @@ import { writeConnectorData } from '../../../scripts/static/connector-data';
 import { agentCard } from '../static-copy/connector/a2a';
 import type { Operation } from '../static-copy/connector/catalog';
 import { connector } from '../static-copy/connector/index';
+import { answer } from '../static-copy/connector/lookup';
 import { savedDirectory } from '../static-copy/directory';
-import { record } from '../static-copy/shims/capabilities';
+import { read, record } from '../static-copy/shims/capabilities';
 import { plain, seededStack, toQuery } from './stack';
 
 const ORIGIN = 'https://tabulist.test';
@@ -383,19 +384,62 @@ describe('static copy: the directory from saved files', () => {
       ).toBeNull();
   });
 
-  it('asks whether the saved lists are current, so an old and a new file never mix', async () => {
+  it('asks whether files read together are current, so an old and a new one never mix', async () => {
     const asked = vi.fn(async (_url: string, _init?: RequestInit) => new Response('{}'));
     vi.stubGlobal('fetch', asked);
+    const paths = {
+      'local.json': 'no-cache',
+      'local/CA-Candidate.txt': 'no-cache',
+      'votes.txt': 'no-cache',
+      'votes-index.json': 'no-cache',
+      'people/a-member.json': 'no-cache',
+      'people-index.txt': 'default',
+      'policy-areas.json': 'default',
+    };
     try {
-      await Promise.all(['local.json', 'local/CA-Candidate.txt', 'votes.txt'].map(record));
+      await Promise.all(Object.keys(paths).map(record));
     } finally {
       vi.unstubAllGlobals();
     }
-    expect(asked.mock.calls.map(([url, init]) => [url, init?.cache])).toEqual([
-      ['/data/v1/local.json', 'no-cache'],
-      ['/data/v1/local/CA-Candidate.txt', 'no-cache'],
-      ['/data/v1/votes.txt', 'default'],
-    ]);
+    expect(asked.mock.calls.map(([url, init]) => [url, init?.cache])).toEqual(
+      Object.entries(paths).map(([path, cache]) => [`/data/v1/${path}`, cache]),
+    );
+  });
+
+  it('shows no votes rather than wrong ones when its files are from different days', async () => {
+    const slug = current[0] as string;
+    const input = { slug, limit: 5, offset: 0 };
+    const person = `people/${slug}.json`;
+    const file = JSON.parse((await load(person)) as string);
+    const lines = ((await load('votes.txt')) as string).split('\n');
+    // Each is the file as it was before the newest roll call, beside today's others.
+    const older = {
+      [person]: JSON.stringify({ ...file, positions: file.positions.slice(1) }),
+      'votes.txt': lines.slice(1).join('\n'),
+    };
+    expect(await answer(load, 'votes.list', input)).toHaveProperty('total');
+    for (const [name, text] of Object.entries(older)) {
+      const mixed = async (path: string) => (path === name ? text : load(path));
+      await expect(answer(mixed, 'votes.list', input), name).rejects.toThrow('different updates');
+    }
+  });
+
+  it('fetches the vote files again after they did not match', async () => {
+    let updating = true;
+    vi.stubGlobal('fetch', async (url: string) => {
+      const text = files.get(url.slice(1)) ?? '';
+      const old = updating && url.endsWith('/votes.txt');
+      return new Response(old ? text.slice(text.indexOf('\n') + 1) : text);
+    });
+    const votes = () => read('votes.list', { slug: current[0], limit: 5 });
+    try {
+      await votes().catch(() => {}); // Drops what the test of `record` above left behind.
+      await expect(votes()).rejects.toThrow('different updates');
+      updating = false;
+      expect((await votes()).items).toHaveLength(5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
