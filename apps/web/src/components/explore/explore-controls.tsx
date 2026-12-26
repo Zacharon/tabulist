@@ -73,15 +73,6 @@ export function ExploreControls({
   useEffect(() => {
     setQuery((typed) => (typed.trim() === urlQuery ? typed : urlQuery));
   }, [urlQuery]);
-  // A choice made while the scripts were still loading is drawn but was never applied.
-  // Declared after the mirror above so a name typed early wins over the URL's on mount.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: once, at hydration; later changes have handlers
-  useEffect(() => {
-    const patch = formRef.current ? changesBeforeHydration(formRef.current, state) : null;
-    if (!patch) return;
-    if (patch.q !== undefined) setQuery(patch.q ?? '');
-    void setState({ ...patch, page: null });
-  }, []);
 
   useLeaving(() => {
     clearTimeout(timer.current);
@@ -100,6 +91,27 @@ export function ExploreControls({
     clearTimeout(timer.current);
     timer.current = setTimeout(() => commitQuery(value), SEARCH_DELAY_MS);
   };
+
+  // A name begun before hydration may still be in progress. Use the ordinary typing
+  // delay so Back cannot land on a prefix that nobody submitted. A group of filters
+  // chosen before hydration still belongs in one URL update.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, at hydration; later changes have handlers
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    const patch = changesBeforeHydration(form, state);
+    if (!patch) return;
+    if (patch.q !== undefined) {
+      const field = form.elements.namedItem('q');
+      const typed = field instanceof HTMLInputElement ? field.value : (patch.q ?? '');
+      if (Object.keys(patch).length === 1) {
+        onQueryChange(typed);
+        return;
+      }
+      setQuery(typed);
+    }
+    void setState({ ...patch, page: null });
+  }, []);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
