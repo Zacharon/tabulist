@@ -4,7 +4,7 @@ import type { CongressFile } from '@civic-ledger/core';
 import { useEffect, useRef, useState } from 'react';
 import { billPath, easternDay, matchesVote, votePath, weekOf } from '@/lib/congress';
 import { formatDate, rollCallNumber, shortTitle } from '@/lib/format';
-import { VOTE_PARTS } from '@/lib/vote';
+import { speakerNote, VOTE_PARTS } from '@/lib/vote';
 import { POSITION_CODES } from '../../../../../packages/core/src/position-codes';
 import { Delegation } from './delegation';
 import { Details } from './details';
@@ -247,6 +247,7 @@ function Entry({ vote: v, selected }: { vote: Vote; selected: Member[] }) {
   const { rollcall: r, bill, sourceTally } = v;
   const what = v.description || bill?.title || r.question;
   const relevant = selected.filter((m) => m.chamber === r.chamber);
+  const note = speakerNote(r, sourceTally);
   return (
     <li className="border-b border-rule py-5 grid gap-3 md:grid-cols-[2fr_1fr]">
       <div>
@@ -264,6 +265,7 @@ function Entry({ vote: v, selected }: { vote: Vote; selected: Member[] }) {
             {sourceTally.yea} yea, {sourceTally.nay} nay
           </span>
         </p>
+        {note && <p className="text-sm text-ink-2">{note}</p>}
         {bill && (
           <a href={billPath(bill)} className="link inline-flex items-center min-h-11">
             View {bill.billType.toUpperCase()} {bill.number}
