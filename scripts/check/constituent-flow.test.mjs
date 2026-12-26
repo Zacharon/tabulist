@@ -40,8 +40,8 @@ test('local snapshot: find, save, inspect a bill and a vote, compare, forget and
     if (url.origin !== 'https://tabulist.test') return route.abort();
     if (path === '/data/v1/congress.json')
       return route.fulfill({ body, contentType: 'application/json' });
-    if (path === '/zip-districts.txt')
-      return route.fulfill({ path: 'apps/web/public/zip-districts.txt' });
+    if (path === '/zip-districts-by-prefix.txt')
+      return route.fulfill({ path: 'apps/web/public/zip-districts-by-prefix.txt' });
     if (/^\/_static\/(chunks\/)?[a-z0-9_-]+\.js$/i.test(path))
       return route.fulfill({
         path: join(dir, path.slice(9)),

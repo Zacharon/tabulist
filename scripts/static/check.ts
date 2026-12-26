@@ -64,7 +64,7 @@ const checks: Check[] = [
       ),
   },
   {
-    path: '/zip-districts.txt',
+    path: '/zip-districts-by-prefix.txt',
     what: 'is the ZIP code file',
     ok: (res, body) => res.ok && body.length > 100_000 && !body.includes('<html'),
   },

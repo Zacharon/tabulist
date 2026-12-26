@@ -14,6 +14,8 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
   `people.search` for the API and MCP.
 - The address box takes a member's name and opens their page.
+- Fixed: an address that starts with a flat, a post office box or a letter, typed in the search box,
+  no longer ends up in the page address. "Not an address? Search for it" is there for the rest.
 - Every vote says what it was on where the source does: a nominee and the post, or what a Senate
   amendment would do. Each links to the House or Senate's own page for it.
 - A senator's votes on nominees are one line with the count and the latest, and a link to them all.
@@ -158,8 +160,16 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
+  January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the
   collector now picks the requested year first.
+- Ingest: a zip or file that breaks part-way through reading ends the run with a `failed` receipt that
+  names the cause. The process used to exit and leave the run marked `running`.
+- Ingest: when the raw copy of a download cannot be filed away, the staged files are removed, and an
+  unchanged check still returns its receipt instead of `ingest_run N disappeared`.
+- The operations monitor judges the database archive and the raw-snapshot archive separately, so a
+  bad one no longer reports the other as missing.
 - The restore preflight connection (the check that the target is empty) now has a 60 s
   statement timeout, a 30 s lock timeout and a 90 s client-side cap, so a hung target fails
   the restore instead of stalling it (readiness VC-011). The server limits are set on the
@@ -231,6 +241,9 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - Docs: OPERATIONS no longer says an app rollback "never changes a contract that
   clients saw": stable `/api/v1` paths are design intent; previous-app and previous-client
   compatibility is unverified (VC-055).
+- A candidate in a state with one House seat is listed once when no seat is on file yet. Short amounts
+  read $1M and $1B, never $1000K or $1000M, and "II", "III" and "IV" after a candidate's name keep
+  their capitals.
 
 ### Security
 

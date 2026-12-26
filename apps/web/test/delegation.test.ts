@@ -37,7 +37,10 @@ const members = [
   member('dc-house', 'DC', 0),
 ];
 const slugs = (list: Member[]) => list.map((m) => m.slug);
-const zipFile = readFileSync(new URL('../public/zip-districts.txt', import.meta.url), 'utf8');
+const zipFile = readFileSync(
+  new URL('../public/zip-districts-by-prefix.txt', import.meta.url),
+  'utf8',
+);
 
 describe('a place’s delegation', () => {
   it('is both senators, then the House member, including at-large seats', () => {

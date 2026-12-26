@@ -29,7 +29,7 @@ export type ZipAnswer =
 export const readZip = (typed: string): string | null =>
   /^(\d{5})(?:-\d{4})?$/.exec(typed.trim())?.[1] ?? null;
 
-/** `file` is `/zip-districts.txt`, or null when it did not load. */
+/** `file` is `/zip-districts-by-prefix.txt`, or null when it did not load. */
 export function placeOfZip(file: string | null, zip: string, congress: number): ZipAnswer {
   if (file === null)
     return {

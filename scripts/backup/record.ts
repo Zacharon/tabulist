@@ -1,31 +1,25 @@
 /**
  * Backup-time record and restore comparison (docs/OPERATIONS.md "Backup and restore",
- * steps 0 and 4; DECISIONS A66).
+ * steps 0 and 4; DECISIONS A66). `scripts/backup/cli.ts` runs both halves.
  *
- *   BACKUP_DATABASE_URL: pnpm exec tsx scripts/backup/record.ts record --out record.json [--dump <file> [--pg-dump <path>]]
- *   RESTORE_DATABASE_URL: pnpm exec tsx scripts/backup/record.ts compare --record record.json --out drill.json
- *                                                  [--web-base-url http://host:port]
- *
- * `record` opens one REPEATABLE READ READ ONLY transaction on a single pooled connection,
- * exports its snapshot and, when `--dump` is given, runs `pg_dump --snapshot` on it, so the
+ * `takeRecord` opens one REPEATABLE READ READ ONLY transaction on a single pooled connection,
+ * exports its snapshot and, given a `dumpFile`, runs `pg_dump --snapshot` on it, so the
  * record and the dump describe the same instant. Everything else the record holds (row counts
  * and checksums per public table, view checksums with and without the regenerated columns, the
  * latest `ingest_run` row per source, `sources.status` and a sample of public capability
  * answers through the same `dispatch` the API and MCP adapters use) is read inside that
  * transaction.
  *
- * `compare` takes the same record on the restore target and applies the comparison policy:
+ * `compareAgainst` takes the same record on the restore target and applies the comparison policy:
  * only `readModelRefreshedAt` / `refreshedAt` (and `person_card.refreshed_at`) are excluded;
  * when the record date and the drill date differ, the date-dependent fields (`isCurrent`,
  * `tenureYears`, `person_card.tenure_years`) are excluded too and each exclusion is listed.
  * Materialized views that came back unpopulated are refreshed (the only permitted refresh)
- * before comparing. Exit code 1 on any mismatch. Nothing here is a test fixture: it reads the
- * database it is pointed at.
+ * before comparing. Nothing here is a test fixture: it reads the database it is pointed at.
  */
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
-import { parseArgs } from 'node:util';
+import { stat } from 'node:fs/promises';
 import {
   type CapabilityContext,
   type CapabilityName,
@@ -34,7 +28,7 @@ import {
   dispatchByName,
 } from '@civic-ledger/core';
 import { sql } from 'drizzle-orm';
-import { pgEnvironment, runTool, safeError } from './safety';
+import { pgEnvironment, runTool } from './safety';
 
 export const RECORD_VERSION = 2;
 
@@ -299,21 +293,18 @@ export interface RecordOptions {
   url: string;
   dumpFile?: string;
   pgDump?: string;
-  log?: (line: string) => void;
 }
 
 export async function takeRecord({
   url,
   dumpFile,
   pgDump = 'pg_dump',
-  log = () => {},
 }: RecordOptions): Promise<BackupRecord> {
   const timings: Record<string, number> = {};
   const timed = async <T>(label: string, work: () => Promise<T>): Promise<T> => {
     const started = performance.now();
     const value = await work();
     timings[label] = Math.round(performance.now() - started);
-    log(`${label}: ${timings[label]} ms`);
     return value;
   };
   const handle = openHandle(url);
@@ -376,10 +367,7 @@ export async function takeRecord({
 export interface CompareOptions {
   url: string;
   record: BackupRecord;
-  refreshIfEmpty?: boolean;
   webBaseUrl?: string;
-  fetchImpl?: typeof fetch;
-  log?: (line: string) => void;
 }
 
 /**
@@ -458,52 +446,46 @@ export function compareRecords(
 export async function compareAgainst({
   url,
   record,
-  refreshIfEmpty = true,
   webBaseUrl,
-  fetchImpl = fetch,
-  log = () => {},
 }: CompareOptions): Promise<CompareResult> {
   const timings: Record<string, number> = {};
   const started = performance.now();
   const refreshed: string[] = [];
-  if (refreshIfEmpty) {
-    const handle = openHandle(url);
-    try {
-      const views = await rows<{ matviewname: string; ispopulated: boolean }>(
+  const handle = openHandle(url);
+  try {
+    const views = await rows<{ matviewname: string; ispopulated: boolean }>(
+      handle,
+      sql`select matviewname, ispopulated from pg_matviews where schemaname='public'`,
+    );
+    const empty: string[] = [];
+    for (const view of views) {
+      if (!view.ispopulated) {
+        empty.push(view.matviewname);
+        continue;
+      }
+      const [count] = await rows<{ count: number }>(
         handle,
-        sql`select matviewname, ispopulated from pg_matviews where schemaname='public'`,
+        sql`select count(*)::int as count from ${sql.identifier(view.matviewname)}`,
       );
-      const empty: string[] = [];
-      for (const view of views) {
-        if (!view.ispopulated) {
-          empty.push(view.matviewname);
-          continue;
-        }
-        const [count] = await rows<{ count: number }>(
-          handle,
-          sql`select count(*)::int as count from ${sql.identifier(view.matviewname)}`,
-        );
-        if (count?.count === 0 && (record.views[view.matviewname]?.count ?? 0) > 0)
-          empty.push(view.matviewname);
-      }
-      if (empty.length > 0) {
-        log(`refreshing unpopulated views: ${empty.join(', ')}`);
-        for (const name of ['person_card', 'person_card_scorecard']) {
-          const populated = views.find((view) => view.matviewname === name)?.ispopulated;
-          if (populated)
-            await handle.db.execute(
-              sql`refresh materialized view concurrently ${sql.identifier(name)}`,
-            );
-          else await handle.db.execute(sql`refresh materialized view ${sql.identifier(name)}`);
-        }
-        refreshed.push(...empty);
-      }
-    } finally {
-      await handle.close();
+      if (count?.count === 0 && (record.views[view.matviewname]?.count ?? 0) > 0)
+        empty.push(view.matviewname);
     }
-    timings.refresh_check = Math.round(performance.now() - started);
+    if (empty.length > 0) {
+      for (const name of ['person_card', 'person_card_scorecard']) {
+        const populated = views.find((view) => view.matviewname === name)?.ispopulated;
+        if (populated)
+          await handle.db.execute(
+            sql`refresh materialized view concurrently ${sql.identifier(name)}`,
+          );
+        else await handle.db.execute(sql`refresh materialized view ${sql.identifier(name)}`);
+      }
+      refreshed.push(...empty);
+    }
+  } finally {
+    await handle.close();
   }
-  const replay = await takeRecordWithInputs(url, record, log);
+  timings.refresh_check = Math.round(performance.now() - started);
+  const replay = await takeRecordWithInputs(url, record);
   timings.record_on_target = replay.timingsMs.total ?? 0;
   const result: CompareResult = {
     ...compareRecords(record, replay.record, refreshed),
@@ -524,7 +506,7 @@ export async function compareAgainst({
     const baseUrl = endpoint.origin;
     const webStarted = performance.now();
     const get = async (path: string) => {
-      const response = await fetchImpl(`${baseUrl}${path}`, {
+      const response = await fetch(`${baseUrl}${path}`, {
         headers: { accept: 'application/json' },
         signal: AbortSignal.timeout(10_000),
       });
@@ -572,7 +554,6 @@ export async function compareAgainst({
 async function takeRecordWithInputs(
   url: string,
   recorded: BackupRecord,
-  log: (line: string) => void,
 ): Promise<{ record: BackupRecord; timingsMs: Record<string, number> }> {
   const started = performance.now();
   const handle = openHandle(url);
@@ -607,7 +588,6 @@ async function takeRecordWithInputs(
     };
     await handle.db.execute(sql`commit`);
     const total = Math.round(performance.now() - started);
-    log(`record on target: ${total} ms`);
     return { record, timingsMs: { total } };
   } finally {
     await handle.close();
@@ -635,71 +615,4 @@ export function formatReport(result: CompareResult): string {
   }
   lines.push(`timings ms: ${JSON.stringify(result.timingsMs)}`);
   return lines.join('\n');
-}
-
-async function main(argv: string[]): Promise<number> {
-  const [mode, ...rest] = argv;
-  const { values } = parseArgs({
-    args: rest,
-    options: {
-      out: { type: 'string' },
-      dump: { type: 'string' },
-      'pg-dump': { type: 'string' },
-      record: { type: 'string' },
-      'web-base-url': { type: 'string' },
-    },
-  });
-  const url =
-    mode === 'compare' ? process.env.RESTORE_DATABASE_URL : process.env.BACKUP_DATABASE_URL;
-  if (!url)
-    throw new Error('BACKUP_DATABASE_URL (record) or RESTORE_DATABASE_URL (compare) is required');
-  const log = (line: string) => process.stderr.write(`[record] ${line}\n`);
-  if (mode === 'record') {
-    if (!values.out) throw new Error('--out <record.json> is required');
-    const started = performance.now();
-    const record = await takeRecord({
-      url,
-      dumpFile: values.dump,
-      pgDump: values['pg-dump'] ?? process.env.PG_DUMP ?? 'pg_dump',
-      log,
-    });
-    record.timingsMs.total = Math.round(performance.now() - started);
-    await writeFile(values.out, `${JSON.stringify(record, null, 2)}\n`);
-    log(
-      `record written: ${values.out} (${Object.keys(record.tables).length} tables, ${record.capabilities.length} capability answers, date ${record.recordDate}, total ${record.timingsMs.total} ms)`,
-    );
-    return 0;
-  }
-  if (mode === 'compare') {
-    if (!values.record) throw new Error('--record <record.json> is required');
-    const record = JSON.parse(await readFile(values.record, 'utf8')) as BackupRecord;
-    if (record.version !== RECORD_VERSION) {
-      throw new Error(`record version ${record.version} is not ${RECORD_VERSION}`);
-    }
-    const result = await compareAgainst({
-      url,
-      record,
-      refreshIfEmpty: false,
-      webBaseUrl: values['web-base-url'],
-      log,
-    });
-    if (values.out) await writeFile(values.out, `${JSON.stringify(result, null, 2)}\n`);
-    process.stdout.write(`${formatReport(result)}\n`);
-    return result.passed ? 0 : 1;
-  }
-  process.stderr.write(
-    'usage: record.ts record --out record.json [--dump <file> [--pg-dump <path>]] (BACKUP_DATABASE_URL)\n' +
-      '       record.ts compare --record record.json [--out drill.json] [--web-base-url <url>] (RESTORE_DATABASE_URL; read-only comparison)\n',
-  );
-  return 2;
-}
-
-if (process.argv[1] && /record\.ts$/.test(process.argv[1].replace(/\\/g, '/'))) {
-  main(process.argv.slice(2)).then(
-    (code) => process.exit(code),
-    (error) => {
-      process.stderr.write(`[record] ${safeError(error)}\n`);
-      process.exit(1);
-    },
-  );
 }

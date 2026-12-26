@@ -11,6 +11,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -324,7 +325,9 @@ cpSync(join(webDir, '.next', 'static'), join(dist, '_next', 'static'), {
   recursive: true,
   filter: (path) => statSync(path).isDirectory() || !/\.(js|map)$/.test(path),
 });
-cpSync(join(webDir, 'public'), dist, { recursive: true });
+// On Windows cpSync treats a junction at the destination itself as a non-directory.
+// Resolve only this copy target after rendering, never the path used for cleanup.
+cpSync(join(webDir, 'public'), realpathSync(dist), { recursive: true });
 await bundleClient(join(dist, '_static'));
 for (const name of ['pending.js', 'profile.js'])
   cpSync(join(webDir, 'static-copy', name), join(dist, '_static', name));

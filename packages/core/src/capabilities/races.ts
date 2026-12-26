@@ -617,10 +617,7 @@ async function loadUnplaced(
           (r) =>
             OFFICE_CHAMBER[r.office as 'H' | 'S'] === g.chamber &&
             r.state === g.state &&
-            (g.chamber === 'senate' ||
-              (SINGLE_SEAT_STATES.has(g.state)
-                ? true
-                : (r.district ?? null) === g.districtAsFiled)),
+            (g.chamber === 'senate' || (r.district ?? null) === g.districtAsFiled),
         )
         .map((r) => ({
           fecCandidateId: r.fecCandidateId,

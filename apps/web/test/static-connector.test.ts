@@ -1,5 +1,6 @@
+import { isDeepStrictEqual } from 'node:util';
 import { type CapabilityName, dispatch, readCongressFile } from '@civic-ledger/core';
-import { rollcall } from '@civic-ledger/db';
+import { billPolicyArea, policyArea, rollcall, rollcallBill } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { and, eq } from 'drizzle-orm';
@@ -37,6 +38,21 @@ beforeAll(async () => {
     .update(rollcall)
     .set({ question: 'On the Nomination', description: 'Ann Example, of Ohio, to be Judge' })
     .where(and(eq(rollcall.chamber, 'senate'), eq(rollcall.number, nominee.number)));
+  // The seed links one bill to each roll call and has votes in every area. Add the other cases.
+  const [link] = await ctx.db
+    .select()
+    .from(rollcallBill)
+    .innerJoin(billPolicyArea, eq(billPolicyArea.billId, rollcallBill.billId))
+    .limit(1);
+  if (!link) throw new Error('The seed has a vote on a bill with a policy area');
+  const inAreas = await ctx.db.select().from(billPolicyArea);
+  const other = inAreas.find((b) => b.policyAreaId !== link.bill_policy_area.policyAreaId);
+  if (!other) throw new Error('The seed has bills in two policy areas');
+  const { id: _id, ...linked } = link.rollcall_bill;
+  await ctx.db
+    .insert(rollcallBill)
+    .values({ ...linked, billId: other.billId, isFinalPassage: false, sourceKey: 'second-bill' });
+  await ctx.db.insert(policyArea).values({ id: 'no-votes', name: 'No votes' });
   const page = await dispatch(
     'explore.table',
     { filters: { scope: 'all' }, sort: [{ column: 'sortName' }], limit: 100 },
@@ -137,6 +153,27 @@ describe('static connector: the API answers like the database', () => {
     for (const slug of current)
       recorded += (await same('votes.list', { slug, limit: 100 })).items.length;
     expect(recorded).toBeGreaterThan(0);
+  });
+
+  it('for a vote on bills in two topics, and a topic with no votes', async () => {
+    const { ctx } = stack();
+    const { rollcalls, areas, nominations } = JSON.parse(
+      files.get('data/v1/votes-index.json') ?? '',
+    );
+    const all = (await dispatch('votes.list', { limit: 100 }, ctx)).items;
+    expect(rollcalls).toHaveLength(all.length);
+    const lines = async (input: { policyArea?: string; nominations?: 'only' }) => {
+      const { items } = await dispatch('votes.list', { ...input, limit: 100 }, ctx);
+      return items.map((i) => all.findIndex((a) => isDeepStrictEqual(a.rollcall, i.rollcall)));
+    };
+    const policy = await dispatch('policy.areas', {}, ctx);
+    expect(Object.keys(areas)).toEqual(policy.items.map((a) => a.id));
+    for (const { id } of policy.items)
+      expect(areas[id], id).toEqual(await lines({ policyArea: id }));
+    expect(nominations).toEqual(await lines({ nominations: 'only' }));
+    expect(areas['no-votes']).toEqual([]);
+    const listed = Object.values<number[]>(areas).flat();
+    expect(listed.length - new Set(listed).size, 'listed in two topics').toBe(1);
   });
 
   it('for votes on nominees, apart from the rest', async () => {
