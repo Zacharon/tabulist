@@ -23,9 +23,16 @@ const program = new Command('ingest:report')
       ? ({ kind: 'pglite', dataDir: resolve(opts.db) } as const)
       : dbConfigFromEnv(process.env, { readOnly: true });
     // Same read-only attestation as web and MCP (DECISIONS A61): a writable login is refused
-    // in production unless DB_ALLOW_OWNER_CREDENTIALS=1; PGlite is skipped.
+    // in production unless DB_ALLOW_OWNER_CREDENTIALS=1; PGlite is skipped. Production also
+    // stops when the check could not run.
     const attestation = await attestReadOnlyCredentials(config, process.env);
     if (attestation.action === 'refuse') throw new Error(attestation.message);
+    if (attestation.action === 'unverified' && process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'database is not ready: the read-only credentials could not be verified' +
+          (attestation.code ? ` (${attestation.code})` : ''),
+      );
+    }
     if (attestation.action === 'warn') {
       console.error(
         JSON.stringify({

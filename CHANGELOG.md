@@ -170,6 +170,13 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- The startup check of the read-only database login also refuses one that can write to a single
+  column, or switch to a role that can write. It used to report such a login as verified.
+  `pnpm ingest:report` now stops in production when the check cannot run, as the MCP server does.
+- The API answers `400` instead of ignoring the sort when a list parameter has a name where its
+  position belongs (`sort.column=state` for `sort.0.column=state`), and on the public site when
+  Explore is sorted by a scorecard that is not on file. The A2A agent asks for a name when a
+  message is blank instead of listing ten members, and reads every text part of a message.
 - `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
   January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the

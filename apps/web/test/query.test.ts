@@ -82,6 +82,9 @@ describe('coerceQuery', () => {
     ['input=%7Bnope', '"input" must be valid JSON'],
     ['__proto__.polluted=1', 'Invalid parameter name "__proto__.polluted"'],
     ['sort.100000.column=state', 'Array index must be at most 1000'],
+    ['sort.column=state', 'Use a position number'],
+    ['sort[column]=state&sort[direction]=desc', 'Use a position number'],
+    ['sort.0.column=state&sort.first.column=party', 'Use a position number'],
     ['sort=state', 'Use indexed keys'],
     ['=x', 'Invalid parameter name'],
   ])('rejects %s', (query, message) => {
