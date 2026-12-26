@@ -25,9 +25,11 @@ it('recognizes a full bill citation without matching prefixes or unrelated title
     url: '',
   };
   const vote = { bill, rollcall: { question: 'On passage' }, description: null, policyArea: null };
-  for (const term of ['HR 6504', 'H.R. 6504', 'hr-6504', 'hr6504'])
+  const itself = ['HR 6504', 'H.R. 6504', 'hr-6504', 'hr6504', 'H. R. 6504 measure'];
+  // The title mentions H.R. 1, which only helps someone who also names this bill.
+  for (const term of [...itself, 'HR 6504 measure about H.R. 1'])
     expect(matchesVote(vote, term), term).toBe(true);
-  for (const term of ['HR 1', 'HR 65', 's. 6504'])
+  for (const term of ['HR 1', 'HR 65', 's. 6504', 'HR 1 measure'])
     expect(matchesVote(vote, term), term).toBe(false);
 });
 

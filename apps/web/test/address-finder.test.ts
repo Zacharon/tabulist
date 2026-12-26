@@ -10,6 +10,7 @@ import {
   districtsOfZip,
   readQuestion,
 } from '../src/lib/finder/lookup';
+import { fetchText, ZIP_FILE } from '../src/lib/finder/mount';
 import { answerName, namesFile } from '../src/lib/finder/names';
 import { districtId, parsePlace, placeHref } from '../src/lib/finder/places';
 import { searchPlaces } from '../src/lib/finder/search-places';
@@ -42,6 +43,75 @@ describe('what was typed', () => {
     for (const text of ['', '1234', 'PO Box 12, Madison, WI', 'P.O. Box 9'])
       expect(readQuestion(text).kind).toBe('help');
   });
+});
+
+describe('a bill in the search box', () => {
+  it.each([
+    '21st Century ROAD to Housing Act',
+    '250th Anniversary',
+    '9/11 victims',
+    '7(a) Loan Agent Oversight Act',
+    '2026 appropriations',
+    '2026 National Defense Authorization Act',
+    '2026 highway funding',
+  ])('is not taken for an address or a ZIP code: %s', (typed) => {
+    expect(readQuestion(typed)).toEqual({ kind: 'name', name: typed });
+  });
+
+  it.each([
+    '21st Floor, 12 Main St',
+    '21st Floor Apt B',
+    '21st Street NW',
+    '5th Avenue New York',
+    '42nd Street New York',
+    '3rd St Austin TX',
+    '2026 Ave B',
+    '2026 Maple Path',
+    '2026 Rural Route',
+    '5th Avenue 350',
+    '21st St Madison 53703',
+    '1600 Maple',
+    '2026 Oak Ave',
+    '2026 N Oak',
+    '2026 Broadway',
+    '2026 Old Mill Rd Madison',
+    '2026 Maple, Madison',
+    '2026 Maple Madison WI',
+    '2026 Maple Charleston West Virginia',
+    '2026 Maple Apt B',
+    '2026 Maple 53703',
+  ])('stays off the page address when it could be a home: %s', (typed) => {
+    expect(readQuestion(typed).kind).toBe('address');
+  });
+
+  it.each(['2026 P.O. Box', '2nd Post Office Box'])('knows a post office box: %s', (typed) => {
+    expect(readQuestion(typed)).toMatchObject({ kind: 'help', home: true });
+  });
+});
+
+it('gives up on a list whose download breaks off', async () => {
+  const text = () => Promise.reject(new TypeError('terminated'));
+  vi.stubGlobal('fetch', async () => ({ ok: true, text }));
+  await expect(fetchText(ZIP_FILE)).resolves.toBeNull();
+  vi.unstubAllGlobals();
+});
+
+it('gives up on a list that does not arrive in 15 seconds', async () => {
+  const clock = new AbortController();
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+  vi.stubGlobal(
+    'fetch',
+    (_: string, { signal }: RequestInit) =>
+      new Promise((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason));
+      }),
+  );
+  const list = fetchText(ZIP_FILE);
+  expect(timeout).toHaveBeenCalledWith(15_000);
+  clock.abort();
+  await expect(list).resolves.toBeNull();
+  timeout.mockRestore();
+  vi.unstubAllGlobals();
 });
 
 describe('a name in the address box', () => {
@@ -404,7 +474,9 @@ describe('the address stays private', () => {
       .join('\n');
     expect(code).not.toMatch(/localStorage|sessionStorage|document\.cookie|console\.|sendBeacon/);
     // Whole files only, each named by a constant, so nothing typed can be part of a request.
-    expect(code.match(/\bfetch\([^)]*\)/g)).toEqual(['fetch(path)']);
+    expect(code.match(/\bfetch\([^)]*\)/g)).toEqual([
+      'fetch(path, { signal: AbortSignal.timeout(TIMEOUT_MS)',
+    ]);
     expect(code.match(/fetchText\([^)]*\)/g)?.toSorted()).toEqual([
       'fetchText(NAMES_FILE)',
       'fetchText(ZIP_FILE)',
