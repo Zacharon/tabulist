@@ -1,20 +1,37 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { PaymentCoveragePanel } from '@/components/payments/coverage-panel';
+import { PaymentFilterBar } from '@/components/payments/filter-bar';
+import { PaymentList } from '@/components/payments/payment-list';
 import { DEMO_BUILD, STATIC_BUILD } from '@/lib/demo';
-import { parseNonNegativeInt, safeHref } from '@/lib/format';
+import {
+  buildPaymentsHref,
+  computePageScale,
+  formatCentsExact,
+  parsePaymentsSearchParams,
+} from '@/lib/payments';
 import { readOrInvalid } from '@/server/capabilities';
+
 export const metadata = { title: 'Campaign payments' };
-// Federal contributions are queried from the database, which a static copy does not have.
-const SOURCES = [
-  ...(STATIC_BUILD ? [] : [['FEC', 'Federal contributions'] as const]),
-  ['CO', 'Colorado'],
-  ['HI', 'Hawaii'],
-  ['NY', 'New York'],
-  ['WA', 'Washington'],
-] as const;
-/** What the page opens on. In the static copy, a state whose records name the recipients. */
-const DEFAULT_SOURCE = STATIC_BUILD ? 'WA' : 'FEC';
-const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function resultsCountText(
+  itemsLength: number,
+  offset: number,
+  total: number | null,
+  next: number | null,
+): string {
+  if (itemsLength === 0 && offset > 0) return 'No entries on this page';
+  if (itemsLength === 0) return total === null ? 'Count unavailable' : '0 matching entries';
+  const start = offset + 1;
+  const end = offset + itemsLength;
+  if (total !== null) {
+    return `${start.toLocaleString('en-US')}–${end.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${total === 1 ? 'entry' : 'entries'}`;
+  }
+  return next !== null
+    ? `${start.toLocaleString('en-US')}–${end.toLocaleString('en-US')} entries (more available)`
+    : `${start.toLocaleString('en-US')}–${end.toLocaleString('en-US')} entries`;
+}
+
 export default async function Payments({
   searchParams,
 }: {
@@ -22,197 +39,215 @@ export default async function Payments({
 }) {
   if (DEMO_BUILD) notFound();
   const params = await searchParams;
-  const query = new URLSearchParams();
-  for (const key of ['source', 'month', 'q']) {
-    const value = params[key];
-    if (typeof value === 'string' && value.trim()) query.set(key, value.trim());
-  }
-  const offset = parseNonNegativeInt(params.offset) ?? 0;
-  // An old link to the federal list opens on the default instead of on nothing.
-  if (!query.has('source') || (STATIC_BUILD && query.get('source') === 'FEC'))
-    query.set('source', DEFAULT_SOURCE);
-  const source = query.get('source');
-  const result = await readOrInvalid('payments.list', { ...Object.fromEntries(query), offset });
-  if (!result.ok)
+  if (STATIC_BUILD && params.source === 'FEC')
     return (
-      <p className="page-frame py-8">
-        Invalid filters.{' '}
-        <Link className="link" href="/payments">
-          Reset search
-        </Link>
-      </p>
+      <section className="page-frame py-8">
+        <h1 className="page-title">Federal contributions</h1>
+        <p className="mt-4">
+          Individual federal filings are unavailable in this copy.{' '}
+          <a href="https://www.fec.gov/data/receipts/" className="link">
+            Search at the FEC
+          </a>{' '}
+          or{' '}
+          <a className="link" href="/explore">
+            open a member’s campaign summary
+          </a>
+          .
+        </p>
+        <a className="link inline-block mt-6" href="/payments">
+          Browse state payments
+        </a>
+      </section>
     );
-  const { items, next } = result.data;
-  const page = (n: number) => `/payments?${new URLSearchParams([...query, ['offset', String(n)]])}`;
+  const { state, capabilityInput, validationError, hasAdvancedFilters } = parsePaymentsSearchParams(
+    params,
+    STATIC_BUILD,
+  );
+
+  if (validationError) {
+    return (
+      <section className="page-frame records-page py-8">
+        <Link className="link text-sm" href="/">
+          Tabulist home
+        </Link>
+        <h1 className="page-title mt-4">Campaign payments</h1>
+        <p role="alert" className="record-note mt-6 text-sm">
+          <strong>Invalid filter:</strong> {validationError}{' '}
+          <Link className="link" href="/payments">
+            Reset filters
+          </Link>
+        </p>
+      </section>
+    );
+  }
+
+  const result = await readOrInvalid('payments.list', capabilityInput);
+  if (!result.ok) {
+    return (
+      <section className="page-frame records-page py-8">
+        <Link className="link text-sm" href="/">
+          Tabulist home
+        </Link>
+        <h1 className="page-title mt-4">Campaign payments</h1>
+        <p role="alert" className="record-note mt-6 text-sm">
+          Invalid filters.{' '}
+          <Link className="link" href="/payments">
+            Reset search
+          </Link>
+        </p>
+      </section>
+    );
+  }
+
+  const { items, next, total, scannedPeriods, coverage } = result.data;
+  const pageMaxPositive = computePageScale(items, state.sort);
+  const partialScanNote =
+    total === null && next !== null && scannedPeriods.length === 1 && !state.month
+      ? `Showing ${scannedPeriods[0]} matches first; older months load as you page or narrow.`
+      : null;
+
   return (
-    <section className="page-frame records-page py-8">
-      <Link className="link" href="/">
-        Tabulist home
-      </Link>
-      <h1 className="page-title mt-4">Campaign payments</h1>
-      <p className="mt-3 max-w-3xl text-lg">
-        Follow a reported payment from the filer to the recipient. A campaign contribution is not
-        personal income or evidence of a favor.
-      </p>
-      <form
-        key={query.toString()}
-        action="/payments"
-        className="grid gap-3 p-4 mt-6 bg-accent-wash md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-end"
-      >
-        <label>
-          Records
-          <select
-            name="source"
-            defaultValue={source ?? undefined}
-            className="field block w-full h-11 bg-surface"
-          >
-            {SOURCES.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Filer, recipient or ID
-          <input
-            className="field block w-full h-11 bg-surface"
-            name="q"
-            type="search"
-            maxLength={100}
-            defaultValue={query.get('q') ?? ''}
-          />
-        </label>
-        <label>
-          Period
-          <select
-            className="field block w-full h-11 bg-surface"
-            name="month"
-            defaultValue={query.get('month') ?? ''}
-          >
-            <option value="">All available</option>
-            <option value="2026-11">November 2026</option>
-            <option value="2026-10">October 2026</option>
-          </select>
-        </label>
-        <button type="submit" className="btn btn-primary h-11">
-          Search
-        </button>
-      </form>
-      <p className="text-sm text-ink-2 py-4 border-b-2 border-ink">
-        {source === 'FEC'
-          ? '2026 cycle · Committee contributions to candidates, including in-kind entries. Negative amounts can be adjustments. The FEC submission ID identifies each record.'
-          : source === 'CO'
-            ? 'October and November 2026 · Colorado TRACER 2026 archive. Search by filer, category or record ID. Amended entries remain visible alongside corrections. Recipient names are omitted.'
-            : 'October and November 2026 · State campaign expenditures, including adjustments and grouped expenses. New York covers payments with a named entity. These are filing entries, not reconciled totals.'}{' '}
-        <Link className="link" href="/payments">
+    <section className="page-frame records-page py-6 sm:py-8">
+      <div className="grid gap-5 lg:grid-cols-[3fr_2fr] lg:items-end">
+        <div>
+          <Link className="link text-sm" href="/">
+            Tabulist home
+          </Link>
+          <h1 className="page-title mt-4">Campaign payments</h1>
+          <p className="mt-3 max-w-3xl text-lg text-ink-2">
+            Follow a filing from the campaign to the recipient. A payment alone cannot tell you why
+            someone voted a certain way.
+          </p>
+        </div>
+        <aside className="border-l-2 pl-5 text-sm leading-relaxed text-ink-2">
+          <strong className="text-ink">
+            {coverage.publisher}
+            {coverage.retrieved ? ` · ${coverage.retrieved}` : ''}
+          </strong>
+          <p className="mt-1">{coverage.caveat}</p>
+        </aside>
+      </div>
+
+      <PaymentFilterBar
+        state={state}
+        staticBuild={STATIC_BUILD}
+        hasAdvancedFilters={hasAdvancedFilters}
+      />
+
+      <nav aria-label="Municipal campaign filings" className="mt-6 border-y border-rule py-4">
+        <h2 className="subsection-title">City campaign filings</h2>
+        <p className="text-sm text-ink-2">
+          Look up a filer and open the city’s source. These indexes are separate from the individual
+          payments below.
+        </p>
+        <div className="flex flex-wrap gap-x-6">
+          {(['Madison', 'Phoenix', 'Portland'] as const).map((city) => (
+            <a
+              className="link inline-flex min-h-11 items-center"
+              key={city}
+              href={`/directory?kind=Filing&place=${city}&state=${{ Madison: 'WI', Phoenix: 'AZ', Portland: 'OR' }[city]}`}
+            >
+              {city} filings
+            </a>
+          ))}
+        </div>
+      </nav>
+
+      <div className="mt-5 flex flex-wrap items-baseline justify-between gap-3 border-b-2 border-ink py-3">
+        <div>
+          <strong className="num">
+            {resultsCountText(items.length, state.offset, total, next)}
+          </strong>
+          <span className="ml-2 text-sm text-ink-2">
+            · {coverage.label} ({coverage.periodCoverage})
+          </span>
+        </div>
+        <Link className="link text-sm" href="/payments">
           Reset filters
         </Link>
-      </p>
+      </div>
+
+      {partialScanNote ? <p className="pt-3 text-sm text-ink-2">{partialScanNote}</p> : null}
+
+      {pageMaxPositive !== null ? (
+        <p className="pt-3 text-sm text-ink-2">
+          Bars compare nonnegative entries on this page against the highest displayed amount,{' '}
+          <span className="num font-semibold text-ink">{formatCentsExact(pageMaxPositive)}</span>.
+          Compare exact amounts across pages.
+        </p>
+      ) : null}
+
       {STATIC_BUILD ? (
-        <p className="pt-4 text-sm text-ink-2">
-          These are state campaign records. For contributions to a member of Congress, open the
-          Money section of{' '}
+        <p className="pt-3 text-sm text-ink-2">
+          This static copy searches the four reviewed state payment editions (63,612 entries). For
+          federal contributions to a member of Congress, open the Money section of{' '}
           <Link className="link" href="/explore">
             their page
           </Link>
-          , or search the federal filings at{' '}
-          <a className="link" href="https://www.fec.gov/data/receipts/">
-            FEC.gov
+          , or search federal filings at{' '}
+          <a className="link" href="https://www.fec.gov/data/receipts/" rel="noreferrer">
+            FEC.gov ↗
           </a>
           .
         </p>
       ) : null}
-      {!items.length ? (
-        <p className="py-6">
-          No records here. Try another period, source or name. Missing records do not establish zero
-          spending.
-        </p>
-      ) : null}
-      <ul>
-        {items.map((r) => (
-          <li
-            key={r.feed + r.key}
-            className="grid gap-3 border-b border-rule py-5 md:grid-cols-[1fr_1fr_auto]"
-          >
-            <div className="min-w-0 wrap-anywhere">
-              <p className="text-sm text-ink-2">
-                {r.feed} · {r.day ?? 'Date unavailable'}
-              </p>
-              <h2 className="text-lg font-semibold">{r.payer}</h2>
-              <p className="text-sm">
-                {r.feed === 'FEC' && r.filer ? (
-                  <Link className="link" href={`/committees?q=${encodeURIComponent(r.filer)}`}>
-                    {r.filer} · Committee summary
-                  </Link>
-                ) : (
-                  r.filer
-                )}
-              </p>
-            </div>
-            <div className="min-w-0 wrap-anywhere">
-              <p className="text-sm text-ink-2">
-                {r.feed === 'FEC'
-                  ? 'Candidate campaign'
-                  : r.feed === 'CO'
-                    ? 'Expenditure type'
-                    : 'Reported recipient'}
-              </p>
-              <p className="font-semibold">
-                {r.feed === 'CO' ? r.category : (r.payee ?? r.reference ?? 'Recipient unavailable')}
-              </p>
-              {r.memberSlug && (
-                <p className="text-sm">
-                  <Link href={`/people/${r.memberSlug}`} className="link">
-                    Votes and money on file
-                  </Link>
-                </p>
-              )}
-              <p className="text-sm">
-                {r.feed === 'CO'
-                  ? [r.amended && 'Amended entry', r.amendment && 'Correction']
-                      .filter(Boolean)
-                      .join(' · ')
-                  : r.category === '24K'
-                    ? 'Direct contribution'
-                    : r.category === '24Z'
-                      ? 'In-kind contribution'
-                      : r.category}
-              </p>
-            </div>
-            <div className="md:text-right">
-              <strong className="num text-xl">{usd.format(r.amountCents / 100)}</strong>
-              <p className="text-sm">
-                <a className="link" href={safeHref(r.url) ?? undefined}>
-                  {r.feed === 'FEC'
-                    ? `FEC · ${r.reference}`
-                    : r.feed === 'CO'
-                      ? 'TRACER archive'
-                      : 'Source record'}{' '}
-                  ↗
-                </a>
-              </p>
-              <p className="text-xs text-ink-2">Retrieved {r.retrieved}</p>
-            </div>
-            <p className="col-span-full text-sm text-ink-2 wrap-anywhere">
-              {r.feed === 'FEC' ? 'Submission' : 'Record'} {r.key}
-              {r.feed !== 'FEC' && r.reference ? ` · Reference ${r.reference}` : ''}
-            </p>
-          </li>
-        ))}
-      </ul>
+
+      {items.length === 0 ? (
+        <div className="record-empty mt-4">
+          {state.offset > 0 && (
+            <Link className="link" href={buildPaymentsHref(state, { offset: 0 })}>
+              First page of these results
+            </Link>
+          )}
+          <p className="font-semibold">
+            {state.offset ? 'No entries on this page.' : 'No reported entries match these filters.'}
+          </p>
+          <p className="mt-1 text-sm text-ink-2">
+            Try clearing a filter, switching periods or checking another jurisdiction. A missing
+            record does not establish zero spending.{' '}
+            <Link
+              className="link"
+              href={buildPaymentsHref(state, {
+                offset: 0,
+                q: '',
+                payer: '',
+                payee: '',
+                category: '',
+                amountSign: '',
+                amendmentStatus: '',
+                minDollars: '',
+                maxDollars: '',
+                feed: '',
+              })}
+            >
+              Clear filters for {coverage.label}
+            </Link>
+          </p>
+        </div>
+      ) : (
+        <PaymentList items={items} pageMaxPositive={pageMaxPositive} />
+      )}
+
       <nav aria-label="Payment results" className="flex justify-between pt-5">
-        {offset > 0 && (
-          <Link className="btn" href={page(Math.max(0, offset - 25))}>
+        {state.offset > 0 ? (
+          <Link
+            className="btn"
+            href={buildPaymentsHref(state, { offset: Math.max(0, state.offset - 25) })}
+          >
             Previous
           </Link>
-        )}
-        {next !== null && (
-          <Link className="btn btn-primary ml-auto" href={page(next)}>
+        ) : null}
+        {next !== null ? (
+          <Link
+            className="btn btn-primary ml-auto"
+            href={buildPaymentsHref(state, { offset: next })}
+          >
             Next 25 →
           </Link>
-        )}
+        ) : null}
       </nav>
+
+      <PaymentCoveragePanel coverage={coverage} staticBuild={STATIC_BUILD} />
     </section>
   );
 }

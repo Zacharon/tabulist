@@ -26,27 +26,53 @@ function subjectKey({ bill, rollcall, description }: Question) {
   return `${rollcall.congress}-${rollcall.chamber}-${subject}`;
 }
 
-/**
- * Input order is votes.list order, newest first. Use each measure once per chamber.
- * A cap of five per chamber gets priority, then spare slots go to the newest remaining
- * records. Neither party nor the direction of a vote affects the choice.
- */
-export function quizQuestions<T extends Question>(votes: T[], members: Participant[]): T[] {
-  const used = new Set<string>();
-  const counts = { house: 0, senate: 0 };
-  const candidates: T[] = [];
-  for (const vote of votes) {
-    const chamber = vote.rollcall.chamber;
-    if (counts[chamber] >= 10) continue;
+function comparable(member: Participant, vote: Question) {
+  const position = quizPosition(member, vote);
+  return position === 'yea' || position === 'nay';
+}
+
+/** Stable order within equal coverage keeps the newest roll call first. */
+function chamberChoices<T extends Question>(votes: T[], members: Participant[]) {
+  if (!members.length) return [];
+  const choices = votes.flatMap((vote) => {
     const key = subjectKey(vote);
-    if (!key || used.has(key)) continue;
-    if (!members.some((m) => quizPosition(m, vote) !== null)) continue;
-    used.add(key);
-    counts[chamber]++;
-    candidates.push(vote);
+    if (!key) return [];
+    const voters = members.filter((member) => comparable(member, vote));
+    return voters.length ? [{ vote, key, voters }] : [];
+  });
+  choices.sort((a, b) => b.voters.length - a.voters.length);
+
+  // If senators never voted together, leave a place for each when subjects permit.
+  const selected = new Map<string, T>();
+  const covered = new Set<Participant>();
+  for (const { vote, key, voters } of choices) {
+    if (selected.has(key) || voters.every((m) => covered.has(m))) continue;
+    selected.set(key, vote);
+    for (const member of voters) covered.add(member);
+    if (covered.size === members.length) break;
   }
-  const slots = { house: Math.max(5, 10 - counts.senate), senate: Math.max(5, 10 - counts.house) };
-  return candidates.filter(({ rollcall }) => slots[rollcall.chamber]-- > 0);
+  for (const { vote, key } of choices) {
+    if (selected.size >= 10) break;
+    if (!selected.has(key)) selected.set(key, vote);
+  }
+  return [...selected.values()];
+}
+
+/** Retain votes.list order after balancing chambers and filling spare places. */
+export function quizQuestions<T extends Question>(votes: T[], members: Participant[]): T[] {
+  const house = chamberChoices(
+    votes,
+    members.filter((m) => m.chamber === 'house'),
+  );
+  const senate = chamberChoices(
+    votes,
+    members.filter((m) => m.chamber === 'senate'),
+  );
+  const chosen = new Set([
+    ...house.slice(0, Math.max(5, 10 - senate.length)),
+    ...senate.slice(0, Math.max(5, 10 - house.length)),
+  ]);
+  return votes.filter((vote) => chosen.has(vote));
 }
 
 /** Keep the same denominator and unit weights as an unweighted frameworks.evaluate rule set. */

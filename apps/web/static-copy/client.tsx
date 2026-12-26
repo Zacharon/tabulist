@@ -1,5 +1,5 @@
 /**
- * Browser entry of the static copy. The six search pages are the same components the server
+ * Browser entry of the static copy. The interactive pages are the same components the server
  * renders, run here against `shims/capabilities.ts`.
  */
 import { NuqsAdapter } from 'nuqs/adapters/react';

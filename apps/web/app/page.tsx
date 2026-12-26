@@ -124,7 +124,7 @@ export default async function HomePage() {
                 {shortTitle(description || bill?.title || r.question, 115).text}
               </a>
               <p className="text-sm mt-2">
-                {r.result} · {sourceTally.yea} yea, {sourceTally.nay} nay
+                {r.result || 'Result unavailable'} · {sourceTally.yea} yea, {sourceTally.nay} nay
               </p>
             </li>
           ))}

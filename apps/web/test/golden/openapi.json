@@ -197,7 +197,7 @@
     "/api/v1/payments.list": {
       "get": {
         "operationId": "payments_list",
-        "summary": "Reported federal committee contributions to candidates in the 2026 cycle, or individual campaign expenditures in WA, CO (filer and category), NY (named entities) and HI in October and November 2026. Amounts are signed cents.",
+        "summary": "Reported federal committee contributions to candidates in the 2026 cycle, or reviewed state campaign expenditures in WA, CO (filer and category), NY (named entities) and HI (candidates and noncandidate committees) in October and November 2026. Supports text, payer, payee, category, feed, amount range, adjustment and amendment filters, plus opt-in sorting. Amounts are signed cents.",
         "tags": [
           "payments"
         ],
@@ -324,6 +324,49 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "jurisdiction": {
+                            "type": "string"
+                          },
+                          "jurisdictionLevel": {
+                            "type": "string",
+                            "enum": [
+                              "federal",
+                              "state",
+                              "city",
+                              "city_and_county",
+                              "county",
+                              "other"
+                            ]
+                          },
+                          "stateCode": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "recordKind": {
+                            "type": "string",
+                            "enum": [
+                              "contribution",
+                              "expenditure",
+                              "receipt",
+                              "disbursement",
+                              "loan",
+                              "loan_payment"
+                            ]
+                          },
+                          "publisher": {
+                            "type": "string"
+                          },
+                          "datasetId": {
+                            "type": "string"
+                          },
+                          "sourceSha256": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -337,7 +380,13 @@
                           "filer",
                           "reference",
                           "retrieved",
-                          "url"
+                          "url",
+                          "jurisdiction",
+                          "jurisdictionLevel",
+                          "stateCode",
+                          "recordKind",
+                          "publisher",
+                          "datasetId"
                         ],
                         "additionalProperties": false
                       }
@@ -347,11 +396,174 @@
                         "number",
                         "null"
                       ]
+                    },
+                    "total": {
+                      "anyOf": [
+                        {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "scannedPeriods": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "coverage": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "jurisdiction": {
+                          "type": "string"
+                        },
+                        "jurisdictionLevel": {
+                          "type": "string",
+                          "enum": [
+                            "federal",
+                            "state",
+                            "city",
+                            "city_and_county",
+                            "county",
+                            "other"
+                          ]
+                        },
+                        "stateCode": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "publisher": {
+                          "type": "string"
+                        },
+                        "publisherUrl": {
+                          "type": "string"
+                        },
+                        "periodCoverage": {
+                          "type": "string"
+                        },
+                        "retrieved": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "availablePeriods": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "knownEntryCount": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "feeds": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "feed": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "recordKind": {
+                                "type": "string",
+                                "enum": [
+                                  "contribution",
+                                  "expenditure",
+                                  "receipt",
+                                  "disbursement",
+                                  "loan",
+                                  "loan_payment"
+                                ]
+                              },
+                              "datasetId": {
+                                "type": "string"
+                              },
+                              "entryCount": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "feed",
+                              "label",
+                              "recordKind",
+                              "datasetId",
+                              "entryCount"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "omittedFields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "caveat": {
+                          "type": "string"
+                        },
+                        "staticAvailable": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "label",
+                        "jurisdiction",
+                        "jurisdictionLevel",
+                        "stateCode",
+                        "publisher",
+                        "publisherUrl",
+                        "periodCoverage",
+                        "retrieved",
+                        "availablePeriods",
+                        "knownEntryCount",
+                        "feeds",
+                        "omittedFields",
+                        "caveat",
+                        "staticAvailable"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "items",
-                    "next"
+                    "next",
+                    "total",
+                    "scannedPeriods",
+                    "coverage"
                   ],
                   "additionalProperties": false
                 }
@@ -438,6 +650,111 @@
             "schema": {
               "type": "string",
               "maxLength": 100
+            }
+          },
+          {
+            "name": "payer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "payee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "feed",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FEC",
+                "WA",
+                "NY",
+                "HI",
+                "HI-PAC",
+                "CO"
+              ]
+            }
+          },
+          {
+            "name": "amountSign",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "positive",
+                "negative"
+              ]
+            }
+          },
+          {
+            "name": "amendmentStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "original",
+                "amended",
+                "correction"
+              ]
+            }
+          },
+          {
+            "name": "minAmountCents",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000
+            }
+          },
+          {
+            "name": "maxAmountCents",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": -100000000000,
+              "maximum": 100000000000
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "date_desc",
+              "type": "string",
+              "enum": [
+                "date_desc",
+                "date_asc",
+                "amount_desc",
+                "amount_asc"
+              ]
             }
           },
           {

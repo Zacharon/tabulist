@@ -1,3 +1,4 @@
+import { measureText, measureWords } from '@civic-ledger/core/search';
 import type { Vote } from '../components/congress/types';
 
 export const votePath = (r: Pick<Vote['rollcall'], 'chamber' | 'number' | 'congress'>) =>
@@ -16,19 +17,20 @@ export function weekOf(day: string) {
 export const easternDay = () =>
   new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/New_York' }).format(new Date());
 
-export function matchesVote(v: Vote, term: string) {
-  const haystack = [
-    v.description,
-    v.bill?.title,
-    v.bill && v.bill.billType + v.bill.number,
-    v.policyArea?.name,
-    v.rollcall.question,
-  ]
-    .join(' ')
-    .toLowerCase();
-  return term
-    .toLowerCase()
-    .trim()
-    .split(/\s+/)
-    .every((word) => haystack.includes(word));
+export function matchesVote(
+  v: Pick<Vote, 'bill' | 'policyArea' | 'description'> & { rollcall: { question: string } },
+  term: string,
+) {
+  // A citation identifies the linked bill, not an incidental reference in a motion.
+  const words = measureWords(term);
+  const citation = words.find((word) => /^[hs](?:r|res|jres|conres)?\d+$/.test(word.trim()));
+  if (citation && (!v.bill || citation.trim() !== v.bill.billType.toLowerCase() + v.bill.number))
+    return false;
+  const text = measureText({
+    title: v.bill?.title ?? '',
+    otherTitles: [v.description ?? '', v.rollcall.question],
+    bill: v.bill,
+    policyArea: v.policyArea,
+  });
+  return words.every((word) => text.includes(word));
 }

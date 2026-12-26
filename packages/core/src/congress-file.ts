@@ -1,6 +1,7 @@
 import { person, rollcall, votePosition } from '@civic-ledger/db';
 import { eq } from 'drizzle-orm';
 import type { CapabilityContext } from './capability';
+import { congressOfDate } from './congress';
 import { type CapabilityOutput, dispatch } from './dispatch';
 import { POSITION_CODES } from './position-codes';
 
@@ -40,7 +41,12 @@ export async function positionMatrix(ctx: CapabilityContext, items: Items) {
 
 // Publish the votes and columns together. Separate cached downloads could silently assign
 // yesterday's positions to different roll calls after a new vote is added at the front.
-export function congressFile(items: Items, rows: Rows, positions: Map<string, string[]>) {
+export function congressFile(
+  items: Items,
+  rows: Rows,
+  positions: Map<string, string[]>,
+  asOf: string,
+) {
   const votes = items.map(({ position: _none, ...item }, line) => ({ ...item, line }));
   const members = rows.flatMap(({ slug, fullName: name, state, chamber, district, isCurrent }) => {
     if (!isCurrent || !state || !chamber) return [];
@@ -48,13 +54,20 @@ export function congressFile(items: Items, rows: Rows, positions: Map<string, st
     if (codes.length !== items.length) throw new Error('Incomplete vote column');
     return [{ slug, name, state, chamber, district, positions: codes }];
   });
-  return { votes, members };
+  return { votes, members, congress: congressOfDate(asOf), asOf };
 }
 
 export type CongressFile = ReturnType<typeof congressFile>;
 
 // The static export already has these reads. The database-backed site builds the same file on demand.
-export async function readCongressFile(ctx: CapabilityContext) {
+export function readCongressFile(ctx: CapabilityContext) {
+  return ctx.db.transaction((tx) => readRosterAndVotes({ ...ctx, db: tx }), {
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
+}
+
+async function readRosterAndVotes(ctx: CapabilityContext) {
   const rows: Rows = [];
   const items: Items = [];
   for (;;) {
@@ -76,5 +89,6 @@ export async function readCongressFile(ctx: CapabilityContext) {
     items.push(...page.items);
     if (items.length >= page.total || !page.items.length) break;
   }
-  return congressFile(items, rows, (await positionMatrix(ctx, items)).positions);
+  const { asOf } = await dispatch('chamber.composition', {}, ctx);
+  return congressFile(items, rows, (await positionMatrix(ctx, items)).positions, asOf);
 }

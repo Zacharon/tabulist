@@ -15,10 +15,18 @@ import {
 import { congressOn } from '@/lib/finder/lookup';
 import { fetchText, ZIP_FILE } from '@/lib/finder/mount';
 import { placeName } from '@/lib/finder/places';
-import { forgetSaved, readSaved, writeSaved } from '@/lib/finder/saved-delegation';
+import {
+  forgetSaved,
+  isDelegationEvent,
+  readSaved,
+  type SavedDelegation,
+  writeSaved,
+} from '@/lib/finder/saved-delegation';
+import { congressName } from '@/lib/vote-record';
 import type { Member } from './types';
 
 interface Props {
+  congress: number;
   members: Member[];
   selected: Member[];
   onSelect: (members: Member[]) => void;
@@ -27,37 +35,54 @@ interface Props {
 const slugsOf = (members: Member[]) => members.map((m) => m.slug);
 
 /** Picks a reader's senators and House member. Nothing typed or chosen here leaves the device. */
-export function Delegation({ members, selected, onSelect }: Props) {
-  const [saved, setSaved] = useState<string[] | null>(null);
+export function Delegation({ members, selected, onSelect, congress }: Props) {
+  const [saved, setSaved] = useState<SavedDelegation | null>(null);
   const [changing, setChanging] = useState(false);
   const [message, setMessage] = useState('');
-  const restored = useRef(false);
+  const restored = useRef<number | null>(null);
+  const deviceCongress = congressOn(new Date());
   const root = useRef<HTMLDivElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
   // Set by a press, never by a restore, so opening the page does not move the reader's focus.
   const moveFocus = useRef(false);
 
   useEffect(() => {
-    if (restored.current || members.length === 0) return;
-    restored.current = true;
-    const slugs = readSaved();
-    if (!slugs) return;
-    setSaved(slugs);
-    if (selected.length > 0) return;
-    const { members: found, changed } = restoreDelegation(members, slugs);
-    if (found.length > 0) onSelect(found);
-    if (changed)
-      setMessage('Your saved members have changed since you saved them. Choose again to update.');
-  }, [members, selected, onSelect]);
+    if (members.length === 0 || restored.current === congress) return;
+    restored.current = congress;
+    const choice = readSaved();
+    setSaved(choice);
+    if (!choice) return;
+    const result = restoreDelegation(members, choice, congress, deviceCongress);
+    onSelect(result.members);
+    setMessage(result.message);
+  }, [members, congress, deviceCongress, onSelect]);
 
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (!isDelegationEvent(event)) return;
+      const choice = readSaved();
+      setSaved(choice);
+      if (!choice && saved && sameMembers(saved.slugs, slugsOf(selected))) {
+        onSelect([]);
+        setChanging(false);
+      }
+      setMessage(
+        choice
+          ? 'Saved members changed in another tab. Reload to check them.'
+          : 'Saved members were cleared in another tab.',
+      );
+    }
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [saved, selected, onSelect]);
   const picking = changing || selected.length === 0;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the view it focuses swaps
+  // Focus on the next render after a user action, even if the same members were chosen.
   useEffect(() => {
     if (!moveFocus.current) return;
     moveFocus.current = false;
     if (picking) root.current?.querySelector('input')?.focus();
     else summary.current?.focus();
-  }, [picking, selected]);
+  });
 
   const choose = (found: Member[]) => {
     moveFocus.current = true;
@@ -67,9 +92,9 @@ export function Delegation({ members, selected, onSelect }: Props) {
   };
   const save = () => {
     const slugs = slugsOf(selected);
-    if (writeSaved(slugs)) {
-      setSaved(slugs);
-      setMessage('Saved on this device.');
+    if (writeSaved(slugs, congress)) {
+      setSaved({ congress, slugs });
+      setMessage(`Saved ${slugs.length} for the ${congressName(congress)} in this browser.`);
     } else
       setMessage(
         'This browser did not allow saving. Your members stay chosen until you leave this page.',
@@ -85,16 +110,22 @@ export function Delegation({ members, selected, onSelect }: Props) {
       setMessage(
         'This browser did not allow the saved members to be removed. Clear this site’s data in your browser settings.',
       );
-    else setMessage(saved ? 'Forgotten. Nothing is saved on this device.' : '');
+    else setMessage(saved ? 'Forgotten. Saved members were removed from this browser.' : '');
   };
 
   return (
     <div ref={root}>
+      {deviceCongress !== congress && (
+        <p className="mb-3 font-semibold">
+          This copy covers the {congressName(congress)}. Your device date falls in the{' '}
+          {congressName(deviceCongress)}. These members and districts may be out of date.
+        </p>
+      )}
       {selected.length > 0 && (
         <div>
-          <h3 ref={summary} tabIndex={-1} className="subsection-title">
+          <h2 ref={summary} tabIndex={-1} className="subsection-title">
             Your members of Congress
-          </h3>
+          </h2>
           <ul className="mt-2 border-y border-rule">
             {selected.map((member) => (
               <li
@@ -113,10 +144,10 @@ export function Delegation({ members, selected, onSelect }: Props) {
           ))}
         </div>
       )}
-      {picking && <Picker members={members} onChoose={choose} />}
+      {picking && <Picker key={congress} congress={congress} members={members} onChoose={choose} />}
       <Actions
         selected={selected}
-        saved={saved}
+        saved={saved?.congress === congress ? saved.slugs : saved ? [] : null}
         changing={changing}
         onSave={save}
         onForget={forget}
@@ -172,11 +203,10 @@ function Actions({
           {saved ? 'Forget saved members' : 'Clear'}
         </button>
       </div>
-      {chosen && (
+      {chosen && !isSaved && (
         <p className="mt-2 text-sm text-ink-2">
-          {isSaved
-            ? 'Saved in this browser only. Anyone who uses it can see them.'
-            : 'Saving keeps only which members you chose, in this browser. Your ZIP code is never saved.'}
+          Saving keeps member IDs and the Congress number in this browser. Anyone using it can see
+          them. Your ZIP code stays private.
         </p>
       )}
     </>
@@ -184,10 +214,12 @@ function Actions({
 }
 
 function Picker({
+  congress,
   members,
   onChoose,
 }: {
   members: Member[];
+  congress: number;
   onChoose: (members: Member[]) => void;
 }) {
   const id = useId();
@@ -237,7 +269,7 @@ function Picker({
     const file = await fetchText(ZIP_FILE).catch(() => null);
     if (mine !== request.current) return;
     setBusy(false);
-    const answer = placeOfZip(file, code, congressOn(new Date()));
+    const answer = placeOfZip(file, code, congress);
     if (answer.kind === 'place') choosePlace(answer.id);
     else explain(answer.text, answer.kind === 'split' ? answer.ids : []);
   };

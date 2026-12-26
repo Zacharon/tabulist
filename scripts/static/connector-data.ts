@@ -200,7 +200,8 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
 
   // Read directly: votes.list pages one member at a time, over an hour for the whole roster.
   const { recorded, positions, noPositions } = await positionMatrix(ctx, items);
-  write('congress.json', congressFile(items, rows, positions));
+  const chamber = await read('chamber.composition', {});
+  write('congress.json', congressFile(items, rows, positions, chamber.asOf));
 
   // Counted from the rows above: `people.compare` takes over a minute for every pair at once.
   const { record } = await congressBasis(ctx.db);
@@ -348,7 +349,7 @@ export async function writeConnectorData(data: ConnectorData): Promise<Operation
     COMMITTEE_SORTS,
   );
 
-  write('chamber.json', await read('chamber.composition', {}));
+  write('chamber.json', chamber);
   write('sources.json', await read('sources.status', {}));
   write('explainers.json', await read('explainers.list', {}));
 

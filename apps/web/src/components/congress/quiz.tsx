@@ -1,10 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { FullTitle } from '@/components/full-title';
-import { formatDate, rollCallNumber, safeHref, shortTitle } from '@/lib/format';
+import { formatDate, rollCallNumber, safeHref } from '@/lib/format';
 import { POSITION_LABEL } from '@/lib/labels';
-import { voteTitle } from '@/lib/vote-name';
 import {
   type Answer,
   quizAgreement,
@@ -17,11 +15,7 @@ type Props = { votes: Vote[]; selected: Member[] };
 const ANSWERS = { yea: 'Yea', nay: 'Nay', skip: 'Skip' };
 
 function Question({ vote }: { vote: Vote }) {
-  const title = voteTitle(vote);
-  const purpose =
-    vote.description !== title && vote.description !== vote.rollcall.question
-      ? vote.description
-      : null;
+  const { bill, description } = vote;
   const source = safeHref(vote.officialUrl);
   const { rollcall } = vote;
   return (
@@ -36,10 +30,24 @@ function Question({ vote }: { vote: Vote }) {
           <span>Roll call {rollCallNumber(rollcall)}</span>
         )}
       </p>
-      <p className="mt-1 font-semibold">{shortTitle(title).text}</p>
-      <FullTitle title={title} />
-      {purpose && <p className="mt-1">{purpose}</p>}
-      {title !== rollcall.question && <p className="mt-1">{rollcall.question}</p>}
+      {description && description !== rollcall.question && (
+        <p className="mt-1 font-semibold">{description}</p>
+      )}
+      <p className="mt-1">{rollcall.question}</p>
+      {bill && (
+        <p className="mt-2 text-sm text-ink-2">
+          Related measure ·{' '}
+          <a
+            className="link"
+            href={`/congress#bill-${bill.congress}-${bill.billType}-${bill.number}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {bill.billType.toUpperCase()} {bill.number} (new tab)
+          </a>
+          {!description && bill.title && ` · ${bill.title}`}
+        </p>
+      )}
     </div>
   );
 }
@@ -166,18 +174,22 @@ export function Quiz({ votes, selected }: Props) {
       </h2>
       {questions.length ? (
         <>
-          <p className="mt-2 max-w-prose text-sm text-ink-2">
-            Try up to ten recent votes with a named subject and a record for a selected member. Each
-            chamber gets five places when possible. We take the latest vote on each subject per
-            chamber. Vote on the motion shown, which can differ from passing the bill. Answers stay
-            on this page and reset if you change members.
-          </p>
+          <details className="mt-2 text-sm text-ink-2">
+            <summary className="link cursor-pointer py-2">How the questions are chosen</summary>
+            <p className="mt-2 max-w-prose text-sm text-ink-2">
+              Try up to ten roll calls, five per chamber when possible. Each needs a named subject
+              and a yea or nay from at least one of your members. We favor votes that cover more of
+              your members, then newer votes, taking each subject once per chamber. Answer the
+              question shown, which may concern an amendment. Your answers stay on this page and
+              reset when you change members.
+            </p>
+          </details>
           <Round key={round} votes={questions} selected={selected} />
         </>
       ) : (
         <p className="mt-2 text-ink-2">
           {selected.length
-            ? 'No eligible votes are on file for these members. Choose another member to try the quiz.'
+            ? 'No named roll calls have a recorded yea or nay from these members. Choose another member to try the quiz.'
             : 'Choose your members to compare your answers with their recorded votes.'}
         </p>
       )}

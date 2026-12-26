@@ -1,6 +1,7 @@
 import type { Member } from '../../components/congress/types';
 import { districtsOfZip } from './lookup';
 import { districtId, parsePlace, placeName, stateName } from './places';
+import type { SavedDelegation } from './saved-delegation';
 
 /** Who represents a place, worked out on this device from the members the page already holds. */
 
@@ -102,20 +103,46 @@ export function gapsIn(selected: readonly Member[]): string[] {
 export const sameMembers = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((slug) => b.includes(slug));
 
-export interface Restored {
-  members: Member[];
-  /** Someone saved has left, moved to another seat, or been joined by a new member. */
-  changed: boolean;
-}
-
-/** Matches saved slugs to the members now on file, and says when they no longer fit together. */
-export function restoreDelegation(members: readonly Member[], slugs: readonly string[]): Restored {
+/** Slugs identify people, not seats. Never infer a missing district or substitute a successor. */
+export function restoreDelegation(
+  members: readonly Member[],
+  saved: SavedDelegation,
+  congress: number,
+  deviceCongress: number,
+): { members: Member[]; message: string } {
+  if (saved.congress !== congress || deviceCongress !== congress) {
+    return {
+      members: [],
+      message:
+        'Your saved selection needs a new check. Choose your members again for this Congress.',
+    };
+  }
   const bySlug = new Map(members.map((m) => [m.slug, m]));
-  const found = slugs.flatMap((slug) => bySlug.get(slug) ?? []);
+  const found = saved.slugs.flatMap((slug) => bySlug.get(slug) ?? []);
   const house = found.find((m) => m.chamber === 'house');
-  const now = house
-    ? delegationOf(members, idOf(house))
-    : senatorsOf(members, found[0]?.state ?? '');
-  const slugsNow = now.map((m) => m.slug);
-  return { members: found, changed: !sameMembers(slugsNow, slugs) };
+  if (found.length === saved.slugs.length && !house) {
+    return {
+      members: [],
+      message:
+        'Only senators were saved. Check your district again for a House member, or choose senators only.',
+    };
+  }
+  if (
+    !house ||
+    !sameMembers(
+      delegationOf(members, idOf(house)).map((m) => m.slug),
+      saved.slugs,
+    )
+  ) {
+    return {
+      members: [],
+      message:
+        'The roster no longer matches your saved members. Check your state and district again.',
+    };
+  }
+  return {
+    members: found,
+    message:
+      'Restored from this browser. Check the seats shown. We saved the members, so we cannot tell if your district changed.',
+  };
 }

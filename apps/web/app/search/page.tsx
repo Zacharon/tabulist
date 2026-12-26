@@ -263,7 +263,7 @@ function Measure({
         ) : (
           vote
         )}
-        <SourceMark notes={notes} n={notes.cite(rollcall.provenance)} />
+        <SourceMark notes={notes} n={notes.cite(rollcall.provenance)} />{' '}
         <a className="link" href={votePath(rollcall)}>
           See how members voted
         </a>

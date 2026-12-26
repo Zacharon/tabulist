@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { billPath, votePath, weekOf } from '../src/lib/congress';
+import { billPath, matchesVote, votePath, weekOf } from '../src/lib/congress';
 
 it('keeps Monday and Sunday together across a calendar year', () => {
   const days = { monday: '2026-12-28', sunday: '2027-01-03' };
@@ -14,4 +14,33 @@ it('keys records by Congress and chamber or type, never just number', () => {
   expect(billPath({ congress: 119, billType: 'hr', number: 2, title: '', url: '' })).toBe(
     '/congress#bill-119-hr-2',
   );
+});
+
+it('recognizes a full bill citation without matching prefixes or unrelated titles', () => {
+  const bill = {
+    congress: 119,
+    billType: 'hr',
+    number: 6504,
+    title: 'A measure about H.R. 1',
+    url: '',
+  };
+  const vote = { bill, rollcall: { question: 'On passage' }, description: null, policyArea: null };
+  for (const term of ['HR 6504', 'H.R. 6504', 'hr-6504', 'hr6504'])
+    expect(matchesVote(vote, term), term).toBe(true);
+  for (const term of ['HR 1', 'HR 65', 's. 6504'])
+    expect(matchesVote(vote, term), term).toBe(false);
+});
+
+it('does not count unlinked motions that merely mention a citation', () => {
+  expect(
+    matchesVote(
+      {
+        bill: null,
+        description: 'Debate about H.R. 1',
+        rollcall: { question: 'On passage' },
+        policyArea: null,
+      },
+      'HR 1',
+    ),
+  ).toBe(false);
 });

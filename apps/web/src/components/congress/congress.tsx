@@ -61,24 +61,36 @@ export function Congress() {
 }
 
 const tabs = [
-  ['week', 'This week in Congress'],
+  ['week', 'This week'],
   ['all', 'All votes'],
   ['quiz', 'Take the quiz'],
 ] as const;
-function RecordBook({ votes, members }: CongressFile) {
+function view() {
+  const route = window.location.hash.slice(1);
+  if (!route) return 'week';
+  return /^(?:all|week|quiz|(?:vote|bill)-.+)$/.test(route) ? route : null;
+}
+function RecordBook({ votes, members, congress, asOf }: CongressFile) {
   const [selected, setSelected] = useState<Member[]>([]);
-  const [route, setRoute] = useState(() => window.location.hash.slice(1) || 'week');
+  const [route, setRoute] = useState(() => view() ?? 'week');
+  const [quizOpened, setQuizOpened] = useState(route === 'quiz');
+  const picker = useRef<HTMLDetailsElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const detail = route.startsWith('vote-') || route.startsWith('bill-');
   useEffect(() => {
     function change() {
-      setRoute(window.location.hash.slice(1) || 'week');
+      const next = view();
+      if (!next) return;
+      if (next === 'quiz') setQuizOpened(true);
+      if (picker.current)
+        picker.current.open = next === 'week' || (next === 'quiz' && selected.length === 0);
+      setRoute(next);
       heading.current?.focus({ preventScroll: true });
       window.scrollTo(0, 0);
     }
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
-  }, []);
+  }, [selected.length]);
   return (
     <>
       <nav aria-label="Congress" className="flex flex-wrap gap-x-6 border-b border-rule mb-6">
@@ -101,22 +113,40 @@ function RecordBook({ votes, members }: CongressFile) {
           ? route.startsWith('vote-')
             ? 'Roll call'
             : 'Bill record'
-          : 'How did my members vote?'}
+          : route === 'quiz'
+            ? 'Roll-call quiz'
+            : 'How did my members vote?'}
       </h1>
-      <Delegation members={members} selected={selected} onSelect={setSelected} />
+      <details
+        ref={picker}
+        open={!detail && route !== 'all' && !(route === 'quiz' && selected.length > 0)}
+        className="border-y border-rule"
+      >
+        <summary className="cursor-pointer py-3 font-semibold text-accent">
+          {selected.length ? 'Manage my members' : 'Find my members by ZIP code or state'}
+        </summary>
+        <div className="pb-4">
+          <Delegation
+            congress={congress}
+            members={members}
+            selected={selected}
+            onSelect={setSelected}
+          />
+        </div>
+      </details>
       <div className="mt-8">
         {detail && (
           <Details key={route} route={route} votes={votes} members={members} selected={selected} />
         )}
         <div hidden={route !== 'quiz'}>
-          <Quiz votes={votes} selected={selected} />
+          {quizOpened && <Quiz votes={votes} selected={selected} />}
         </div>
         {!detail && route !== 'quiz' && (
           <Feed key={route} votes={votes} selected={selected} weekly={route !== 'all'} />
         )}
       </div>
       <p className="mt-8 border-t border-rule pt-3 text-sm text-ink-2">
-        Roll calls and positions from Voteview. Members reflect the current roster in this copy.{' '}
+        Roll calls and positions from Voteview. Roster as of {formatDate(asOf)}.{' '}
         <a className="link" href="/data/v1/congress.json" download>
           Download the records
         </a>{' '}
@@ -136,7 +166,7 @@ function Feed({ votes, selected, weekly }: { votes: Vote[]; selected: Member[]; 
   const today = easternDay();
   const { monday, sunday } = weekOf(today);
   const period = weekly
-    ? votes.filter(({ rollcall: r }) => r.voteDate >= monday && r.voteDate <= today)
+    ? votes.filter(({ rollcall: r }) => r.voteDate >= monday && r.voteDate <= sunday)
     : votes;
   const shown = period.filter(
     (v) => (!chamber || v.rollcall.chamber === chamber) && (!term || matchesVote(v, term)),
@@ -229,7 +259,7 @@ function Entry({ vote: v, selected }: { vote: Vote; selected: Member[] }) {
         </a>
         <p>
           {what !== r.question && r.question + ' · '}
-          {r.result} ·{' '}
+          {r.result || 'Result unavailable'} ·{' '}
           <span className="num">
             {sourceTally.yea} yea, {sourceTally.nay} nay
           </span>

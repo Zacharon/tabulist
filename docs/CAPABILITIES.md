@@ -20,6 +20,9 @@ for public reads; it does not need to.
 
 ## Capabilities
 
+[Following Congress](CONSTITUENT_FLOW.md) describes the shared vote download,
+shareable links, local member selection and quiz. The browser makes no account writes.
+
 [Payment records and district lookup](PAYMENTS.md) expose `payments.list@1` (GET) and `address.lookup@1` (POST with explicit Census consent and no response caching). Both are public reads.
 
 The [federal committee browser](COMMITTEES.md) uses `committees.list@1` via `GET /api/v1/committees.list` and MCP `committees_list`.

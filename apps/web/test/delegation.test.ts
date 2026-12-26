@@ -117,12 +117,12 @@ describe('the saved delegation', () => {
     return data;
   }
 
-  it('keeps slugs only, and forgets them', () => {
+  it('keeps the Congress and slugs only, and forgets them', () => {
     const data = storage();
     expect(readSaved()).toBeNull();
-    expect(writeSaved(['wi-a', 'wi-three'])).toBe(true);
-    expect([...data]).toEqual([[DELEGATION_KEY, '["wi-a","wi-three"]']]);
-    expect(readSaved()).toEqual(['wi-a', 'wi-three']);
+    expect(writeSaved(['wi-a', 'wi-three'], 119)).toBe(true);
+    expect([...data]).toEqual([[DELEGATION_KEY, '{"congress":119,"slugs":["wi-a","wi-three"]}']]);
+    expect(readSaved()).toEqual({ congress: 119, slugs: ['wi-a', 'wi-three'] });
     expect(forgetSaved()).toBe(true);
     expect(data.size).toBe(0);
   });
@@ -144,30 +144,56 @@ describe('the saved delegation', () => {
       ),
     );
     expect(readSaved()).toBeNull();
-    expect(writeSaved(['wi-a'])).toBe(false);
+    expect(writeSaved(['wi-a'], 119)).toBe(false);
     expect(forgetSaved()).toBe(false);
   });
 
-  it('comes back, and says when it no longer matches the members on file', () => {
-    const wi3 = ['wi-a', 'wi-b', 'wi-three'];
-    expect(restoreDelegation(members, wi3)).toMatchObject({ changed: false });
-    expect(slugs(restoreDelegation(members, wi3).members)).toEqual(wi3);
-    expect(restoreDelegation(members, ['wi-a', 'wi-b'])).toMatchObject({ changed: false });
-    expect(restoreDelegation(members, ['wi-a', 'gone', 'wi-three'])).toMatchObject({
-      members: [{ slug: 'wi-a' }, { slug: 'wi-three' }],
-      changed: true,
-    });
-    expect(restoreDelegation(members, ['gone'])).toEqual({ members: [], changed: true });
+  it('preserves saved order and asks the reader to check the seats', () => {
+    const saved = { congress: 119, slugs: ['wi-b', 'wi-a', 'wi-three'] };
+    const result = restoreDelegation(members, saved, 119, 119);
+    expect(slugs(result.members)).toEqual(saved.slugs);
+    expect(result.message).toContain('Check the seats');
+  });
+
+  it('never restores against a different Congress or stale copy', () => {
+    const saved = { congress: 119, slugs: ['wi-b', 'wi-a', 'wi-three'] };
+    expect(restoreDelegation(members, saved, 120, 120).members).toEqual([]);
+    expect(restoreDelegation(members, saved, 119, 120).members).toEqual([]);
+    storage({ [DELEGATION_KEY]: JSON.stringify(saved.slugs) });
+    const legacy = readSaved();
+    expect(legacy?.congress).toBeNull();
+    if (legacy) expect(restoreDelegation(members, legacy, 119, 119).members).toEqual([]);
+  });
+
+  it('asks before selecting a partial or mismatched delegation', () => {
+    for (const list of [
+      ['wi-a', 'wi-b'],
+      ['wi-a', 'gone', 'wi-three'],
+      ['gone'],
+      ['wi-a', 'wi-three', 'wy-a'],
+    ]) {
+      const result = restoreDelegation(members, { congress: 119, slugs: list }, 119, 119);
+      expect(result.members).toEqual([]);
+      expect(result.message).toMatch(/check/i);
+    }
+  });
+
+  it('rejects broken or duplicated selections', () => {
+    storage();
+    expect(writeSaved(['wi-a', 'wi-a'], 119)).toBe(false);
+    expect(writeSaved(['wi-a'], 0)).toBe(false);
+    expect(writeSaved([], 119)).toBe(false);
+    expect(readSaved()).toBeNull();
   });
 });
-
 describe('the ZIP code stays private', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
   it('has no field name, and only whole files are fetched', () => {
     const component = read('../src/components/congress/delegation.tsx');
+    expect(component).toContain('placeOfZip(file, code, congress)');
     expect(component).not.toMatch(/\bname=|\baction=|localStorage|sessionStorage|console\./);
     expect(component.match(/fetch\w*\([^)]*\)/g)).toEqual(['fetchText(ZIP_FILE)']);
-    expect(component.match(/writeSaved\([^)]*\)/g)).toEqual(['writeSaved(slugs)']);
+    expect(component.match(/writeSaved\([^)]*\)/g)).toEqual(['writeSaved(slugs, congress)']);
   });
 });
