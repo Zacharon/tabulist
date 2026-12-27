@@ -175,6 +175,10 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- Compare shows near spellings as a choice instead of adding someone who was not typed, says when a list
+  is cut short, and names a member who is already chosen. Explore and the framework builder keep the
+  spaces and quick edits you type. Member, race and framework pages no longer describe votes, charts,
+  winners or registrations that are not there.
 - The startup check of the read-only database login also refuses one that can write to a single
   column, or switch to a role that can write. It used to report such a login as verified.
   `pnpm ingest:report` now stops in production when the check cannot run, as the MCP server does.

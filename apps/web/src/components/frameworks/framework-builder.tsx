@@ -12,6 +12,7 @@ import {
   type RuleSpec,
   targetKey,
 } from '@/lib/framework-url';
+import { useLeaving } from '@/lib/use-leaving';
 
 export interface CandidateRollcall {
   congress: number;
@@ -59,15 +60,31 @@ export function FrameworkBuilder({ candidates }: { candidates: CandidateRollcall
   const [filter, setFilter] = useState('');
   const [chamber, setChamber] = useState<'all' | 'house' | 'senate'>('all');
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const unsaved = useRef<{ title?: string | null; stance?: string | null }>({});
   const urlTitle = state.title ?? '';
   const urlStance = state.stance ?? '';
-  useEffect(() => setTitle(urlTitle), [urlTitle]);
-  useEffect(() => setStance(urlStance), [urlStance]);
+  // The URL's copy is trimmed: a space just typed stays, or the next word would join the last.
+  useEffect(() => setTitle((typed) => (typed.trim() === urlTitle ? typed : urlTitle)), [urlTitle]);
+  useEffect(
+    () => setStance((typed) => (typed.trim() === urlStance ? typed : urlStance)),
+    [urlStance],
+  );
+
+  useLeaving(() => {
+    clearTimeout(timer.current);
+    unsaved.current = {};
+    const url = new URLSearchParams(location.search);
+    setTitle(url.get('title') ?? '');
+    setStance(url.get('stance') ?? '');
+  });
 
   const commitText = (key: 'title' | 'stance', value: string) => {
+    // Both fields share the wait, so an edit of one must not drop the other's.
+    unsaved.current[key] = value.trim() || null;
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      void setState({ [key]: value.trim() || null, f: null, build: '1', page: null });
+      void setState({ ...unsaved.current, f: null, build: '1', page: null });
+      unsaved.current = {};
     }, TEXT_DELAY_MS);
   };
 

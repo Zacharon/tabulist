@@ -7,6 +7,7 @@ import { type ColumnDef, IDENTITY_SORTS } from '@/lib/explore-columns';
 import { exploreParsers, PAGE_SIZES, scopeOf, serializeExplore } from '@/lib/explore-params';
 import { changesBeforeHydration } from '@/lib/explore-pending';
 import { formatNumber } from '@/lib/format';
+import { useLeaving } from '@/lib/use-leaving';
 import { ColumnPicker } from './column-picker';
 import { useExploreTransition } from './explore-transition';
 import { UrlActionButton } from './url-action-button';
@@ -68,8 +69,9 @@ export function ExploreControls({
   const formRef = useRef<HTMLFormElement>(null);
   const urlQuery = state.q ?? '';
   // Back/forward navigation changes the URL under us: mirror it into the input.
+  // The URL's copy is trimmed: a space just typed stays, or the next word would join the last.
   useEffect(() => {
-    setQuery(urlQuery);
+    setQuery((typed) => (typed.trim() === urlQuery ? typed : urlQuery));
   }, [urlQuery]);
   // A choice made while the scripts were still loading is drawn but was never applied.
   // Declared after the mirror above so a name typed early wins over the URL's on mount.
@@ -80,6 +82,11 @@ export function ExploreControls({
     if (patch.q !== undefined) setQuery(patch.q ?? '');
     void setState({ ...patch, page: null });
   }, []);
+
+  useLeaving(() => {
+    clearTimeout(timer.current);
+    setQuery(new URLSearchParams(location.search).get('q') ?? '');
+  });
 
   const commitQuery = (value: string) => {
     clearTimeout(timer.current);
@@ -331,13 +338,14 @@ export function ExploreControls({
                       ...(f.key === 'state' ? { district: null } : {}),
                       page: null,
                     })}
-                    onActivate={() =>
+                    onActivate={() => {
+                      if (f.key === 'q') clearTimeout(timer.current);
                       void setState({
                         [f.key]: null,
                         ...(f.key === 'state' ? { district: null } : {}),
                         page: null,
-                      })
-                    }
+                      });
+                    }}
                     className="inline-flex min-h-9 items-center gap-1.5 rounded-control border border-control bg-accent-wash px-2.5 text-sm hover:border-ink-2"
                   >
                     {f.label}
@@ -350,6 +358,8 @@ export function ExploreControls({
                 <UrlActionButton
                   href={serializeExplore('/explore', { ...state, ...NO_FILTERS })}
                   onActivate={() => {
+                    // Or a name typed just before would come back on its own.
+                    clearTimeout(timer.current);
                     setQuery('');
                     void setState(NO_FILTERS);
                   }}
