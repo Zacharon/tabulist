@@ -31,7 +31,7 @@
     "static:build": "tsx scripts/snapshot/build.ts --static && tsx scripts/static/build.ts"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@civic-ledger/core": "workspace:*",
     "@civic-ledger/db": "workspace:*",
     "@civic-ledger/ingest": "workspace:*",
