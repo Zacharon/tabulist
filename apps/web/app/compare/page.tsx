@@ -32,19 +32,17 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 export default async function ComparePage({ searchParams }: PageProps<'/compare'>) {
   const query = await searchParams;
   const asked = parseIds(first(query.ids));
-  const single = asked.length === 1 && asked[0] ? await profileName(asked[0]) : null;
-  // Someone who is not on file is not chosen, or every name added next would fail with them.
-  const unknown = asked.length === 1 && single === null;
-  const ids = unknown ? [] : asked;
+  const { ids, single, missing, selected } = await resolveSelection(asked);
   const add = first(query.add)?.trim().slice(0, 100) ?? '';
 
   // "Add a member": one match goes straight in; several become a choice list.
   const matches =
     add && ids.length < MAX ? await read('people.search', { q: add, limit: 8 }) : null;
-  const candidates = matches?.items.filter((m) => !ids.includes(m.slug)) ?? [];
-  // A near spelling is a guess (DECISIONS A122), so it is offered, never added.
-  if (matches && !matches.closeMatch && candidates.length === 1 && candidates[0]) {
-    redirect(compareHref([...ids, candidates[0].slug]));
+  // Removing a chosen name from the list cannot turn an ambiguous search
+  // into an exact one. Near spellings also require a choice (A122).
+  const unique = matches?.total === 1 && !matches.closeMatch ? matches.items[0] : null;
+  if (unique && !ids.includes(unique.slug)) {
+    redirect(compareHref([...ids, unique.slug]));
   }
 
   // With nobody chosen the page opens on a real comparison, picked by the home page's rule.
@@ -52,7 +50,7 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
   const full = pairs.filter((p) => p.senators.length === 2);
   const example = asked.length === 0 ? lowestAgreement(full) : null;
   const shown = example ? example.senators.map((s) => s.slug) : ids;
-  const comparison = shown.length >= 2 ? await compare(shown) : null;
+  const comparison = selected ?? (shown.length >= 2 ? await compare(shown) : null);
   const [{ scorecardColumns: scorecards }, { withData }] = await Promise.all([
     read('explore.table', { limit: 1 }),
     read('explore.facets', { scope: 'all' }),
@@ -116,9 +114,12 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
 
       {matches ? <AddMatches typed={add} ids={ids} matches={matches} /> : null}
 
-      {unknown ? (
-        <NotFound>No person with slug: {asked[0]}</NotFound>
-      ) : ids.length === 1 ? (
+      {missing.length > 0 ? (
+        <NotFound>
+          Could not find {NAMES.format(missing)}. Only members on file are counted.
+        </NotFound>
+      ) : null}
+      {ids.length === 1 ? (
         <OneChosen name={single} slug={ids[0]} pairs={full} />
       ) : comparison && 'missing' in comparison ? (
         <NotFound>{comparison.missing}</NotFound>
@@ -518,6 +519,13 @@ function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; mat
   );
   return (
     <div className="mt-4 max-w-xl" role="status">
+      {chosen.length > 0 ? (
+        <p className="text-ink-2">
+          {matches.closeMatch && candidates.length === 0 ? `Nobody is named “${typed}”. ` : null}
+          {NAMES.format(chosen.map((m) => m.fullName))} {chosen.length === 1 ? 'is' : 'are'} already
+          chosen.
+        </p>
+      ) : null}
       {candidates.length > 0 ? (
         <>
           <p className="text-sm text-ink-2">
@@ -533,16 +541,11 @@ function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; mat
             </p>
           ) : null}
         </>
-      ) : chosen.length > 0 ? (
-        <p className="text-ink-2">
-          {NAMES.format(chosen.map((m) => m.fullName))} {chosen.length === 1 ? 'is' : 'are'} already
-          chosen.
-        </p>
-      ) : (
+      ) : chosen.length === 0 ? (
         <p className="text-ink-2">
           No member matches “{typed}”. Check the spelling or try a last name.
         </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -557,6 +560,19 @@ function NotFound({ children }: { children: ReactNode }) {
       </Link>
     </div>
   );
+}
+
+async function resolveSelection(asked: string[]) {
+  // The usual comparison needs just one read. When an old link contains
+  // missing members, recover the valid ones without parsing an error message.
+  const selected = asked.length >= 2 ? await compare(asked) : null;
+  if (selected && 'people' in selected) {
+    return { ids: asked, single: null, missing: [], selected };
+  }
+  const names = await Promise.all(asked.map(profileName));
+  const ids = asked.filter((_, i) => names[i] !== null);
+  const missing = asked.filter((_, i) => names[i] === null);
+  return { ids, single: names.find((name) => name !== null) ?? null, missing, selected: null };
 }
 
 async function profileName(slug: string): Promise<string | null> {

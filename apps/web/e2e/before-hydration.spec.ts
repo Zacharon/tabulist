@@ -101,3 +101,48 @@ test('a name typed before the page has hydrated is searched', async ({ page }) =
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Ashvale');
 });
+
+test('a name begun before hydration and finished just after it makes one history entry', async ({
+  page,
+}) => {
+  // Keep the pause between letters below the search delay even on a busy worker.
+  const start = new Date('2026-12-01T12:00:00Z');
+  await page.clock.install({ time: start });
+  const release = await holdScripts(page);
+  await page.goto('/explore', { waitUntil: 'domcontentloaded' });
+  const name = page.getByLabel('Name', { exact: true });
+  await name.fill('a');
+  await page.clock.pauseAt(new Date(start.getTime() + 60_000));
+  release();
+  try {
+    await expect
+      .poll(() =>
+        name.evaluate((node) => Object.keys(node).some((key) => key.startsWith('__reactProps'))),
+      )
+      .toBe(true);
+    await page.clock.runFor(100);
+    await name.fill('avery');
+    await page.clock.runFor(700);
+  } finally {
+    await page.clock.resume();
+  }
+  await expect(page).toHaveURL(/q=avery/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(name).toHaveValue('');
+});
+
+test('a sort and a name chosen before hydration remain one edit', async ({ page }) => {
+  const release = await holdScripts(page);
+  await page.goto('/explore', { waitUntil: 'domcontentloaded' });
+  const name = page.getByLabel('Name', { exact: true });
+  await name.fill('Ashvale ');
+  await page.getByLabel('Sort by').selectOption('total.desc');
+  release();
+  await expect(page).toHaveURL(/q=Ashvale(&|$)/);
+  await expect(page).toHaveURL(/sort=total\.desc/);
+  await expect(name).toHaveValue('Ashvale ');
+  await page.goBack();
+  await expect(page).toHaveURL(/\/explore$/);
+  await expect(name).toHaveValue('');
+});
