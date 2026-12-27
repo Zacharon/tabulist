@@ -220,7 +220,7 @@ describe('districts.shape@1 by member', () => {
       'zz-no-district',
       { chamber: 'house', state: 'ZV', district: null },
       '2025-01-03',
-      '2027-01-03',
+      null,
     );
     const unknown = await expectCapabilityError(
       dispatch('districts.shape', { slug: 'zz-no-district' }, db.ctx()),
@@ -280,7 +280,7 @@ describe('districts.shape@1 by member', () => {
       'zz-special-election',
       { chamber: 'house', state: 'ZV', district: 2 },
       '2025-04-02',
-      '2027-01-03',
+      null,
     );
     const shape = await dispatch('districts.shape', { slug: 'zz-special-election' }, db.ctx());
     expect(shape).toMatchObject({ district: 2, scope: 'district' });

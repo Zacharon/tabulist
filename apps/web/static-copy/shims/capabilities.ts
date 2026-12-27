@@ -31,9 +31,10 @@ function data(name: string): Promise<Any> {
 export const record: Load = (path) => {
   let file = records.get(path);
   if (!file) {
-    // Browsers keep these files for an hour. The directory reads two together, so it asks whether
-    // each is current: after an update, one old and one new file would show rows under a wrong date.
-    const cache = path.startsWith('local') ? 'no-cache' : 'default';
+    // Browsers keep these files for an hour. Those read together are asked for again each time:
+    // after an update, an old and a new one would show rows under a wrong date, or a member's
+    // votes beside the wrong roll calls.
+    const cache = /^(local|votes|people\/)/.test(path) ? 'no-cache' : 'default';
     file = fetch(`/data/v1/${path}`, { cache }).then((res) => {
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(`Could not load ${path}`);
@@ -116,7 +117,12 @@ async function table(input: Any): Promise<Any> {
 
 async function run(name: CapabilityName, input: Any): Promise<Any> {
   if (local[name]) return runLocal(name, input);
-  if (FROM_RECORDS.includes(name)) return answer(record, name, { offset: 0, ...input });
+  if (FROM_RECORDS.includes(name))
+    return answer(record, name, { offset: 0, ...input }).catch((error) => {
+      // Files that did not match are asked for afresh, so that trying again can work.
+      records.clear();
+      throw error;
+    });
   if (name === 'sources.status') return data('sources');
   if (name === 'states.pairs') return data('senate-pairs');
   if (name === 'people.search') return searchPeople(input);

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { PartyBreakdown } from '@/components/charts/party-breakdown';
 import { chamberLabel, formatDate, rollCallNumber, safeHref, seatLabel } from '@/lib/format';
-import { VOTE_PARTS } from '@/lib/vote';
+import { speakerNote, VOTE_PARTS } from '@/lib/vote';
 import { congressName } from '@/lib/vote-record';
 import { POSITION_CODES } from '../../../../../packages/core/src/position-codes';
 import type { Member, Vote } from './types';
@@ -105,6 +105,7 @@ function RollCall({
   const { rollcall, bill, tally, byParty, tallyCheck, sourceTally } = vote;
   const href = safeHref(vote.officialUrl);
   const title = rollcall.question || rollLabel(rollcall);
+  const note = speakerNote(rollcall, sourceTally);
 
   const { sourceId, sourceKey, retrievedAt } = rollcall.provenance;
   return (
@@ -144,6 +145,7 @@ function RollCall({
         · {sourceId} · {sourceKey} · Retrieved {formatDate(retrievedAt)}
       </p>
       <h3 className="subsection-title mt-6">{rollcall.result || 'Result unavailable'}</h3>
+      {note && <p className="mt-2 text-ink-2">{note}</p>}
       <dl className="mt-3 grid grid-cols-2 gap-3 border-t-2 border-ink pt-3 sm:grid-cols-4">
         {VOTE_PARTS.map((part) => (
           <div key={part.key}>

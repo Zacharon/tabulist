@@ -357,6 +357,22 @@ test.describe('attendance by month', () => {
   });
 });
 
+test('the home page says what each latest vote decided, not only how it ended', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  const latest = await api<CapabilityOutput<'votes.list'>>(request, 'votes.list', { limit: 3 });
+  const cards = page
+    .getByRole('region', { name: 'Latest votes in Congress' })
+    .getByRole('listitem');
+  await expect(cards).toHaveCount(3);
+  for (const [i, { rollcall, sourceTally }] of latest.items.entries())
+    await expect(cards.nth(i)).toContainText(
+      `${rollcall.question} · ${rollcall.result} · ${sourceTally.yea} yea, ${sourceTally.nay} nay`,
+    );
+});
+
 test.describe('chamber seat chart', () => {
   test('counts, order, labels and provenance come from chamber.composition', async ({
     page,

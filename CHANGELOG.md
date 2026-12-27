@@ -175,6 +175,14 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Fixed
 
+- A vote to elect a Speaker says what its Yea and Nay mean, and whether anyone won. Members call out a
+  name, so a member who named someone else was shown only as "Nay", and the leader of a ballot nobody
+  won as its result.
+- The latest votes on the home page name the question put, such as a motion to suspend the rules. A bill
+  that won a majority but lost such a motion was shown only as "Failed".
+- On the public site, a member's filtered or older votes could sit beside the wrong roll calls for up to an
+  hour after an update, when the browser held an old file and fetched a new one. Files read together are
+  now checked with the server each time, and files that do not match show an error, not votes.
 - Compare shows near spellings as a choice instead of adding someone who was not typed, says when a list
   is cut short, and names a member who is already chosen. Explore and the framework builder keep the
   spaces and quick edits you type. Member, race and framework pages no longer describe votes, charts,
