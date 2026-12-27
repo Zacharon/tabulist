@@ -35,6 +35,28 @@ export const VOTE_KEY_CLASS: Record<VotePosition, string> = {
   not_voting: 'vote-not-voting',
 };
 
+/**
+ * Members call out a name to elect a Speaker. The source files a vote for the candidate it gives
+ * as the result, who had the most votes, as Yea and a vote for anyone else as Nay. Winning takes
+ * more than half of the votes for a named person.
+ */
+export function speakerNote(
+  rollcall: { question: string; result: string },
+  { yea, nay }: { yea: number | null; nay: number | null },
+  [forLeader, forOther] = ['Yea', 'Nay'],
+) {
+  if (rollcall.question !== 'Election of the Speaker') return null;
+  const leader = /^(\(|$)/.test(rollcall.result) ? 'the leading candidate' : rollcall.result;
+  // The importer stores a count the source left blank as 0.
+  const outcome =
+    !yea && !nay
+      ? ''
+      : (yea ?? 0) > (nay ?? 0)
+        ? ', who won'
+        : ', who had the most votes but not a majority';
+  return `In a Speaker election, ${forLeader} means a vote for ${leader}${outcome}. ${forOther} means a vote for someone else.`;
+}
+
 export interface TallySegment {
   key: keyof Tally;
   label: string;

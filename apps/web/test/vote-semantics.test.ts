@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { POSITION_LABEL } from '../src/lib/labels';
-import { summarizeTally, VOTE_KEY_CLASS, VOTE_PARTS } from '../src/lib/vote';
+import { speakerNote, summarizeTally, VOTE_KEY_CLASS, VOTE_PARTS } from '../src/lib/vote';
 
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -261,4 +261,41 @@ describe('the seat chart is the only place party color fills a mark', () => {
       }
     });
   }
+});
+
+describe('speakerNote: members name a candidate, they do not vote yes or no', () => {
+  // Names and counts as the House Clerk published them.
+  const ballot = (result: string) => ({ question: 'Election of the Speaker', result });
+
+  it('says who a Yea was for and that they won', () => {
+    expect(speakerNote(ballot('Johnson (LA)'), { yea: 218, nay: 216 })).toBe(
+      'In a Speaker election, Yea means a vote for Johnson (LA), who won. Nay means a vote for someone else.',
+    );
+  });
+
+  it('does not let the leader of a ballot without a winner pass for the Speaker', () => {
+    const led = ', who had the most votes but not a majority. ';
+    expect(speakerNote(ballot('Jeffries'), { yea: 212, nay: 222 })).toContain(`Jeffries${led}`);
+    // January 6, 2023, roll call 18: exactly half is not a majority.
+    expect(speakerNote(ballot('McCarthy'), { yea: 216, nay: 216 })).toContain(`McCarthy${led}`);
+  });
+
+  it('claims no outcome without counts and no name without a result', () => {
+    // The importer stores blanks as these.
+    expect(speakerNote(ballot('(result not recorded)'), { yea: 0, nay: 0 })).toBe(
+      'In a Speaker election, Yea means a vote for the leading candidate. Nay means a vote for someone else.',
+    );
+    expect(speakerNote(ballot('Jeffries'), { yea: null, nay: null })).toContain('for Jeffries. ');
+  });
+
+  it('uses the words of the list it sits in', () => {
+    expect(speakerNote(ballot('Jeffries'), { yea: 212, nay: 222 }, ['Yes', 'No'])).toMatch(
+      /Yes means .* No means /,
+    );
+  });
+
+  it('stays off every other vote, those about the Speaker’s office included', () => {
+    for (const question of ['On Motion to Table', 'On Passage'])
+      expect(speakerNote({ question, result: 'Passed' }, { yea: 359, nay: 43 })).toBeNull();
+  });
 });
