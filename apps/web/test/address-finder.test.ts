@@ -54,6 +54,9 @@ describe('a bill in the search box', () => {
     '2026 appropriations',
     '2026 National Defense Authorization Act',
     '2026 highway funding',
+    '2026 Apartment Safety Act',
+    '2026 Building Standards',
+    '2026 Building a Better Future Act',
   ])('is not taken for an address or a ZIP code: %s', (typed) => {
     expect(readQuestion(typed)).toEqual({ kind: 'name', name: typed });
   });
@@ -79,6 +82,13 @@ describe('a bill in the search box', () => {
     '2026 Maple Madison WI',
     '2026 Maple Charleston West Virginia',
     '2026 Maple Apt B',
+    '2026 Maple Apartment B',
+    '2026 Maple Ste. C',
+    '2026 Maple Building D',
+    '2026 Maple Building A Madison',
+    '2026 Maple Flat A',
+    '2026 Maple Room F',
+    '2026 Maple Apt. B',
     '2026 Maple 53703',
   ])('stays off the page address when it could be a home: %s', (typed) => {
     expect(readQuestion(typed).kind).toBe('address');

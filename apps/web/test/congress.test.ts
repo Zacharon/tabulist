@@ -46,3 +46,15 @@ it('does not count unlinked motions that merely mention a citation', () => {
     ),
   ).toBe(false);
 });
+
+it('keeps a cleared filter distinct from a search with only punctuation', () => {
+  const vote = {
+    bill: null,
+    description: 'On passage',
+    rollcall: { question: 'On passage' },
+    policyArea: null,
+  };
+  expect(matchesVote(vote, '  ')).toBe(true);
+  expect(matchesVote(vote, ' ? ')).toBe(false);
+  expect(matchesVote(vote, 'passage?')).toBe(true);
+});
