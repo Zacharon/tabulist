@@ -47,6 +47,7 @@ export * from './capabilities/states';
 export * from './capabilities/votes';
 export * from './capability';
 export * from './congress';
+export * from './congress-file';
 export * from './contracts/ingest';
 export * from './curated/schemas';
 export * from './curated/validate';

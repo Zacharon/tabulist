@@ -87,13 +87,28 @@ const PLACE_AT_END = new RegExp(`\\w ${PLACE}\\.?$`, 'i');
 
 const isState = (text: string) => STATES.has(text.trim().toLowerCase().replace(/\.$/, ''));
 
+/** "21st Century…", "9/11…" and "7(a)…", with no other number or comma, but not "5th Avenue". */
+const NUMBERED_BILL = new RegExp(
+  `^(?:\\d+(?:st|nd|rd|th)\\b(?! (?:${STREET}|${PLACE}|(?:floor|fl|unit|apt|suite)\\b))|9/11\\b|\\d+\\()[^\\d,]*$`,
+  'i',
+);
+/** "2026 appropriations" and "2026 highway funding", but not "2026 N Oak" or "2026 Maple Apt B". */
+const YEAR = new RegExp(
+  `^20\\d\\d (?!(?!highway)${STREET}|${PLACE}|[nsew]{1,2}\\b|(?:.* )?(?:apt|unit|suite|rural route)\\b)[^\\d,#]+$`,
+  'i',
+);
+/** Whether text that starts with a number is a search; one that ends in a state is an address. */
+const isNumberedSearch = (text: string) =>
+  NUMBERED_BILL.test(text) ||
+  (YEAR.test(text) && ![1, 2, 3].some((n) => isState(text.split(' ').slice(-n).join(' '))));
+
 /** Accents and wide characters off, for the patterns above. */
 const plain = (text: string) => text.normalize('NFKD').replace(/\p{M}/gu, '');
 
 const withoutCounts = (text: string) =>
   NOT_A_HOUSE.reduce((left, numbers) => left.replace(numbers, ' '), text.replace(SENATE_BILL, ' '));
 
-/** Whether text that starts with a letter still says where someone lives. */
+/** Whether text that starts like a name or a bill still says where someone lives. */
 function namesAHome(typed: string): boolean {
   const rest = withoutCounts(plain(typed));
   if (BILL_TITLE.test(rest)) return SURE.test(rest.replace(/ located at \d+ /i, ' '));
@@ -130,7 +145,8 @@ export function readQuestion(typed: string): Question {
   const zip = /(?:^|[\s,])(\d{5})(?:-\d{4})?$/.exec(withoutCounts(text))?.[1];
   // "Madison, WI 53703" has no street, so only its ZIP code can help.
   if (zip && !/\d/.test(text.replace(/\d{5}(-\d{4})?$/, ''))) return { kind: 'zip', zip };
-  if (!/^\d/.test(text) && !namesAHome(text)) return { kind: 'name', name: text };
+  if ((!/^\d/.test(text) || isNumberedSearch(text)) && !namesAHome(text))
+    return { kind: 'name', name: text };
   if (/^[\d-]+$/.test(text)) {
     const help = 'A ZIP code has five digits. A street address works too.';
     // "537033" is a ZIP code mistyped; "1234" may be a bill.

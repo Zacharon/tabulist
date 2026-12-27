@@ -9,10 +9,25 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 
 ### Added
 
+- How did my members vote? (`/congress`): pick your members by ZIP code or by state and district, and
+  see how each voted on every recorded vote. The browser can remember them. No account is needed, and
+  the ZIP code never leaves the device.
+- Every roll call and every bill with a recorded vote has its own address to share. Home, search and
+  member pages link to them.
+- This week in Congress, and a quiz that compares your answers on up to ten real votes with how your
+  members voted. It shows each answer behind the count.
+- Campaign payments can be filtered by payer, recipient, category, amount and corrections, and sorted
+  by date or amount. The page says what each source covers and leaves out, and links to the filing
+  indexes of Madison, Phoenix and Portland.
 - Search (`/search`) for members, states, districts and bills in one box, on every page. It forgives
   spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
   `people.search` for the API and MCP.
+- Fixed: search finds a bill by a title that names another bill's number, and by a title that starts
+  with a number or a year ("21st Century…", "2026 appropriations"). A search for only
+  punctuation finds nothing instead of everything.
+- Fixed: `address.lookup` answers for the District of Columbia. The address box no longer stays on
+  "Looking…" when a download breaks off.
 - The address box takes a member's name and opens their page.
 - Fixed: an address that starts with a flat, a post office box or a letter, typed in the search box,
   no longer ends up in the page address. "Not an address? Search for it" is there for the rest.
@@ -164,6 +179,13 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   is cut short, and names a member who is already chosen. Explore and the framework builder keep the
   spaces and quick edits you type. Member, race and framework pages no longer describe votes, charts,
   winners or registrations that are not there.
+- The startup check of the read-only database login also refuses one that can write to a single
+  column, or switch to a role that can write. It used to report such a login as verified.
+  `pnpm ingest:report` now stops in production when the check cannot run, as the MCP server does.
+- The API answers `400` instead of ignoring the sort when a list parameter has a name where its
+  position belongs (`sort.column=state` for `sort.0.column=state`), and on the public site when
+  Explore is sorted by a scorecard that is not on file. The A2A agent asks for a name when a
+  message is blank instead of listing ten members, and reads every text part of a message.
 - `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
   January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the

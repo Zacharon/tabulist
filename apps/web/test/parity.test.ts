@@ -47,6 +47,7 @@ beforeAll(async () => {
       {},
       { source: 'HI', month: '2026-11', q: 'ActBlue' },
       { source: 'CO', q: '1732536' },
+      { source: 'CO', amendmentStatus: 'original', maxAmountCents: 1000, sort: 'amount_asc' },
     ],
     'committees.list': [
       { q: 'C00000059' },
@@ -257,6 +258,8 @@ describe('binary capabilities return the same file through dispatch, HTTP and MC
 const INVALID: Array<[string, Record<string, unknown>, 'invalid_input' | 'not_found']> = [
   ['people.search', { limt: 5 }, 'invalid_input'],
   ['committees.list', { sort: 'bad' }, 'invalid_input'],
+  ['payments.list', { source: 'WA', amendmentStatus: 'original' }, 'invalid_input'],
+  ['payments.list', { source: 'WA', feed: 'HI' }, 'invalid_input'],
   ['payments.list', { source: 'ZZ' }, 'invalid_input'],
   ['address.lookup', { address: 'not sent', consent: false }, 'invalid_input'],
   ['directory.list', { offset: -1 }, 'invalid_input'],

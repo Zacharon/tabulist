@@ -76,4 +76,22 @@ describe('payment and address records', () => {
     expect((await lookup()).status).toBe('unmatched');
     expect((await lookup()).status).toBe('unavailable');
   });
+  it('knows the District of Columbia, whose seat the Census Bureau numbers 98', async () => {
+    const match = {
+      addressComponents: { state: 'DC' },
+      geographies: {
+        States: [{ GEOID: '11' }],
+        '119th Congressional Districts': [{ GEOID: '1198' }],
+      },
+    };
+    vi.stubGlobal('fetch', async () => Response.json({ result: { addressMatches: [match] } }));
+    const address = '1600 Pennsylvania Ave NW, Washington, DC 20500';
+    expect(
+      await dispatch(
+        'address.lookup',
+        { address, consent: true },
+        { ...db.ctx(), today: '2026-12-15' },
+      ),
+    ).toMatchObject({ status: 'matched', area: { state: 'DC', district: 0 } });
+  });
 });

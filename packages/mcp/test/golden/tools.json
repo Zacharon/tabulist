@@ -34,7 +34,7 @@
   {
     "name": "payments_list",
     "title": "payments.list",
-    "description": "Reported federal committee contributions to candidates in the 2026 cycle, or individual campaign expenditures in WA, CO (filer and category), NY (named entities) and HI in October and November 2026. Amounts are signed cents.",
+    "description": "Reported federal committee contributions to candidates in the 2026 cycle, or reviewed state campaign expenditures in WA, CO (filer and category), NY (named entities) and HI (candidates and noncandidate committees) in October and November 2026. Supports text, payer, payee, category, feed, amount range, adjustment and amendment filters, plus opt-in sorting. Amounts are signed cents.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -59,6 +59,66 @@
         "q": {
           "type": "string",
           "maxLength": 100
+        },
+        "payer": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "payee": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "feed": {
+          "type": "string",
+          "enum": [
+            "FEC",
+            "WA",
+            "NY",
+            "HI",
+            "HI-PAC",
+            "CO"
+          ]
+        },
+        "amountSign": {
+          "type": "string",
+          "enum": [
+            "all",
+            "positive",
+            "negative"
+          ]
+        },
+        "amendmentStatus": {
+          "type": "string",
+          "enum": [
+            "all",
+            "original",
+            "amended",
+            "correction"
+          ]
+        },
+        "minAmountCents": {
+          "type": "integer",
+          "minimum": -100000000000,
+          "maximum": 100000000000
+        },
+        "maxAmountCents": {
+          "type": "integer",
+          "minimum": -100000000000,
+          "maximum": 100000000000
+        },
+        "sort": {
+          "default": "date_desc",
+          "type": "string",
+          "enum": [
+            "date_desc",
+            "date_asc",
+            "amount_desc",
+            "amount_asc"
+          ]
         },
         "offset": {
           "default": 0,

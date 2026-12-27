@@ -34,6 +34,7 @@ export function withHead(html: string, { path, site, listed, record }: PageHead)
 /** Where the saved records hold what a page shows, as a path under the site. */
 export function recordOf(path: string): string | null {
   const [, section, second, third] = path.split('/');
+  if (path === '/congress') return '/data/v1/congress.json';
   if (section === 'people' && second) return `/data/v1/people/${second}.json`;
   if (section === 'races' && third) return `/data/v1/races/${third}.json`;
   return null;

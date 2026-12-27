@@ -25,6 +25,11 @@ export const DATA_FILES: DataFile[] = [
       'Everything on file for one member: profile, contact, money by election cycle, scores and every vote. `positions` has one letter for each line of votes.txt: y yes, n no, p present, x did not vote, - not a vote they could cast.',
   },
   {
+    path: 'congress.json',
+    about:
+      'Roll calls with the current roster in one download. For a vote, read members[i].positions[vote.line]. The codes are y (yea), n (nay), p (present), x (not voting) and - (no position on file).',
+  },
+  {
     path: 'votes.txt',
     about:
       'Every roll call in the two Congresses on file, one JSON record a line, newest first, with what the vote was on and the count by party.',

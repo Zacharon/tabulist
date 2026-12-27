@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
-import { type CapabilityName, dispatch } from '@civic-ledger/core';
+import { type CapabilityName, dispatch, readCongressFile } from '@civic-ledger/core';
 import { billPolicyArea, policyArea, rollcall, rollcallBill } from '@civic-ledger/db';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -68,6 +68,17 @@ beforeAll(async () => {
   });
 }, 120_000);
 
+it('serves the same atomic vote and member file as the database-backed site', async () => {
+  const { ctx } = stack();
+  const data = await readCongressFile(ctx);
+  expect(JSON.parse(files.get('data/v1/congress.json') ?? 'null')).toEqual(data);
+  expect(data.members.length).toBeGreaterThan(0);
+  for (const member of data.members) {
+    const file = JSON.parse((await load('people/' + member.slug + '.json')) ?? 'null');
+    expect(member.positions).toEqual(file.positions);
+    expect(member.positions.length).toBe(data.votes.length);
+  }
+});
 describe('static copy: the spreadsheet of members', () => {
   it('has one row for each member in office, with the figures their page shows', async () => {
     const [header = '', ...lines] = (files.get('data/v1/members.csv') ?? '').trim().split('\r\n');
@@ -176,7 +187,7 @@ describe('static connector: the API answers like the database', () => {
 
   it('for bills by title and number', async () => {
     const [{ title, bill }] = (await same('votes.search', { limit: 100 })).items;
-    for (const q of [title.slice(0, 100), `${bill.billType} ${bill.number}`, 'act', 'zebra'])
+    for (const q of [title.slice(0, 100), `${bill.billType} ${bill.number}`, 'act', 'zebra', '?'])
       await same('votes.search', { q, congress: 119, limit: 5 });
   });
 
@@ -256,6 +267,7 @@ describe('static connector: the API answers like the database', () => {
       ['people.search', { q: '   ' }, 400],
       ['votes.list', { policyArea: 'constructor' }, 404],
       ['explore.table', { filters: { district: 1 } }, 400],
+      ['explore.table', { sort: [{ column: 'scorecard:nope' }] }, 400],
       ['directory.list', {}, 400],
       ['directory.list', { state: 'ZZ' }, 200],
       ['curated.validate', {}, 404],
@@ -528,12 +540,36 @@ describe('static connector: A2A', () => {
     expect(found).toContain(who?.slug);
   });
 
+  it('reads the text part that says something', async () => {
+    const { result } = await send('SendMessage', {
+      message: { parts: [{ text: ' ' }, { text: 'no such member' }] },
+    });
+    expect(result.message.parts[0].data.items).toEqual([]);
+  });
+
+  it('reads a sentence split over several text parts', async () => {
+    const { items } = await dispatch(
+      'people.search',
+      { scope: 'current', limit: 100 },
+      stack().ctx,
+    );
+    const who = items.find((p) => /^[A-Z][a-z]+ [A-Z][a-z]+$/.test(p.fullName));
+    const [first, last] = who?.fullName.split(' ') ?? [];
+    const { result } = await send('SendMessage', {
+      message: { parts: [{ text: `How did ${first}` }, { text: `${last} vote?` }] },
+    });
+    const found = result.message.parts[0].data.items.map((p: { slug: string }) => p.slug);
+    expect(found).toContain(who?.slug);
+  });
+
   it('uses the protocol error codes', async () => {
     const code = async (...args: Parameters<typeof send>) => (await send(...args)).error.code;
     expect(await code('SendMessage', message({ text: 'x' }), '0.3')).toBe(-32009);
     expect(await code('GetTask', { id: 't' })).toBe(-32001);
     expect(await code('SendStreamingMessage', {})).toBe(-32004);
     expect(await code('SendMessage', message({ url: 'https://example.com' }))).toBe(-32005);
+    for (const text of ['', ' \n'])
+      expect(await code('SendMessage', message({ text }))).toBe(-32005);
     expect(await code('SendMessage', { message: { parts: [] } })).toBe(-32602);
     expect(await code('SendMessage', message({ data: { skill: 'nope' } }))).toBe(-32602);
     expect(await code('Nope', {})).toBe(-32601);

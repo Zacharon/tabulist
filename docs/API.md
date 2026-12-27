@@ -111,8 +111,8 @@ expects, driven by that schema (there is no per-capability parsing):
 | anything | `input=<url-encoded JSON>` (cannot be combined with other parameters) | `input=%7B%22limit%22%3A5%7D` |
 
 A value that does not fit the declared type stays a string, so validation reports it
-exactly as it would for a JSON caller. A repeated scalar key, an unknown key, or a
-`__proto__`-style name is a `400`.
+exactly as it would for a JSON caller. A repeated scalar key, an unknown key, a name where an
+array needs an index (`sort.column=state`), or a `__proto__`-style name is a `400`.
 
 ```text
 GET /api/v1/people.search?chamber=senate&limit=2
