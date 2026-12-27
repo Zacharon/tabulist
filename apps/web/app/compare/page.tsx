@@ -1,9 +1,9 @@
-import { CapabilityError } from '@civic-ledger/core';
+import { CapabilityError, type CapabilityOutput } from '@civic-ledger/core';
 import { X } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { ShareBar } from '@/components/charts/share-bar';
 import { MetricCell, metricValue } from '@/components/explore/cell';
 import { PartyChip } from '@/components/party-chip';
@@ -31,23 +31,26 @@ const first = (value: string | string[] | undefined) => (Array.isArray(value) ? 
 
 export default async function ComparePage({ searchParams }: PageProps<'/compare'>) {
   const query = await searchParams;
-  const ids = parseIds(first(query.ids));
+  const asked = parseIds(first(query.ids));
+  const { ids, single, missing, selected } = await resolveSelection(asked);
   const add = first(query.add)?.trim().slice(0, 100) ?? '';
 
   // "Add a member": one match goes straight in; several become a choice list.
   const matches =
     add && ids.length < MAX ? await read('people.search', { q: add, limit: 8 }) : null;
-  const candidates = matches?.items.filter((m) => !ids.includes(m.slug)) ?? [];
-  if (matches && candidates.length === 1 && candidates[0]) {
-    redirect(compareHref([...ids, candidates[0].slug]));
+  // Removing a chosen name from the list cannot turn an ambiguous search
+  // into an exact one. Near spellings also require a choice (A122).
+  const unique = matches?.total === 1 && !matches.closeMatch ? matches.items[0] : null;
+  if (unique && !ids.includes(unique.slug)) {
+    redirect(compareHref([...ids, unique.slug]));
   }
 
   // With nobody chosen the page opens on a real comparison, picked by the home page's rule.
   const pairs = ids.length < 2 ? (await read('states.pairs', {})).items : [];
   const full = pairs.filter((p) => p.senators.length === 2);
-  const example = ids.length === 0 ? lowestAgreement(full) : null;
+  const example = asked.length === 0 ? lowestAgreement(full) : null;
   const shown = example ? example.senators.map((s) => s.slug) : ids;
-  const comparison = shown.length >= 2 ? await compare(shown) : null;
+  const comparison = selected ?? (shown.length >= 2 ? await compare(shown) : null);
   const [{ scorecardColumns: scorecards }, { withData }] = await Promise.all([
     read('explore.table', { limit: 1 }),
     read('explore.facets', { scope: 'all' }),
@@ -64,9 +67,6 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
     group.id === 'votes' && votesCongress !== null
       ? `${group.label}, ${congressName(votesCongress)}`
       : group.label;
-  const single = ids.length === 1 && ids[0] ? await profileName(ids[0]) : null;
-  const home = full.find((p) => p.senators.some((s) => s.slug === ids[0]));
-  const partner = home?.senators.find((s) => s.slug !== ids[0]);
 
   return (
     <div className="page-frame pt-8 sm:pt-10">
@@ -112,64 +112,17 @@ export default async function ComparePage({ searchParams }: PageProps<'/compare'
         ) : null}
       </form>
 
-      {matches ? (
-        <div className="mt-4 max-w-xl" role="status">
-          {candidates.length === 0 ? (
-            <p className="text-ink-2">
-              No member matches “{add}”. Check the spelling or try a last name.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-ink-2">Several members match “{add}”. Choose one:</p>
-              <ul className="mt-2 divide-y divide-rule border-y border-rule">
-                {candidates.map((m) => (
-                  <li key={m.slug}>
-                    <Link
-                      href={compareHref([...ids, m.slug])}
-                      className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-accent"
-                    >
-                      <span className="font-medium">{m.fullName}</span>
-                      <span className="flex items-center gap-2 text-sm text-ink-2">
-                        <PartyChip party={m.party} />
-                        {seatLabel(m.chamber, m.state, m.district)}
-                        {m.isCurrent ? null : (
-                          <span className="text-ink-3">{formerLabel(m, 'Former')}</span>
-                        )}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </div>
-      ) : null}
+      {matches ? <AddMatches typed={add} ids={ids} matches={matches} /> : null}
 
+      {missing.length > 0 ? (
+        <NotFound>
+          Could not find {NAMES.format(missing)}. Only members on file are counted.
+        </NotFound>
+      ) : null}
       {ids.length === 1 ? (
-        <div className="mt-10 border-y border-t-2 border-t-ink border-b-rule py-6">
-          <h2 className="subsection-title">Add one more member to compare</h2>
-          <p className="mt-2 max-w-prose text-ink-2">
-            {single ? `${single} is chosen. ` : ''}Add another name above
-            {partner && home ? (
-              <>
-                , or compare with{' '}
-                <Link className="link" href={compareHref([...ids, partner.slug])}>
-                  {partner.fullName}
-                </Link>
-                , the other senator from {STATE_NAMES[home.state] ?? home.state}
-              </>
-            ) : null}
-            .
-          </p>
-        </div>
+        <OneChosen name={single} slug={ids[0]} pairs={full} />
       ) : comparison && 'missing' in comparison ? (
-        <div role="alert" className="mt-10 rounded-panel border border-control bg-surface p-6">
-          <h2 className="subsection-title">A member in this link was not found</h2>
-          <p className="mt-2 text-ink-2">{comparison.missing}</p>
-          <Link href="/compare" className="btn btn-secondary mt-4">
-            Start over
-          </Link>
-        </div>
+        <NotFound>{comparison.missing}</NotFound>
       ) : comparison ? (
         <>
           <Agreement comparison={comparison} example={example !== null} />
@@ -512,6 +465,114 @@ function ComparePhone({
       )}
     </section>
   );
+}
+
+type Matches = CapabilityOutput<'people.search'>;
+type Pairs = CapabilityOutput<'states.pairs'>['items'];
+
+function OneChosen({ name, slug, pairs }: { name: string | null; slug?: string; pairs: Pairs }) {
+  const home = pairs.find((p) => p.senators.some((s) => s.slug === slug));
+  const partner = home?.senators.find((s) => s.slug !== slug);
+  return (
+    <div className="mt-10 border-y border-t-2 border-t-ink border-b-rule py-6">
+      <h2 className="subsection-title">Add one more member to compare</h2>
+      <p className="mt-2 max-w-prose text-ink-2">
+        {name ? `${name} is chosen. ` : ''}Add another name above
+        {slug && partner && home ? (
+          <>
+            , or compare with{' '}
+            <Link className="link" href={compareHref([slug, partner.slug])}>
+              {partner.fullName}
+            </Link>
+            , the other senator from {STATE_NAMES[home.state] ?? home.state}
+          </>
+        ) : null}
+        .
+      </p>
+    </div>
+  );
+}
+
+const NAMES = new Intl.ListFormat('en-US');
+
+/** What the name typed under "Add a member" found, when that is not one member to add. */
+function AddMatches({ typed, ids, matches }: { typed: string; ids: string[]; matches: Matches }) {
+  const [chosen, candidates] = partition(matches.items, (m) => ids.includes(m.slug));
+  const list = (
+    <ul className="mt-2 divide-y divide-rule border-y border-rule">
+      {candidates.map((m) => (
+        <li key={m.slug}>
+          <Link
+            href={compareHref([...ids, m.slug])}
+            className="flex min-h-11 items-center justify-between gap-3 py-2 hover:text-accent"
+          >
+            <span className="font-medium">{m.fullName}</span>
+            <span className="flex items-center gap-2 text-sm text-ink-2">
+              <PartyChip party={m.party} />
+              {seatLabel(m.chamber, m.state, m.district)}
+              {m.isCurrent ? null : <span className="text-ink-3">{formerLabel(m, 'Former')}</span>}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="mt-4 max-w-xl" role="status">
+      {chosen.length > 0 ? (
+        <p className="text-ink-2">
+          {matches.closeMatch && candidates.length === 0 ? `Nobody is named “${typed}”. ` : null}
+          {NAMES.format(chosen.map((m) => m.fullName))} {chosen.length === 1 ? 'is' : 'are'} already
+          chosen.
+        </p>
+      ) : null}
+      {candidates.length > 0 ? (
+        <>
+          <p className="text-sm text-ink-2">
+            {matches.closeMatch
+              ? `Nobody is named “${typed}”. These are the closest:`
+              : `Several members match “${typed}”. Choose one:`}
+          </p>
+          {list}
+          {matches.total > matches.items.length ? (
+            <p className="mt-2 text-sm text-ink-2">
+              Only some of the {formatNumber(matches.total)} matches are listed. Type more of the
+              name to narrow them.
+            </p>
+          ) : null}
+        </>
+      ) : chosen.length === 0 ? (
+        <p className="text-ink-2">
+          No member matches “{typed}”. Check the spelling or try a last name.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function NotFound({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="mt-10 rounded-panel border border-control bg-surface p-6">
+      <h2 className="subsection-title">A member in this link was not found</h2>
+      <p className="mt-2 text-ink-2">{children}</p>
+      <Link href="/compare" className="btn btn-secondary mt-4">
+        Start over
+      </Link>
+    </div>
+  );
+}
+
+async function resolveSelection(asked: string[]) {
+  // The usual comparison needs just one read. When an old link contains
+  // missing members, recover the valid ones without parsing an error message.
+  const selected = asked.length >= 2 ? await compare(asked) : null;
+  if (selected && 'people' in selected) {
+    return { ids: asked, single: null, missing: [], selected };
+  }
+  const names = await Promise.all(asked.map(profileName));
+  const ids = asked.filter((_, i) => names[i] !== null);
+  const missing = asked.filter((_, i) => names[i] === null);
+  return { ids, single: names.find((name) => name !== null) ?? null, missing, selected: null };
 }
 
 async function profileName(slug: string): Promise<string | null> {

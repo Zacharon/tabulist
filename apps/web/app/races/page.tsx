@@ -87,9 +87,11 @@ export default async function RacesPage({ searchParams }: PageProps<'/races'>) {
           <h1 className="page-title">
             {state
               ? `${list.cycle} races in ${stateName(state)}`
-              : result
-                ? `Who won the ${list.cycle} ${chamber === 'senate' ? 'races' : 'House races'}`
-                : `${list.cycle} races`}
+              : chamber === 'senate'
+                ? `${list.cycle} Senate races`
+                : result
+                  ? `Who won the ${list.cycle} House races`
+                  : `${list.cycle} races`}
           </h1>
           {result && !state && chamber !== 'senate' ? (
             <ResultText result={result} begun={begun} mark={resultMark} notes={notes} />

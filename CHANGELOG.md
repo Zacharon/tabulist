@@ -23,6 +23,11 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
   `people.search` for the API and MCP.
+- Fixed: search finds a bill by a title that names another bill's number, and by a title that starts
+  with a number or a year ("21st Century…", "2026 appropriations"). A search for only
+  punctuation finds nothing instead of everything.
+- Fixed: `address.lookup` answers for the District of Columbia. The address box no longer stays on
+  "Looking…" when a download breaks off.
 - The address box takes a member's name and opens their page.
 - Fixed: an address that starts with a flat, a post office box or a letter, typed in the search box,
   no longer ends up in the page address. "Not an address? Search for it" is there for the rest.
@@ -178,6 +183,17 @@ tagged; the first tag waits for the production-readiness gate and owner approval
 - On the public site, a member's filtered or older votes could sit beside the wrong roll calls for up to an
   hour after an update, when the browser held an old file and fetched a new one. Files read together are
   now checked with the server each time, and files that do not match show an error, not votes.
+- Compare shows near spellings as a choice instead of adding someone who was not typed, says when a list
+  is cut short, and names a member who is already chosen. Explore and the framework builder keep the
+  spaces and quick edits you type. Member, race and framework pages no longer describe votes, charts,
+  winners or registrations that are not there.
+- The startup check of the read-only database login also refuses one that can write to a single
+  column, or switch to a role that can write. It used to report such a login as verified.
+  `pnpm ingest:report` now stops in production when the check cannot run, as the MCP server does.
+- The API answers `400` instead of ignoring the sort when a list parameter has a name where its
+  position belongs (`sort.column=state` for `sort.0.column=state`), and on the public site when
+  Explore is sorted by a scorecard that is not on file. The A2A agent asks for a name when a
+  message is blank instead of listing ten members, and reads every text part of a message.
 - `pnpm ingest` and `pnpm ingest:report` without `--congress` stay on the Congress in office until
   January 3 in Washington. On January 1 and 2 of an odd year they picked the next one.
 - Louisiana committee lists load again. The state's site switches to the coming year in December, and the

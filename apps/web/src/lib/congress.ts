@@ -21,10 +21,14 @@ export function matchesVote(
   v: Pick<Vote, 'bill' | 'policyArea' | 'description'> & { rollcall: { question: string } },
   term: string,
 ) {
-  // A citation identifies the linked bill, not an incidental reference in a motion.
   const words = measureWords(term);
-  const citation = words.find((word) => /^[hs](?:r|res|jres|conres)?\d+$/.test(word.trim()));
-  if (citation && (!v.bill || citation.trim() !== v.bill.billType.toLowerCase() + v.bill.number))
+  // Clearing the filter shows every vote. Punctuation alone identifies none.
+  if (words.length === 0) return term.trim() === '';
+  // A citation identifies the linked bill, not an incidental reference in a motion.
+  const citation = words
+    .map(([joined = '']) => joined.trim())
+    .find((word) => /^[hs](?:r|res|jres|conres)?\d+$/.test(word));
+  if (citation && (!v.bill || citation !== v.bill.billType.toLowerCase() + v.bill.number))
     return false;
   const text = measureText({
     title: v.bill?.title ?? '',
@@ -32,5 +36,5 @@ export function matchesVote(
     bill: v.bill,
     policyArea: v.policyArea,
   });
-  return words.every((word) => text.includes(word));
+  return words.every((spellings) => spellings.some((word) => text.includes(word)));
 }

@@ -23,6 +23,9 @@ async function chamberMembers(chamber: 'house' | 'senate'): Promise<ExploreRow[]
   return [first, ...rest].flatMap((r) => r.rows);
 }
 
+const DotKey = ({ shown }: { shown: boolean }) =>
+  shown ? 'Each dot is a member; horizontal = first dimension, vertical = second. ' : null;
+
 export async function ScoresSection({
   slug,
   name,
@@ -48,6 +51,8 @@ export async function ScoresSection({
   const sameCongress = latest
     ? peers.filter((p) => p.dwNominateDim1 !== null && p.ideologyCongress === latest.congress)
     : [];
+  // The table holds members in office, so someone who left has nobody of their Congress around them.
+  const placed = sameCongress.length > 1;
   const lower = latest
     ? sameCongress.filter((p) => (p.dwNominateDim1 ?? 0) < latest.dim1).length
     : 0;
@@ -67,11 +72,11 @@ export async function ScoresSection({
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {latest ? (
           <Figure
-            title={`DW-NOMINATE placement among ${chamberName} members, ${ordinal(latest.congress)} Congress`}
+            title={`DW-NOMINATE ${placed ? `placement among ${chamberName} members` : 'estimate'}, ${ordinal(latest.congress)} Congress`}
             caption={
               <>
-                {latest.label}. Each dot is a member; horizontal = first dimension, vertical =
-                second. Source: Voteview
+                {latest.label}. <DotKey shown={placed} />
+                Source: Voteview
                 <SourceMark notes={notes} n={notes.cite(latest.provenance)} />.{' '}
                 <Link className="link" href="/methodology#dw-nominate">
                   How to read it
@@ -98,7 +103,7 @@ export async function ScoresSection({
                 </span>
               ) : null}
             </p>
-            {sameCongress.length > 1 ? (
+            {placed ? (
               <MemberScatter
                 points={sameCongress.map((p) => ({
                   key: p.slug,
