@@ -192,13 +192,15 @@ export function districtsOfZip(file: string, zip: string, congress: number): str
   return lines.filter(lists).map((line) => line.split(' ', 1)[0] ?? '');
 }
 
+/** Both boxes accept a state even when neither can safely match a district. */
+export const OUTDATED_DISTRICTS: Answer = {
+  kind: 'help',
+  text: 'These districts are for a different Congress. Type your state to browse the records on file.',
+};
+
 export function answerZip(file: string, zip: string, congress: number): Answer {
   const ids = districtsOfZip(file, zip, congress);
-  if (!ids)
-    return {
-      kind: 'help',
-      text: 'House districts have changed since our ZIP code list was made. Type your street address instead.',
-    };
+  if (!ids) return OUTDATED_DISTRICTS;
   if (ids.length === 0)
     return {
       kind: 'help',

@@ -14,7 +14,13 @@ const status = (page: Page) => page.locator('[data-finder-status]');
 
 async function open(page: Page) {
   await page.goto('/');
-  await expect(page.locator('form[data-finder][data-ready]')).toBeVisible();
+  const form = page.locator('form[data-finder][data-ready]');
+  await expect(form).toBeVisible();
+  const congress = Number(await form.getAttribute('data-congress'));
+  // Start on the last day of the page's Congress, even if the seed's roster lags today.
+  const rollover = 1789 + 2 * congress;
+  await page.clock.setFixedTime(new Date(rollover, 0, 2, 12));
+  return { congress, rollover };
 }
 
 async function find(page: Page, typed: string) {
@@ -91,9 +97,8 @@ test('an unknown address, a silent service and an empty box are explained in pla
 
 test('a split ZIP code offers its districts, and the ZIP code is never sent', async ({ page }) => {
   const { asked, elsewhere } = await census(page, ['5502']);
-  await open(page);
-  const congress = await page.locator('form[data-finder]').getAttribute('data-congress');
-  await stampZipList(page, Number(congress));
+  const { congress } = await open(page);
+  await stampZipList(page, congress);
   await find(page, '53543');
   await expect(status(page)).toContainText('ZIP code 53543 is split between 2 House districts');
   const choices = status(page).getByRole('link');
@@ -107,6 +112,26 @@ test('a split ZIP code offers its districts, and the ZIP code is never sent', as
   await expect(page).toHaveURL(/\/state\/ak$/);
   expect(asked).toEqual([]);
   expect(elsewhere.filter((r) => /53543|99501/.test(r))).toEqual([]);
+});
+
+test('an open page stops matching districts when the next Congress begins', async ({ page }) => {
+  const { asked, elsewhere } = await census(page, ['5502']);
+  const { congress, rollover } = await open(page);
+  await stampZipList(page, congress);
+  await find(page, '53543');
+  await expect(status(page)).toContainText('is split between');
+
+  await page.clock.setFixedTime(new Date(rollover, 0, 3, 12));
+  for (const typed of ['53703', ADDRESS]) {
+    await find(page, typed);
+    await expect(status(page)).toContainText('different Congress. Type your state');
+    await expect(status(page).getByRole('link')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/$/);
+  }
+  expect(asked).toEqual([]);
+  expect(elsewhere.filter((r) => /53703|Main.St/i.test(decodeURIComponent(r)))).toEqual([]);
+  await find(page, 'Wisconsin');
+  await expect(page).toHaveURL(/\/state\/wi$/);
 });
 
 test('a member’s name opens the member, and a near miss asks first', async ({ page }) => {

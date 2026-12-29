@@ -286,6 +286,23 @@ describe('the masthead search', () => {
     }
   });
 
+  it('offers a state instead of an address when the ZIP list belongs to the previous Congress', async () => {
+    vi.stubGlobal('fetch', async () => new Response('119\nwi-2 537:03\n'));
+    vi.useFakeTimers({ now: new Date(2027, 0, 3), toFake: ['Date'] });
+    try {
+      const { said, opened, clicks } = send('53703');
+      await vi.waitFor(() =>
+        expect(said.join(' ')).toContain('different Congress. Type your state'),
+      );
+      expect(opened).toEqual([]);
+      expect(clicks).toEqual([]);
+      const state = send('Wisconsin');
+      await vi.waitFor(() => expect(state.opened).toEqual(['/state/wi']));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('holds back text too long to be read', () => {
     expect(readQuestion('farm bill '.repeat(19)).kind).toBe('name');
     expect(readQuestion('farm bill '.repeat(21)).kind).toBe('address');

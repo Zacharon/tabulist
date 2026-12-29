@@ -3,6 +3,8 @@ import {
   answerCensus,
   answerZip,
   censusUrl,
+  congressOn,
+  OUTDATED_DISTRICTS,
   readQuestion,
   toPlace,
   UNREACHABLE,
@@ -65,13 +67,16 @@ async function lookUp(typed: string, congress: number): Promise<Answer> {
   const question = readQuestion(typed);
   if (question.kind === 'help') return question;
   if (question.kind === 'state') return toPlace(question.id);
-  if (question.kind === 'address') return askCensus(question.address, congress);
   if (question.kind === 'name') {
     const names = await fetchText(NAMES_FILE);
     return names === null
       ? { kind: 'help', text: 'The list of members did not load. Try your ZIP code.' }
       : answerName(names, question.name);
   }
+  // A saved page (or an open tab) can still name the previous Congress on January 3.
+  // Check at submission, before sending an address or using that Congress's ZIP list.
+  if (congress !== congressOn(new Date())) return OUTDATED_DISTRICTS;
+  if (question.kind === 'address') return askCensus(question.address, congress);
   const file = await fetchText(ZIP_FILE);
   if (file === null)
     return { kind: 'help', text: 'The ZIP code list did not load. Try your street address.' };
