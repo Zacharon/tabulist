@@ -17,17 +17,33 @@ const STATUS_LABEL = {
   partial: 'Partial',
 } as const;
 
+// Lead with the reader's question. The full publisher name and source link follow below.
+const TOPICS: Record<string, string> = {
+  'census-boundaries': 'District maps',
+  'congress-legislators': 'Members and terms',
+  curated: 'House winners and reference data',
+  'fec-bulk': 'Campaign finance',
+  'govinfo-billstatus': 'Bill actions',
+  'member-photos': 'Member portraits',
+  voteview: 'Roll-call votes',
+};
+
 export default async function SourcesPage() {
   const status = await read('sources.status', {});
   const coding = status.coverage.industryCoding;
+  // Put the periods readers can compare together, ahead of sources without a reporting date.
+  const byPeriod = status.sources.toSorted(
+    (a, b) =>
+      Number(a.freshness.coverageThrough === null) - Number(b.freshness.coverageThrough === null),
+  );
 
   return (
     <div className="page-frame pt-8 sm:pt-10 [&>*]:max-w-5xl">
       <header className="max-w-3xl">
         <h1 className="page-title">Sources</h1>
-        <p className="mt-3 text-ink-2">
-          Every number in the ledger comes from one of these sources. Each load is recorded as an
-          ingest run; footnotes across the site cite the run and the source’s own record key.
+        <p className="mt-3 max-w-prose text-ink-2">
+          Follow a figure back to its publisher. Each source lists when Tabulist checked it, when
+          its records changed and what period they cover.
         </p>
       </header>
 
@@ -72,21 +88,45 @@ export default async function SourcesPage() {
       </dl>
 
       {status.sources.length === 0 ? (
-        <p className="mt-10 text-ink-2">
-          No sources are registered yet. Run an ingest to load data.
+        <p id="dates" className="mt-10 text-ink-2">
+          No sources are on file yet. Check back after the first data update.
         </p>
       ) : (
         <>
-          <nav aria-label="Jump to a source" className="mt-6">
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              {status.sources.map((source) => (
-                <li key={source.id}>
+          <nav id="dates" aria-label="Jump to a source" className="mt-8">
+            <h2 className="section-title">Dates by source</h2>
+            <p className="mt-2 max-w-prose text-sm text-ink-2">
+              The latest vote or bill action can be days older than the last check. A campaign
+              report can list a period that ends after the check. Choose a topic for details.
+            </p>
+            <div
+              aria-hidden="true"
+              className="mt-4 hidden grid-cols-4 gap-4 border-b border-ink py-2 text-sm font-semibold sm:grid"
+            >
+              <span className="col-span-2">Topic</span>
+              <span>Last checked</span>
+              <span>Latest date</span>
+            </div>
+            <ul className="mt-3 divide-y divide-rule border-y border-rule text-sm sm:mt-0 sm:border-t-0">
+              {byPeriod.map((source) => (
+                <li
+                  key={source.id}
+                  className="grid grid-cols-2 gap-x-4 pb-3 sm:grid-cols-4 sm:items-center sm:py-0"
+                >
                   <a
                     href={`#source-${source.id}`}
-                    className="link inline-flex min-h-9 items-center"
+                    className="link col-span-2 flex min-h-11 items-center wrap-anywhere font-semibold"
                   >
-                    {source.name}
+                    {TOPICS[source.id] ?? source.name}
                   </a>
+                  <span className="num">
+                    <span className="block text-ink-2 sm:sr-only">Last checked </span>
+                    {formatDate(source.freshness.lastSuccessfulCheckAt) ?? 'Not yet checked'}
+                  </span>
+                  <span className="num">
+                    <span className="block text-ink-2 sm:sr-only">Latest date </span>
+                    {formatDate(source.freshness.coverageThrough) ?? 'No date'}
+                  </span>
                 </li>
               ))}
             </ul>
