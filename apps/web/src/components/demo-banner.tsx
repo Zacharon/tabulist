@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import {
   DEMO_BUILD,
   DEMO_DETAIL,
@@ -35,8 +36,12 @@ export function DemoBanner() {
         className="border-b border-rule bg-surface-sunk"
       >
         <p className="page-frame py-1.5 text-sm text-ink">
-          <strong className="font-semibold">{SNAPSHOT_HEADLINE}</strong> {snapshotDetail()}
-          <span className="hidden sm:inline"> Check each figure at its source.</span>
+          <strong className="font-semibold">{SNAPSHOT_HEADLINE}</strong>{' '}
+          <Link href="/sources#dates" className="link py-1" prefetch={false}>
+            {snapshotDetail()}
+            <span className="sr-only"> See dates by source.</span>
+          </Link>
+          <span className="hidden sm:inline"> Reporting dates vary by source.</span>
         </p>
       </section>
     );

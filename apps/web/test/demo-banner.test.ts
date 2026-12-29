@@ -54,6 +54,12 @@ describe('demo-data banner', () => {
     expect((await demoModule(undefined, undefined)).BUNDLED_DATA).toBeNull();
   });
 
+  it('links the snapshot date to source dates, even on a phone without JavaScript', () => {
+    const banner = source('src/components/demo-banner.tsx');
+    expect(banner).toMatch(/href="\/sources#dates"[^>]*>\s*\{snapshotDetail\(\)\}/);
+    expect(source('app/sources/page.tsx')).toContain('id="dates"');
+  });
+
   it('says the snapshot records are real, when they were loaded, and to check the source', async () => {
     const { SNAPSHOT_HEADLINE, SNAPSHOT_NOTE, snapshotDetail } = await demoModule(undefined, '1');
     expect(SNAPSHOT_HEADLINE).toBe('Public beta.');

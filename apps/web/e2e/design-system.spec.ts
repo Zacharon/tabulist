@@ -198,6 +198,33 @@ test('the menus on Methodology and Sources only name sections that are there', a
   }
 });
 
+test('source dates match the source details on a phone and desktop', async ({ page }) => {
+  await page.goto('/sources#dates');
+  const menu = page.getByRole('navigation', { name: 'Jump to a source' });
+  const rows = menu.getByRole('listitem');
+  const details = page.locator('[data-source]');
+  expect(await details.count()).toBeGreaterThan(0);
+  await expect(rows).toHaveCount(await details.count());
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const row of await rows.all()) {
+      const href = await row.getByRole('link').getAttribute('href');
+      const item = page.locator(href ?? '');
+      for (const [index, field] of ['checked', 'covers'].entries()) {
+        const date = await item
+          .locator(`[data-${field}]`)
+          .evaluate((el) => el.firstChild?.textContent);
+        expect(date).toBeTruthy();
+        await expect(row.locator(':scope > span').nth(index)).toContainText(date ?? '');
+      }
+    }
+  }
+  const first = rows.first().getByRole('link');
+  const target = await first.getAttribute('href');
+  await first.click();
+  await expect(page.locator(target ?? '')).toBeInViewport();
+});
+
 test('a printed page is light and has nothing to press', async ({ page }) => {
   await page.emulateMedia({ media: 'print', colorScheme: 'dark' });
   await page.goto('/people/avery-ashvale');
