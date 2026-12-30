@@ -7,6 +7,7 @@ import json
 import re
 import tempfile
 import zipfile
+from calendar import monthrange
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -50,34 +51,57 @@ def text(value):
     return value.strip()
 
 
+def span(value):
+    """The first and last day a date can mean. Open States also writes a month or a year alone."""
+    written = str(value)
+    if re.fullmatch(r"\d{4}", written):
+        return date.fromisoformat(f"{written}-01-01"), date.fromisoformat(f"{written}-12-31")
+    if re.fullmatch(r"\d{4}-\d{2}", written):
+        first = date.fromisoformat(f"{written}-01")
+        return first, first.replace(day=monthrange(first.year, first.month)[1])
+    return date.fromisoformat(written), date.fromisoformat(written)
+
+
+def listed(person, state):
+    """The person's roles in the state's own government, past and future too, with their index."""
+    for index, role in enumerate(person.get("roles") or []):
+        jurisdiction = role.get("jurisdiction", "")
+        if f"/state:{state.lower()}/" in jurisdiction and "/place:" not in jurisdiction:
+            yield index, role
+
+
 def roles(person, state, source, day):
     pid = text(person["id"])
     if not re.fullmatch(r"ocd-person/[0-9a-f-]{36}", pid):
         raise ValueError("Unexpected Open States person identifier")
-    for index, role in enumerate(person.get("roles") or []):
-        jurisdiction = role.get("jurisdiction", "")
-        if f"/state:{state.lower()}/" not in jurisdiction or "/place:" in jurisdiction:
-            continue
+    current = []
+    for index, role in listed(person, state):
         start, end = role.get("start_date"), role.get("end_date")
-        if start and date.fromisoformat(str(start)) > day:
+        if start and span(start)[0] > day:
             continue
-        if end and date.fromisoformat(str(end)) < day:
+        if end and span(end)[1] < day:
             continue
         kind = text(role["type"])
         office = ROLE_NAMES.get(kind, kind.replace("_", " "))
         office = office[0].upper() + office[1:]
         if role.get("district") is not None:
             office += " · District " + text(str(role["district"]))
-        yield kind, {
+        ending = bool(end) and span(end)[0] <= day
+        current.append((kind, ending, {
             "id": f"{pid}#{index}", "kind": "Officeholder", "name": text(person["name"]),
             "state": state, "place": state, "level": "State", "office": office,
             "source": source, "term": str(end) if end else None, "retrieved": day.isoformat(),
-        }
+        }))
+    # A re-elected person's next term starts on the day this one ends. List only the next one.
+    continuing = {row["office"] for _, ending, row in current if not ending}
+    for kind, ending, row in current:
+        if not (ending and row["office"] in continuing):
+            yield kind, row
 
 
 def build(stream, day, expected=None):
     counts = {state: Counter(legislature=0, executive=0) for state in STATES}
-    ids, offices, rows = set(), set(), []
+    ids, offices, rows, on_file = set(), set(), [], set()
     with zipfile.ZipFile(stream) as archive:
         revision = archive.comment.decode("ascii")
         if not REVISION.fullmatch(revision) or (expected and revision != expected):
@@ -103,12 +127,15 @@ def build(stream, day, expected=None):
                 counts[row["state"]][section] += 1
                 counts[row["state"]][kind if kind != "legislature" else "unicameral"] += 1
                 rows.append(row)
+            if section == "executive" and any(listed(person, state)):
+                on_file.add(state.upper())
     for state, count in counts.items():
         chambers = ("unicameral",) if state == "NE" else ("upper", "lower")
         if not all(count[chamber] for chamber in chambers):
             raise ValueError(f"Missing {state} legislative coverage")
-        # The reviewed December baseline has no executive rows for Alaska or Hawaii.
-        if not count["executive"] and state not in {"AK", "HI"}:
+        # Open States can take months to add newly elected people, so every listed term in a state
+        # can have ended. The result reports that. A state with nobody on file is an error.
+        if not count["executive"] and state not in on_file:
             raise ValueError(f"Unexpected loss of {state} executive coverage")
     payload = encode(sorted(rows, key=lambda row: (row["name"].casefold(), row["id"])))
     return {
@@ -137,6 +164,7 @@ def collect(target, revision=None, archive=None):
         output.write(encode(result) + b"\n")
     counts = result["states"]
     print(result["revision"], result["retrieved"], len(counts), "states", result["count"], "roles")
+    print("No executive listed:", result["missingExecutive"])
     print("No governor listed:", sorted(s for s in counts if not counts[s].get("governor")))
     print(result["sha256"], destination)
 
