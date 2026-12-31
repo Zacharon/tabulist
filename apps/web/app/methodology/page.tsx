@@ -1,3 +1,4 @@
+import { CHANGED_VOTES } from '@civic-ledger/core';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -201,6 +202,12 @@ export default async function MethodologyPage() {
               one Congress. Bills and their policy area come from GovInfo BILLSTATUS, using the
               Congress.gov policy-area list as a neutral topic base. Vote agreement in Compare
               counts only roll calls where both members voted yea or nay, in one Congress.
+            </p>
+            <p>
+              <strong>Votes changed afterwards.</strong> A senator may ask the Senate to change a
+              vote when that does not alter the outcome. Voteview lists {CHANGED_VOTES.length} such
+              votes as first cast. Tabulist counts them as the Senate records them now, and the page
+              of each vote links to the Congressional Record.
             </p>
             <p>
               <strong>Which Congress.</strong> The site holds the Congress in office and the one

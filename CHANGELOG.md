@@ -23,6 +23,11 @@ tagged; the first tag waits for the production-readiness gate and owner approval
   spelling, accents and nicknames ("bernie sandars"), knows initials ("AOC"), and finds a bill by a
   word of its title or its number ("Farm bill", "HR 1"). Also `votes.search` and a better
   `people.search` for the API and MCP.
+- Fixed: three Senate votes were shown as first cast, although the senators had them changed. They now
+  match the Senate's own record, and each vote's page says what changed. The agreement figures for
+  California, Colorado and Maryland move by one vote.
+- The comparison of each state's two senators (`/senate/`) and its New York workbook are part of every
+  build. Before, they were added by hand and a data refresh would have removed them.
 - Fixed: search finds a bill by a title that names another bill's number, and by a title that starts
   with a number or a year ("21st Century…", "2026 appropriations"). A search for only
   punctuation finds nothing instead of everything.

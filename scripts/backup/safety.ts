@@ -26,7 +26,9 @@ export async function persistentRawRoot(
     throw new Error(
       'CIVIC_RAW_ROOT must be owned by the runner user and not writable by other users',
     );
-  const outside = (candidate: string) => candidate === '..' || candidate.startsWith(`..${sep}`);
+  // From one Windows drive to another, `relative` gives the whole path.
+  const outside = (candidate: string) =>
+    candidate === '..' || candidate.startsWith(`..${sep}`) || isAbsolute(candidate);
   if (!outside(relative(repo, path)) || !outside(relative(path, repo)))
     throw new Error('CIVIC_RAW_ROOT must be separate from the checkout and its ancestors');
   const marker = JSON.parse(await readFile(join(path, '.civic-ledger-raw-root.json'), 'utf8')) as {

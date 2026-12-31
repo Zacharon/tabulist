@@ -94,7 +94,9 @@ export const VotesListOutput = z.object({
         ),
       sourceTally: z
         .object({ yea: z.int(), nay: z.int() })
-        .describe('Yea and nay totals as recorded by the source on the rollcall itself'),
+        .describe(
+          'Yea and nay totals as recorded by the source on the rollcall itself, or by the chamber when it changed a vote after the roll call',
+        ),
       tallyCheck: z
         .object({
           status: z.enum(TALLY_CHECK_STATUSES),

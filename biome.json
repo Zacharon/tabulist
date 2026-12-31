@@ -11,6 +11,7 @@
       "**",
       "!**/migrations/meta",
       "!apps/web/dist",
+      "!apps/web/public/senate",
       "!apps/web/static-copy/variants.json",
       "!**/next-env.d.ts",
       "!pnpm-lock.yaml",

@@ -15,6 +15,30 @@ npx wrangler@4.176.0 pages deploy --branch main
 
 `apps/web/static-copy/wrangler.jsonc` names the Pages project and the folder to upload.
 
+Before the upload, compare the votes in the new copy with the House's and Senate's own files
+([what it checks](INGEST.md#votes-changed-after-the-roll-call)). Serve the copy from
+`apps/web/static-copy` with `npx wrangler@4.176.0 pages dev --ip 127.0.0.1 --port 8788`, then run this
+from the repository root. Upload only when it exits with 0. The daily refresh below does not run it yet.
+
+```sh
+python -B scripts/official-votes/check.py data/raw/official-votes --site http://127.0.0.1:8788
+```
+
+It checks both Congresses the site publishes. Two cases in January 2027 need more, and the same two years
+later:
+
+- **The new Congress has no votes in Voteview yet.** A new build then shows only the 119th Congress
+  (DECISIONS A113), so add `--congress 119`. Without it the check fails, because the 120th is not there.
+- **The new build shows the 120th, but only one chamber has voted.** Add `--no-votes-yet senate` (or
+  `house`), after checking on that chamber's site that it is so.
+
+## The Senate comparison
+
+`/senate/` and its New York workbook are two finished files in `apps/web/public/senate`, copied into
+every export and listed in the sitemap. They cover the 119th Congress through December 20, 2026, and a
+refresh does not change them. When a vote is added to `CHANGED_VOTES`, correct both files too:
+`apps/web/test/senate-reader.test.ts` fails until the page shows it.
+
 ## Search engines and page counts
 
 Search engines may list the site (DECISIONS A117). `scripts/static/head.ts` gives each page its one

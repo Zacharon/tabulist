@@ -82,6 +82,13 @@ const checks: Check[] = [
       res.ok && !body.includes('noindex') && !res.headers.get('x-robots-tag')?.includes('noindex'),
   },
   { path: '/sitemap.xml', what: 'lists members', ok: has('/people/tammy-baldwin-b001230</loc>') },
+  { path: '/sitemap.xml', what: 'lists the Senate comparison', ok: has('/senate/</loc>') },
+  { path: '/senate/', what: 'compares New York', ok: has('"ny":{"name":"New York"') },
+  {
+    path: '/senate/Tabulist-New-York.xlsx',
+    what: 'is the workbook',
+    ok: (res, body) => res.ok && body.startsWith('PK'),
+  },
   { path: '/data', what: 'offers the spreadsheet', ok: has('/data/v1/members.csv') },
   { path: '/data/v1/members.csv', what: 'has Tammy Baldwin', ok: has('Tammy Baldwin,senate,WI') },
   { path: '/llms.txt', what: 'leads to the files', ok: has('/data/v1/members.json') },

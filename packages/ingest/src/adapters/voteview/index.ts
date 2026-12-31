@@ -26,7 +26,8 @@ export const voteviewAdapter: SourceAdapter<VoteviewRecord> = {
       'Every House and Senate rollcall, each member position, and DW-NOMINATE ideology estimates (academic, roll-call based).',
   },
   // @2: completeness checks, reconciliation of withdrawn assertions, provisional flag (F3).
-  version: 'voteview@2',
+  // @3: votes a chamber changed after the roll call (A128).
+  version: 'voteview@3',
   dependsOn: ['congress-legislators'],
   scopes: ['congress'],
   // Rollcalls are never swept (BILLSTATUS links them); positions and scores of the congress
