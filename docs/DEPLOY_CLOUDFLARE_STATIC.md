@@ -24,6 +24,17 @@ from the repository root. Upload only when it exits with 0. The daily refresh be
 python -B scripts/official-votes/check.py data/raw/official-votes --site http://127.0.0.1:8788
 ```
 
+It checks both Congresses the site publishes. Each January of an odd year, until the site shows the new
+Congress, add `--congress` with each of the two it does show. While one chamber of the new Congress has
+not voted, add `--no-votes-yet senate` (or `house`), after checking on that chamber's site that it is so.
+
+## The Senate comparison
+
+`/senate/` and its New York workbook are two finished files in `apps/web/public/senate`, copied into
+every export and listed in the sitemap. They cover the 119th Congress through December 20, 2026, and a
+refresh does not change them. When a vote is added to `CHANGED_VOTES`, correct both files too:
+`apps/web/test/senate-reader.test.ts` fails until the page shows it.
+
 ## Search engines and page counts
 
 Search engines may list the site (DECISIONS A117). `scripts/static/head.ts` gives each page its one

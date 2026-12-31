@@ -314,6 +314,8 @@ try {
   );
   const [origin = ''] = origins;
   write('robots.txt', robotsTxt(SITE_URL));
+  // Copied below as it is, not rendered: public/senate/index.html.
+  listed.add('/senate/');
   write('sitemap.xml', sitemap(SITE_URL, listed));
   write('404.html', clean(await (await render(new URL(`${origin}/no-such-page`))).text(), '/404'));
 } finally {
