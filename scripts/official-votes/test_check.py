@@ -518,6 +518,9 @@ class Command(unittest.TestCase):
         for day, sessions in ((date(2025, 2, 28), []), (date(2025, 3, 1), every[::2]),
                               (date(2026, 2, 28), every[::2]), (date(2026, 3, 1), every)):
             self.assertEqual(check.unserved([], 119, day), [gone(name) for name in sessions])
+        self.assertEqual(check.unserved([], 120, date(2027, 2, 28)), [])
+        self.assertEqual(check.unserved([], 120, date(2027, 3, 1)),
+                         [gone(name).replace("119", "120") for name in every[::2]])
         attendance = house([("A000001", "Present")], number=1, kind="QUORUM")
         vote = senate([("Example", "OH", "Yea", "S001")], nay=0)
         self.assertEqual(check.unserved([attendance, vote], 119, date(2026, 3, 1)), [gone(n) for n in every[:3]])
