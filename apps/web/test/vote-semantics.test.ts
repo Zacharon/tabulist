@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { POSITION_LABEL } from '../src/lib/labels';
-import { speakerNote, summarizeTally, VOTE_KEY_CLASS, VOTE_PARTS } from '../src/lib/vote';
+import {
+  changedVoteText,
+  speakerNote,
+  summarizeTally,
+  VOTE_KEY_CLASS,
+  VOTE_PARTS,
+} from '../src/lib/vote';
 
 const css = readFileSync(new URL('../app/globals.css', import.meta.url), 'utf8');
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -297,5 +303,28 @@ describe('speakerNote: members name a candidate, they do not vote yes or no', ()
   it('stays off every other vote, those about the Speaker’s office included', () => {
     for (const question of ['On Motion to Table', 'On Passage'])
       expect(speakerNote({ question, result: 'Passed' }, { yea: 359, nay: 43 })).toBeNull();
+  });
+});
+
+describe('changedVoteText: a vote the chamber changed after the roll call', () => {
+  it('says how it was cast, what counts now, and when the chamber agreed', () => {
+    expect(
+      changedVoteText({
+        chamber: 'senate',
+        name: 'Alex Padilla',
+        from: 'nay',
+        to: 'yea',
+        changedOn: '2025-02-04',
+      }),
+    ).toBe(
+      'Alex Padilla first voted Nay. On Feb 4, 2025 the Senate agreed to change the vote to Yea, which did not alter the outcome.',
+    );
+  });
+
+  it('is shown on the page of the vote, with a link to the record', () => {
+    const page = read('../src/components/congress/details.tsx');
+    expect(page).toContain('changedVotesOn(rollcall)');
+    expect(page).toContain('changedVoteText(');
+    expect(page).toContain('recordUrl');
   });
 });

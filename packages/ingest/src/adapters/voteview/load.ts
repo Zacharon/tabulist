@@ -1,3 +1,4 @@
+import { CHANGED_VOTES } from '@civic-ledger/core';
 import {
   bulkUpsert,
   conflictUpdateSet,
@@ -110,6 +111,9 @@ const COUNT_KEYS = [
   'votes_unmatched_member',
   'votes_icpsr_not_in_members',
   'votes_unknown_rollcall',
+  'votes_changed_after_roll_call',
+  'votes_changed_already_in_source',
+  'votes_changed_not_found',
   'stale_rows_deleted',
   'stale_vote_positions_deleted',
   'stale_ideology_scores_deleted',
@@ -129,6 +133,8 @@ interface SnapshotState {
   listedMembers: Set<string>;
   /** Vote rows (any cast code) per rollcall of the rollcalls file. */
   voteRowsByRollcall: Map<string, number>;
+  /** The chamber's own number → Voteview's, for every rollcall of the rollcalls file. */
+  rollcallByClerkNumber: Map<string, number>;
   /** rollcallId * POSITION_KEY_SPAN + personId → the icpsr whose recorded position it holds. */
   positionOwner: Map<number, string>;
   unknownRollcallVotes: number;
@@ -157,6 +163,7 @@ export async function loadVoteview(
     bioguideByIcpsr: new Map(),
     listedMembers: new Set(),
     voteRowsByRollcall: new Map(),
+    rollcallByClerkNumber: new Map(),
     positionOwner: new Map(),
     unknownRollcallVotes: 0,
     firstUnknownRollcall: null,
@@ -182,7 +189,10 @@ export async function loadVoteview(
     if (kind === 'rollcall') {
       const rows = ofKind(items, 'rollcall');
       await upsertRollcalls(db, ctx, rows, rollcallIds);
-      for (const r of rows) snap.voteRowsByRollcall.set(rollKey(r), 0);
+      for (const r of rows) {
+        snap.voteRowsByRollcall.set(rollKey(r), 0);
+        claimClerkNumber(snap, r);
+      }
       counts.add('rollcalls', rows.length);
     }
     if (kind === 'vote') {
@@ -198,6 +208,7 @@ export async function loadVoteview(
 
   checkpoint();
   await assertComplete(db, ctx, snap, counts);
+  await applyChangedVotes(db, ctx, congress, counts);
   await reconcile(db, ctx, congress, counts, checkpoint);
   return counts.toJSON();
 }
@@ -220,11 +231,25 @@ function describeRollKey(key: string): string {
   return `${match[1] === 'H' ? 'House' : 'Senate'} ${match[2]}`;
 }
 
+/** C9: the chamber's own number finds a vote and links to its official page, so it names one. */
+function claimClerkNumber(snap: SnapshotState, r: RollcallRecord): void {
+  if (r.session === null || r.clerkNumber === null) return;
+  const name = `${chamberName(r.chamber)} session ${r.session} roll call ${r.clerkNumber}`;
+  const other = snap.rollcallByClerkNumber.get(name) ?? r.number;
+  if (other !== r.number) {
+    throw new VoteviewIncompleteError([
+      `${name} is both ${other} and ${r.number} in ${snap.files.rollcalls}`,
+    ]);
+  }
+  snap.rollcallByClerkNumber.set(name, r.number);
+}
+
 /**
  * Completeness rules C2-C5 and C8 over the whole snapshot (C1 one congress is enforced by
- * the parser with file and line; C6 one Bioguide per icpsr and C7 one position per person
- * and rollcall are refused as soon as they are seen). Each names its first offender. All
- * run before anything is reconciled, and a refusal rolls the whole load back (A50).
+ * the parser with file and line; C6 one Bioguide per icpsr, C7 one position per person and
+ * rollcall and C9 one rollcall per clerk number are refused as soon as they are seen). Each
+ * names its first offender. All run before anything is reconciled, and a refusal rolls the
+ * whole load back (A50).
  */
 async function assertComplete(
   db: Db,
@@ -289,6 +314,99 @@ async function assertComplete(
   }
 
   if (problems.length > 0) throw new VoteviewIncompleteError(problems);
+}
+
+/**
+ * Sets the votes a chamber changed after the roll call (`CHANGED_VOTES`), with the totals, to what
+ * the chamber records. Voteview may have corrected the position, the totals, both or neither. When
+ * it lists the roll call on another day, with any other totals, or without a yea or nay from that
+ * member, this is another vote or one we no longer understand, so the load is refused. A roll call
+ * the snapshot does not have at all is only counted.
+ */
+async function applyChangedVotes(
+  db: Db,
+  ctx: LoadContext,
+  congress: number,
+  counts: VoteviewCounts,
+): Promise<void> {
+  for (const change of CHANGED_VOTES.filter((c) => c.congress === congress)) {
+    // Only rows of this snapshot. The reconciliation is about to withdraw the other positions.
+    const [roll] = await db
+      .select({
+        id: rollcall.id,
+        date: rollcall.voteDate,
+        yea: rollcall.yeaCount,
+        nay: rollcall.nayCount,
+      })
+      .from(rollcall)
+      .where(
+        and(
+          eq(rollcall.congress, change.congress),
+          eq(rollcall.chamber, change.chamber),
+          eq(rollcall.session, change.session),
+          eq(rollcall.clerkNumber, change.clerkNumber),
+          eq(rollcall.ingestRunId, ctx.ingestRunId),
+        ),
+      );
+    if (!roll) {
+      counts.add('votes_changed_not_found');
+      continue;
+    }
+    const [vote] = await db
+      .select({
+        id: votePosition.id,
+        position: votePosition.position,
+        sourceKey: votePosition.sourceKey,
+      })
+      .from(votePosition)
+      .innerJoin(personIdentifier, eq(personIdentifier.personId, votePosition.personId))
+      .where(
+        and(
+          eq(votePosition.rollcallId, roll.id),
+          eq(votePosition.ingestRunId, ctx.ingestRunId),
+          eq(personIdentifier.scheme, 'bioguide'),
+          eq(personIdentifier.value, change.bioguide),
+        ),
+      );
+    const { yea, nay } = change;
+    const moved = change.to === 'yea' ? 1 : -1;
+    const totalsNow = roll.yea === yea && roll.nay === nay;
+    const problems: string[] = [];
+    if (roll.date !== change.votedOn) {
+      problems.push(`is dated ${roll.date} and not ${change.votedOn}`);
+    }
+    if (!totalsNow && !(roll.yea === yea - moved && roll.nay === nay + moved)) {
+      problems.push(
+        `is listed as ${roll.yea} to ${roll.nay} and not as ${yea} to ${nay} or ${yea - moved} to ${nay + moved}`,
+      );
+    }
+    if (vote?.position !== 'yea' && vote?.position !== 'nay') {
+      problems.push(`has no yea or nay from ${change.name}`);
+    }
+    if (!vote || problems.length > 0) {
+      throw new VoteviewIncompleteError([
+        `${chamberName(change.chamber)} session ${change.session} roll call ${change.clerkNumber}, where ` +
+          `${change.name} changed a vote, ${problems.join(', ')}`,
+      ]);
+    }
+    if (totalsNow && vote.position === change.to) {
+      counts.add('votes_changed_already_in_source');
+      continue;
+    }
+    await db.transaction(async (tx) => {
+      if (vote.position === change.from) {
+        await tx
+          .update(votePosition)
+          .set({ position: change.to, sourceKey: `${vote.sourceKey}+changed:${change.changedOn}` })
+          .where(eq(votePosition.id, vote.id));
+      }
+      await tx
+        .update(rollcall)
+        .set({ yeaCount: yea, nayCount: nay })
+        .where(eq(rollcall.id, roll.id));
+    });
+    counts.add('votes_changed_after_roll_call');
+  }
 }
 
 /**

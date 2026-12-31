@@ -1,3 +1,6 @@
+import type { ChangedVote } from '@civic-ledger/core';
+import { chamberLabel, formatDate } from './format';
+
 /**
  * Roll-call vote presentation, shared by every vote meter, legend and table cell.
  *
@@ -55,6 +58,18 @@ export function speakerNote(
         ? ', who won'
         : ', who had the most votes but not a majority';
   return `In a Speaker election, ${forLeader} means a vote for ${leader}${outcome}. ${forOther} means a vote for someone else.`;
+}
+
+/** What a page says about a vote the chamber changed after the roll call (`CHANGED_VOTES`). */
+export function changedVoteText({
+  chamber,
+  name,
+  from,
+  to,
+  changedOn,
+}: Pick<ChangedVote, 'chamber' | 'name' | 'from' | 'to' | 'changedOn'>) {
+  const label = (position: 'yea' | 'nay') => VOTE_PARTS.find((p) => p.key === position)?.label;
+  return `${name} first voted ${label(from)}. On ${formatDate(changedOn)} the ${chamberLabel(chamber)} agreed to change the vote to ${label(to)}, which did not alter the outcome.`;
 }
 
 export interface TallySegment {

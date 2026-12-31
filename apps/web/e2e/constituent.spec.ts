@@ -45,6 +45,77 @@ test('a Speaker election says what Yea and Nay mean, in the list and on its own 
   await expect(page.getByText(note)).toBeVisible();
 });
 
+test('a vote the Senate changed later says so on its own page, with the record', async ({
+  page,
+}) => {
+  await page.route('**/data/v1/congress.json', async (route) => {
+    const file = await (await route.fetch()).json();
+    const vote = file.votes.find(
+      (v: { rollcall: { chamber: string } }) => v.rollcall.chamber === 'senate',
+    );
+    Object.assign(vote.rollcall, {
+      congress: 119,
+      session: 1,
+      clerkNumber: 26,
+      voteDate: '2025-01-30',
+      question: 'On the Nomination',
+      result: 'Nomination Confirmed',
+    });
+    Object.assign(vote, { bill: null, description: null });
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/congress#all');
+  await page.getByRole('link', { name: 'On the Nomination' }).first().click();
+  await expect(page.getByText('Alex Padilla first voted Nay.')).toContainText(
+    'On Feb 4, 2025 the Senate agreed to change the vote to Yea, which did not alter the outcome.',
+  );
+  await expect(
+    page.getByRole('link', { name: 'Read it in the Congressional Record' }),
+  ).toHaveAttribute(
+    'href',
+    'https://www.govinfo.gov/content/pkg/CREC-2025-02-04/html/CREC-2025-02-04-pt1-PgS574.htm',
+  );
+});
+
+test('a roll call the source withdrew shows no counts, and no note about a vote that is gone', async ({
+  page,
+}) => {
+  await page.route('**/data/v1/congress.json', async (route) => {
+    const file = await (await route.fetch()).json();
+    const vote = file.votes.find(
+      (v: { rollcall: { chamber: string } }) => v.rollcall.chamber === 'senate',
+    );
+    Object.assign(vote.rollcall, {
+      congress: 119,
+      session: 1,
+      clerkNumber: 26,
+      voteDate: '2025-01-30',
+      question: 'On the Nomination',
+    });
+    Object.assign(vote, {
+      bill: null,
+      description: null,
+      tally: { yea: 0, nay: 0, present: 0, notVoting: 0 },
+      byParty: [],
+      sourceTally: { yea: 80, nay: 17 },
+      tallyCheck: { status: 'differs_from_source', yeaDifference: -80, nayDifference: -17 },
+    });
+    for (const m of file.members)
+      m.positions = `${m.positions.slice(0, vote.line)}-${m.positions.slice(vote.line + 1)}`;
+    await route.fulfill({ json: file });
+  });
+  await page.goto('/congress#all');
+  await page.getByRole('link', { name: 'On the Nomination' }).first().click();
+  await expect(
+    page.getByText(
+      'No votes are on file for this roll call. The last count on file is 80 yea and 17 nay.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByRole('term')).toHaveCount(0);
+  await expect(page.getByText('first voted')).toHaveCount(0);
+  await expect(page.getByLabel('Member name')).toHaveCount(0);
+});
+
 test('malformed currency is explained without changing the filter to twelve dollars', async ({
   page,
 }) => {

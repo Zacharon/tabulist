@@ -215,7 +215,8 @@ congress's rollcalls (both chambers) and `dw-nominate` `ideology_score` rows of 
 congress that this run did not write. That covers a vote changed to cast code 0 or
 removed, a score whose `nominate_dim1` is now empty, and a vote or score left under the
 person an icpsr used to map to (votes are keyed by the person the snapshot's members file
-gives the icpsr, by Bioguide id, never by name; `source_key` stays `<rollKey>:<icpsr>`).
+gives the icpsr, by Bioguide id, never by name; `source_key` stays `<rollKey>:<icpsr>`, except
+for a vote changed after the roll call, below).
 A Voteview-owned `icpsr` identifier follows a corrected mapping (`icpsr_reassigned`);
 one owned by congress-legislators is never moved (`icpsr_held_by_other_person`).
 Rollcall rows are never deleted (BILLSTATUS links them); a rollcall missing from the
@@ -238,6 +239,49 @@ run (`voteview snapshot incomplete: …`, rolled back, nothing changed):
 | C7 one position per person and rollcall | two icpsrs map to the same person with a position on the same rollcall | one source vote would silently replace another |
 | C8a members resolve | more than 10% of member rows match no person, judged from 20 member rows | congress-legislators is behind; rerun it first |
 | C8b votes name listed members | more than 1% of vote rows name an icpsr the members file lacks, judged from 1,000 vote rows | members file truncated or from another moment |
+| C9 one rollcall per clerk number | two rollcalls of one chamber and session have the same `clerk_rollnumber` | that number finds the vote and links to its official page |
+
+### Votes changed after the roll call
+
+A senator may ask the Senate to change a vote when that does not alter the outcome. The Senate
+then corrects its own roll-call file. Voteview may keep the first version, in the position and in
+the totals. `CHANGED_VOTES` (`packages/core/src/changed-votes.ts`) lists the ones we know, each with
+the day of the vote, its Congressional Record page and the Senate's totals. After the checks above,
+the loader sets the position and the totals to those. Voteview may have corrected the vote, the
+totals, both or neither. When the snapshot has a roll call with that number, the run is refused if it
+is dated another day, if its totals are neither the first nor the new ones, or if it has no yea or
+nay from that senator. It may then be another vote. The error names the roll call and each of these
+that is wrong, and nothing is changed: check the vote on senate.gov, then correct or remove the entry.
+When the snapshot has no roll call with that number, the change is only counted
+(`votes_changed_not_found`). When the position is no longer Voteview's, the row's `source_key` ends
+in `+changed:<date>`.
+
+To look for new ones, compare the public site with the chambers' own files:
+
+    python -B scripts/official-votes/check.py data/raw/official-votes
+
+It needs no database and shares no code with the site. The first run downloads one Congress in about
+ten minutes. Later runs fetch new roll calls and Senate votes of the last 60 days. To check a build
+before it goes live, serve it and add `--site http://127.0.0.1:3000`. Without `--congress` it checks
+the Congress in office on that day.
+
+It prints how many roll calls and votes it compared in each chamber of each Congress. Read those
+lines: a chamber with no official files and no roll calls on the site shows 0 and does not fail.
+These do fail:
+
+- a chamber with roll calls on the site and no official files, or with official files and no vote by
+  a current member compared; a Congress without official files
+- someone in office who voted and whom the site leaves out, or someone on the site who is not in office
+  under the same id, name and state
+- an official file whose votes do not add up to its totals
+- two members with one id, two roll calls with one column, or a member without a position for each
+  roll call
+- a Speaker election where the site's leading name is not the one called most often in the Clerk's
+  file, or where two names are level
+
+For a difference it reports, open the roll call on senate.gov and search the Congressional
+Record of the following days for "Change of vote". Add the vote with its day, that page and the
+new totals, or copy the printed line into `ACCEPTED` with the reason.
 
 Thresholds live in `VOTEVIEW_COMPLETENESS` (`adapters/voteview/load.ts`). The shrink
 guard still bounds what a passing snapshot may delete (10% of a dataset per congress by
@@ -292,6 +336,7 @@ sharply between runs.
 | `voteview.stale_vote_positions_deleted`, `stale_ideology_scores_deleted` | small (corrections) | A jump means Voteview withdrew or re-attributed many assertions: compare with the previous run's snapshot before trusting it. |
 | `voteview.rollcalls_absent_from_snapshot`, `icpsr_reassigned` | 0 | Voteview dropped a rollcall or corrected an icpsr mapping: check the previous snapshot. |
 | `voteview.votes_icpsr_not_in_members` | 0 | Vote rows for members the members file lacks (refused above 1%). |
+| `voteview.votes_changed_after_roll_call` | 3 (119th) | Lower means Voteview caught up (`votes_changed_already_in_source`): remove the entry. `votes_changed_not_found` should be 0: it counts listed changes whose roll call number is not in the snapshot. |
 | `voteview.ideology_missing_dim1` | 2 (new members) | Normal for members with few votes. |
 | `fec-bulk.pas2_amendment_superseded`, `pas2_duplicate_reports` | 2, 10 | A jump means FEC changed how amendments appear: review A13. |
 | `fec-bulk.ie_implausible_amount_dropped` | 15 | New bogus filings; check none is a real buy. |

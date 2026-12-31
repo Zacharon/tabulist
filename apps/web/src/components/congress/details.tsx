@@ -3,8 +3,9 @@
 import { useState } from 'react';
 import { PartyBreakdown } from '@/components/charts/party-breakdown';
 import { chamberLabel, formatDate, rollCallNumber, safeHref, seatLabel } from '@/lib/format';
-import { speakerNote, VOTE_PARTS } from '@/lib/vote';
+import { changedVoteText, speakerNote, summarizeTally, VOTE_PARTS } from '@/lib/vote';
 import { congressName } from '@/lib/vote-record';
+import { changedVotesOn } from '../../../../../packages/core/src/changed-votes';
 import { POSITION_CODES } from '../../../../../packages/core/src/position-codes';
 import type { Member, Vote } from './types';
 
@@ -93,19 +94,12 @@ function BillRecord({ bill, actions }: { bill: Bill; actions: Vote[] }) {
   );
 }
 
-function RollCall({
-  vote,
-  members,
-  selected,
-}: {
-  vote: Vote;
-  members: Member[];
-  selected: Member[];
-}) {
-  const { rollcall, bill, tally, byParty, tallyCheck, sourceTally } = vote;
+type RollCallProps = { vote: Vote; members: Member[]; selected: Member[] };
+
+function RollCall({ vote, members, selected }: RollCallProps) {
+  const { rollcall, bill, tally, sourceTally } = vote;
   const href = safeHref(vote.officialUrl);
   const title = rollcall.question || rollLabel(rollcall);
-  const note = speakerNote(rollcall, sourceTally);
 
   const { sourceId, sourceKey, retrievedAt } = rollcall.provenance;
   return (
@@ -145,7 +139,34 @@ function RollCall({
         · {sourceId} · {sourceKey} · Retrieved {formatDate(retrievedAt)}
       </p>
       <h3 className="subsection-title mt-6">{rollcall.result || 'Result unavailable'}</h3>
+      {summarizeTally(tally).total > 0 ? (
+        <Positions vote={vote} members={members} selected={selected} />
+      ) : (
+        <p className="mt-2 text-ink-2">
+          No votes are on file for this roll call. The last count on file is {sourceTally.yea} yea
+          and {sourceTally.nay} nay.
+        </p>
+      )}
+    </article>
+  );
+}
+
+/** Everything that rests on how each member voted. */
+function Positions({ vote, members, selected }: RollCallProps) {
+  const { rollcall, tally, byParty, tallyCheck, sourceTally } = vote;
+  const note = speakerNote(rollcall, sourceTally);
+  return (
+    <>
       {note && <p className="mt-2 text-ink-2">{note}</p>}
+      {changedVotesOn(rollcall).map((change) => (
+        <p key={change.bioguide} className="mt-2 text-ink-2">
+          {changedVoteText(change)}{' '}
+          <a href={change.recordUrl} rel="noreferrer" className="link">
+            Read it in the Congressional Record
+          </a>
+          .
+        </p>
+      ))}
       <dl className="mt-3 grid grid-cols-2 gap-3 border-t-2 border-ink pt-3 sm:grid-cols-4">
         {VOTE_PARTS.map((part) => (
           <div key={part.key}>
@@ -181,7 +202,7 @@ function RollCall({
         <PartyBreakdown byParty={byParty} tally={tally} placement="list" />
       </div>
       <Roll members={members} line={vote.line} />
-    </article>
+    </>
   );
 }
 
