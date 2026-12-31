@@ -61,7 +61,12 @@ test('a vote the Senate changed later says so on its own page, with the record',
       question: 'On the Nomination',
       result: 'Nomination Confirmed',
     });
-    Object.assign(vote, { bill: null, description: null });
+    Object.assign(vote, {
+      bill: null,
+      description: null,
+      sourceTally: { yea: 80, nay: 17 },
+      tallyCheck: { status: 'differs_from_source', yeaDifference: -1, nayDifference: 0 },
+    });
     await route.fulfill({ json: file });
   });
   await page.goto('/congress#all');
@@ -75,6 +80,8 @@ test('a vote the Senate changed later says so on its own page, with the record',
     'href',
     'https://www.govinfo.gov/content/pkg/CREC-2025-02-04/html/CREC-2025-02-04-pt1-PgS574.htm',
   );
+  // These totals are the Senate's. The source still has the ones from before the change.
+  await expect(page.getByText('The Senate reports 80 yea and 17 nay.')).toBeVisible();
 });
 
 test('a roll call the source withdrew shows no counts, and no note about a vote that is gone', async ({

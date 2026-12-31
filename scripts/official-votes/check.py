@@ -145,21 +145,26 @@ def meaning(cast, leader):
 
 
 def broken(site):
-    """Why the site's file cannot be read one way only: a shared id or column would hide a vote."""
+    """Why the site's file cannot be read one way only: a shared id, page or column would hide a vote."""
     for bioguide, times in Counter(m["slug"].rsplit("-", 1)[1].upper() for m in site["members"]).items():
         if times > 1:
             yield f"{bioguide} is on the site {times} times"
-    columns = len(site["votes"])
-    if (sorted(vote["line"] for vote in site["votes"]) != list(range(columns))
-            or any(len(member["positions"]) != columns for member in site["members"])):
+    pages = Counter("vote-{congress}-{chamber}-{number}".format(**vote["rollcall"]) for vote in site["votes"])
+    for page, times in pages.items():
+        if times > 1:
+            yield f"{times} roll calls share the page {page}"
+    lines = [vote["line"] for vote in site["votes"]]
+    if (any(type(line) is not int for line in lines) or sorted(lines) != list(range(len(lines)))
+            or any(len(member["positions"]) != len(lines) for member in site["members"])):
         yield "the site does not have one position for each member and roll call"
 
 
-def compare(official, congress, site, senate_ids, in_office, checked=None):
+def compare(official, congress, site, ids, in_office, checked=None):
     """Yield a sentence for every difference in one Congress. `site` is /data/v1/congress.json.
 
-    `in_office` has a name and a state for each id. What could not be compared is a difference too, so
-    a skipped chamber never looks like agreement.
+    `ids` has the Bioguide id for each id a chamber uses, and `in_office` a name and a state for each
+    Bioguide id. What could not be compared is a difference too, so a skipped chamber never looks like
+    agreement.
     """
     checked = Counter() if checked is None else checked
     if not official:
@@ -201,7 +206,7 @@ def compare(official, congress, site, senate_ids, in_office, checked=None):
         wants = [meaning(cast, leader) for _, cast in theirs["casts"]]
         added = {part: wants.count(code) for part, code in zip(PARTS, "ynpx")}
         totals = theirs["tally"] or added
-        if not wants or added != totals:
+        if not wants or "?" in wants or added != totals:
             yield f"{name}: the {len(wants)} votes in the official file do not add up to its totals"
         # The page counts its members. The download and the agreement figures use the source's own total.
         for kind, parts in (("tally", PARTS), ("sourceTally", PARTS[:2])):
@@ -211,10 +216,10 @@ def compare(official, congress, site, senate_ids, in_office, checked=None):
         checked[*key[:2], "roll calls"] += 1
         seen = set()
         for (person, cast), want in zip(theirs["casts"], wants):
-            bioguide = senate_ids.get(person) if key[1] == "senate" else person
+            bioguide = ids[key[1]].get(person)
             member = members.get(bioguide)
             if bioguide is None:
-                yield f"{name}: no person has the Senate id {person}"
+                yield f"{name}: no person has the {key[1].title()} id {person!r}"
             if member is None:  # The site gives positions for current members. This one has left, or is lost.
                 if bioguide in in_office:
                     absent.add(bioguide)
@@ -305,7 +310,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     site = json.loads(get(f"{args.site}/data/v1/congress.json"))
     left, serving = (json.loads(get(PEOPLE.format(part))) for part in ("historical", "current"))
-    senate_ids = {p["id"]["lis"]: p["id"]["bioguide"] for p in left + serving if "lis" in p["id"]}
+    ids = {"house": {p["id"]["bioguide"]: p["id"]["bioguide"] for p in left + serving},
+           "senate": {p["id"]["lis"]: p["id"]["bioguide"] for p in left + serving if "lis" in p["id"]}}
     in_office = {p["id"]["bioguide"]: (
         p["name"].get("official_full") or f"{p['name']['first']} {p['name']['last']}", p["terms"][-1]["state"])
         for p in serving}
@@ -314,7 +320,7 @@ def main(argv=None):
         if not args.offline:
             download(args.folder, congress, date.today())
         official = load(args.folder, congress)
-        found += compare(official, congress, site, senate_ids, in_office, checked)
+        found += compare(official, congress, site, ids, in_office, checked)
         found += [f"{congress}th Congress, {chamber.title()}: no vote by a current member was compared"
                   for chamber in sorted({vote["key"][1] for vote in official})
                   if not checked[congress, chamber, "votes"]]

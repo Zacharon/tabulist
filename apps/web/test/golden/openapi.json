@@ -7445,7 +7445,7 @@
                               "nay"
                             ],
                             "additionalProperties": false,
-                            "description": "Yea and nay totals as recorded by the source on the rollcall itself"
+                            "description": "Yea and nay totals as recorded by the source on the rollcall itself, or by the chamber when it changed a vote after the roll call"
                           },
                           "tallyCheck": {
                             "type": "object",

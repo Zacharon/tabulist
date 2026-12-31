@@ -51,7 +51,7 @@ def site(positions, chamber="house", number=2, session=1, day="2025-01-03", yea=
     return {
         "votes": [{"line": 0, "tally": {"yea": yea, "nay": nay, "present": 0, "notVoting": 0},
                    "sourceTally": {"yea": yea, "nay": nay},
-                   "rollcall": {"congress": 119, "chamber": chamber, "session": session,
+                   "rollcall": {"congress": 119, "chamber": chamber, "session": session, "number": number,
                                 "clerkNumber": number, "voteDate": day, "result": result}}],
         "members": [{"slug": slug, "name": name, "state": state, "positions": position}
                     for slug, name, state, position in positions],
@@ -65,8 +65,9 @@ VOTES = [("A000001", "Yea"), ("B000002", "No")]
 
 
 def add(ours, vote):
-    """Another roll call, in a column of its own where nobody has a position yet."""
-    ours["votes"].append({**vote, "line": len(ours["votes"])})
+    """Another roll call, with a page and a column of its own, where nobody has a position yet."""
+    line = len(ours["votes"])
+    ours["votes"].append({**vote, "line": line, "rollcall": {**vote["rollcall"], "number": 900 + line}})
     for member in ours["members"]:
         member["positions"] += "-"
 
@@ -76,11 +77,15 @@ def roster(*people):
     return {slug.rsplit("-", 1)[1].upper(): (name, state) for slug, name, state, *_ in people}
 
 
-def found(official, ours, ids=None, in_office=None, checked=None):
+IDS = {"house": {bioguide: bioguide for bioguide in ("A000001", "B000002", "C000003")},
+       "senate": {"S293": "G000359", "S441": "G000607", "S001": "A000001"}}
+
+
+def found(official, ours, in_office=None, checked=None):
     """What it reports, without the name of the roll call. Everyone on the site is in office if not told otherwise."""
     if in_office is None:
         in_office = {m["slug"].rsplit("-", 1)[1].upper(): (m["name"], m["state"]) for m in ours["members"]}
-    texts = check.compare([official] if official else [], 119, ours, ids or {}, in_office, checked)
+    texts = check.compare([official] if official else [], 119, ours, IDS, in_office, checked)
     return [text.split(": ", 1)[1] for text in texts]
 
 
@@ -160,6 +165,15 @@ class House(unittest.TestCase):
         self.assertEqual(found(house([("A000001", "Perhaps")], totals=(1, 0)), site([ANN + ("y",)], nay=0)),
                          ["the 1 votes in the official file do not add up to its totals",
                           "Ann Example is 'y', officially Perhaps"])
+        # Someone who has left is not on the site, so only the count can show it.
+        self.assertEqual(found(house(VOTES + [("C000003", "Perhaps")]), site([ANN + ("y",), BOB + ("n",)])),
+                         ["the 3 votes in the official file do not add up to its totals"])
+
+    def test_an_id_that_nobody_has(self):
+        # Whoever cast this vote was not compared with anyone, even if the site shows it as missing.
+        for person in ("", "Z000999"):
+            self.assertEqual(found(house([VOTES[0], (person, "No")]), site([ANN + ("y",), BOB + ("-",)])),
+                             [f"no person has the House id {person!r}"])
 
     def test_day(self):
         self.assertEqual(found(house(VOTES), site([ANN + ("y",), BOB + ("n",)], day="2025-01-04")),
@@ -167,19 +181,18 @@ class House(unittest.TestCase):
 
 
 class Senate(unittest.TestCase):
-    IDS = {"S293": "G000359", "S441": "G000607", "S001": "A000001"}
     DARLINE = ("darline-graham-g000607", "Darline Graham", "SC")
 
     def test_two_senators_of_one_name_and_state(self):
         # Lindsey Graham cast this vote. Darline Graham took the seat three weeks later.
         vote = senate([("Graham", "SC", "Nay", "S293"), ("Example", "OH", "Yea", "S001")])
         ours = site([self.DARLINE + ("-",), ANN + ("y",)], "senate", 192, 2, "2026-06-24")
-        self.assertEqual(found(vote, ours, self.IDS), [])
+        self.assertEqual(found(vote, ours), [])
 
     def test_id_that_belongs_to_someone_else(self):
         vote = senate([("Graham", "SC", "Yea", "S001")], nay=0)
         ours = site([ANN + ("y",)], "senate", 192, 2, "2026-06-24", nay=0)
-        self.assertEqual(found(vote, ours, self.IDS), ["S001 is Graham of SC, not Ann Example"])
+        self.assertEqual(found(vote, ours), ["S001 is Graham of SC, not Ann Example"])
 
     def test_a_last_name_is_whole_words(self):
         for last, name, same in (
@@ -192,12 +205,12 @@ class Senate(unittest.TestCase):
             vote = senate([(last, "OH", "Yea", "S001")], nay=0)
             ours = site([(ANN[0], name, "OH", "y")], "senate", 192, 2, "2026-06-24", nay=0)
             with self.subTest(last=last, name=name):
-                self.assertEqual(found(vote, ours, self.IDS), [] if same else [f"S001 is {last} of OH, not {name}"])
+                self.assertEqual(found(vote, ours), [] if same else [f"S001 is {last} of OH, not {name}"])
 
     def test_unknown_id(self):
         vote = senate([("Newcomer", "OH", "Yea", "S999")], nay=0)
-        self.assertEqual(found(vote, site([], "senate", 192, 2, "2026-06-24", nay=0), self.IDS),
-                         ["no person has the Senate id S999"])
+        self.assertEqual(found(vote, site([], "senate", 192, 2, "2026-06-24", nay=0)),
+                         ["no person has the Senate id 'S999'"])
 
 
 class NothingSkipped(unittest.TestCase):
@@ -227,7 +240,7 @@ class NothingSkipped(unittest.TestCase):
         vote = senate([("Graham", "SC", "Nay", "S293"), ("Example", "OH", "Yea", "S001")])
         ours = site([("lindsey-graham-g000359", "Darline Graham", "SC", "n"), ANN + ("y",)],
                     "senate", 192, 2, "2026-06-24")
-        self.assertEqual(found(vote, ours, Senate.IDS, roster(Senate.DARLINE, ANN)),
+        self.assertEqual(found(vote, ours, roster(Senate.DARLINE, ANN)),
                          [f"Darline Graham of SC is on the site as G000359{self.NOBODY}"])
 
     def test_an_official_file_without_all_its_votes(self):
@@ -263,14 +276,31 @@ class NothingSkipped(unittest.TestCase):
         for lines, positions, right in (((0, 1), ("yy", "nn"), True), ((1, 0), ("yy", "nn"), True),
                                         ((0, 0), ("yn", "ny"), False), ((1, 1), ("ny", "yn"), False),
                                         ((0, -1), ("yy", "nn"), False), ((0, 2), ("yyy", "nnn"), False),
-                                        ((0, 1), ("yyn", "nnn"), False), ((0, 1), ("yy", "n"), False)):
+                                        ((0, 1), ("yyn", "nnn"), False), ((0, 1), ("yy", "n"), False),
+                                        # Python takes these for a number. The page finds no votes there.
+                                        ((False, 1), ("yy", "nn"), False), ((0, True), ("yy", "nn"), False),
+                                        ((None, 1), ("yy", "nn"), False), (("0", 1), ("yy", "nn"), False)):
             ours = site([ANN + (positions[0],), BOB + (positions[1],)])
             ours["votes"] += site([], number=3)["votes"]
             for vote, line in zip(ours["votes"], lines):
                 vote["line"] = line
             with self.subTest(lines=lines, positions=positions):
-                self.assertEqual(list(check.compare(official, 119, ours, {}, roster(ANN, BOB))), [] if right else [
+                self.assertEqual(list(check.compare(official, 119, ours, IDS, roster(ANN, BOB))), [] if right else [
                     "119th Congress: the site does not have one position for each member and roll call"])
+
+
+    def test_each_roll_call_has_a_page_of_its_own(self):
+        # The page is found by Voteview's number. The first of two roll calls would show for both.
+        official = [house(VOTES), house([("A000001", "No"), ("B000002", "Yea")], number=3)]
+        ours = site([ANN + ("y",), BOB + ("n",)])
+        add(ours, site([], number=3)["votes"][0])
+        for member, positions in zip(ours["members"], ("yn", "ny")):
+            member["positions"] = positions
+        for number, right in ((900, True), (2, False)):
+            ours["votes"][1]["rollcall"]["number"] = number
+            with self.subTest(number=number):
+                self.assertEqual(list(check.compare(official, 119, ours, IDS, roster(ANN, BOB))), [] if right else [
+                    "119th Congress: 2 roll calls share the page vote-119-house-2"])
 
 
 class Page(http.server.BaseHTTPRequestHandler):
@@ -462,7 +492,8 @@ class Accepted(unittest.TestCase):
                    "casts": [("S001", "Yea"), ("S002", "Nay")], "names": {},
                    "tally": {"yea": 1, "nay": 1, "present": 0, "notVoting": 0}}
         for day, accepted in (("2025-02-21", True), ("2025-02-19", False), ("2099-01-01", False)):
-            [text] = check.compare([vote_74], 119, site([], "senate", 74, 1, day), {"S001": "Y01", "S002": "Z02"}, {})
+            [text] = check.compare([vote_74], 119, site([], "senate", 74, 1, day),
+                                   {"senate": {"S001": "Y01", "S002": "Z02"}}, {})
             self.assertEqual(text in check.ACCEPTED, accepted, text)
 
 

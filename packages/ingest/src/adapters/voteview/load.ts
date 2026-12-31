@@ -188,11 +188,8 @@ export async function loadVoteview(
     }
     if (kind === 'rollcall') {
       const rows = ofKind(items, 'rollcall');
+      for (const r of rows) claimRollcall(snap, r);
       await upsertRollcalls(db, ctx, rows, rollcallIds);
-      for (const r of rows) {
-        snap.voteRowsByRollcall.set(rollKey(r), 0);
-        claimClerkNumber(snap, r);
-      }
       counts.add('rollcalls', rows.length);
     }
     if (kind === 'vote') {
@@ -231,8 +228,18 @@ function describeRollKey(key: string): string {
   return `${match[1] === 'H' ? 'House' : 'Senate'} ${match[2]}`;
 }
 
-/** C9: the chamber's own number finds a vote and links to its official page, so it names one. */
-function claimClerkNumber(snap: SnapshotState, r: RollcallRecord): void {
+/**
+ * C9: one row for each roll call, so nothing depends on which of two came last. The chamber's own
+ * number finds a vote and links to its official page, so it names one too.
+ */
+function claimRollcall(snap: SnapshotState, r: RollcallRecord): void {
+  const key = rollKey(r);
+  if (snap.voteRowsByRollcall.has(key)) {
+    throw new VoteviewIncompleteError([
+      `${describeRollKey(key)} has two rows in ${snap.files.rollcalls}`,
+    ]);
+  }
+  snap.voteRowsByRollcall.set(key, 0);
   if (r.session === null || r.clerkNumber === null) return;
   const name = `${chamberName(r.chamber)} session ${r.session} roll call ${r.clerkNumber}`;
   const other = snap.rollcallByClerkNumber.get(name) ?? r.number;
@@ -247,9 +254,9 @@ function claimClerkNumber(snap: SnapshotState, r: RollcallRecord): void {
 /**
  * Completeness rules C2-C5 and C8 over the whole snapshot (C1 one congress is enforced by
  * the parser with file and line; C6 one Bioguide per icpsr, C7 one position per person and
- * rollcall and C9 one rollcall per clerk number are refused as soon as they are seen). Each
- * names its first offender. All run before anything is reconciled, and a refusal rolls the
- * whole load back (A50).
+ * rollcall and C9 one row per rollcall and per clerk number are refused as soon as they are
+ * seen). Each names its first offender. All run before anything is reconciled, and a refusal
+ * rolls the whole load back (A50).
  */
 async function assertComplete(
   db: Db,
@@ -591,7 +598,7 @@ async function upsertRollcalls(
   rows: RollcallRecord[],
   ids: Map<string, number>,
 ) {
-  const values = lastPerKey(rows, rollKey).map((r) => ({
+  const values = rows.map((r) => ({
     congress: r.congress,
     chamber: r.chamber,
     number: r.number,

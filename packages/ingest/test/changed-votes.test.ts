@@ -201,6 +201,28 @@ describe('votes changed after the roll call', () => {
     expect(await stored()).toMatchObject({ position: 'yea', yea: 80, nay: 17 });
   });
 
+  // Whichever row came last used to win, so a wrong one passed in one order and was refused in the other.
+  const row = rollcallLine(79, 18);
+  it.each([
+    ['the same row twice', row],
+    ['another day', row.replace('2025-01-30', '2025-12-20')],
+    ['other totals', rollcallLine(111, 18)],
+    ['another number of the Senate', row.replace(',1,26,', ',1,826,')],
+    ['another result', row.replace('Nomination Confirmed', 'Nomination Rejected')],
+  ])('refuses two rows for one roll call, in either order: %s', async (_, other) => {
+    const { rt } = await load(79, 18, NAY);
+    for (const lines of [
+      [row, other, NEXT_VOTE],
+      [other, row, NEXT_VOTE],
+      [row, NEXT_VOTE, other],
+    ]) {
+      const receipt = await ingestFixture(rt, 'voteview', await voteview(79, 18, NAY, lines));
+      expect(receipt.status).toBe('failed');
+      expect(receipt.error).toMatch(/Senate 26 has two rows in HS119_rollcalls\.csv/);
+      expect(await stored()).toMatchObject({ position: 'yea', yea: 80, nay: 17 });
+    }
+  });
+
   it('says so when the source does not have the roll call', async () => {
     const rt = await testRuntime(handle);
     await ingestFixture(rt, 'congress-legislators');

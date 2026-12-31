@@ -76,6 +76,13 @@ does not exist, the Senate's site sends a redirect, which the download did not e
 noticed, because every run until then had used saved files. A first run into an empty folder now takes
 about nine minutes and a later one under two. A test holds the answers of both sites.
 
+A fourth round changed copies of the files again and found four ways past the check: two roll calls
+with one page address, a House vote without its member id, an extra vote with a word that is not a
+vote, and a column number that Python reads as 0 and the page does not. The importer kept the last of
+two rows for one roll call, so the order of the rows decided whether a wrong one stopped it. All of
+these fail now. None is in the real files: 1,030,797 votes in the 3,676 official ones, and all 113,721
+roll calls Voteview lists since 1789.
+
 On December 31 the command compared the same 917,379 votes on the public site, as it was before this
 change. It reports these three roll calls and the accepted day of vote 74, and nothing else.
 
@@ -84,9 +91,9 @@ change. It reports these three roll calls and the accepted day of vote 74, and n
 - Votes are compared one by one for current members only, because the site publishes positions only
   for them. Votes of members who have left are covered by the totals.
 - The list of who is in office, with names, states and Senate ids, comes from congress-legislators.
-  The site uses it too, so a mistake in that list would not show. For a senator, the state and last
-  name in the Senate's file must also agree. The names in the Clerk's files are not compared, only
-  the ids.
+  The site uses it too, so a mistake in that list would not show. For a senator, the state in the
+  Senate's file must be the same too, and the last name there must be part of the name on the site.
+  The names in the Clerk's files are not compared, only the ids.
 - Speaker elections are checked against the rule the site states: a vote for the leading name is a
   yea. The leading name is the one called most often in the Clerk's file, and the site must give the
   same one. The Clerk gives a total for each name, so yea and nay are counted from the votes. All

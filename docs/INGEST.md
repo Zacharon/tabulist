@@ -239,7 +239,7 @@ run (`voteview snapshot incomplete: …`, rolled back, nothing changed):
 | C7 one position per person and rollcall | two icpsrs map to the same person with a position on the same rollcall | one source vote would silently replace another |
 | C8a members resolve | more than 10% of member rows match no person, judged from 20 member rows | congress-legislators is behind; rerun it first |
 | C8b votes name listed members | more than 1% of vote rows name an icpsr the members file lacks, judged from 1,000 vote rows | members file truncated or from another moment |
-| C9 one rollcall per clerk number | two rollcalls of one chamber and session have the same `clerk_rollnumber` | that number finds the vote and links to its official page |
+| C9 one row per rollcall, and per clerk number | a rollcall has two rows, or two rollcalls of one chamber and session have the same `clerk_rollnumber` | the row that came last would win; the clerk number finds the vote and links to its official page |
 
 ### Votes changed after the roll call
 
@@ -273,9 +273,10 @@ These do fail:
   a current member compared; a Congress without official files
 - someone in office who voted and whom the site leaves out, or someone on the site who is not in office
   under the same id, name and state
-- an official file whose votes do not add up to its totals
-- two members with one id, two roll calls with one column, or a member without a position for each
-  roll call
+- an official file whose votes do not add up to its totals, or with a word that is not a vote
+- a vote in an official file under an id that nobody has
+- two members with one id, two roll calls with one page or one column, or a member without a position
+  for each roll call
 - a Speaker election where the site's leading name is not the one called most often in the Clerk's
   file, or where two names are level
 
@@ -336,7 +337,7 @@ sharply between runs.
 | `voteview.stale_vote_positions_deleted`, `stale_ideology_scores_deleted` | small (corrections) | A jump means Voteview withdrew or re-attributed many assertions: compare with the previous run's snapshot before trusting it. |
 | `voteview.rollcalls_absent_from_snapshot`, `icpsr_reassigned` | 0 | Voteview dropped a rollcall or corrected an icpsr mapping: check the previous snapshot. |
 | `voteview.votes_icpsr_not_in_members` | 0 | Vote rows for members the members file lacks (refused above 1%). |
-| `voteview.votes_changed_after_roll_call` | 3 (119th) | Lower means Voteview caught up (`votes_changed_already_in_source`): remove the entry. `votes_changed_not_found` should be 0: it counts listed changes whose roll call number is not in the snapshot. |
+| `voteview.votes_changed_after_roll_call` | 3 (119th) | Each listed change is counted once: here, in `votes_changed_already_in_source` or in `votes_changed_not_found`. The second means Voteview caught up, so remove the entry. The third should be 0: the snapshot has no roll call with that number, so find out why. |
 | `voteview.ideology_missing_dim1` | 2 (new members) | Normal for members with few votes. |
 | `fec-bulk.pas2_amendment_superseded`, `pas2_duplicate_reports` | 2, 10 | A jump means FEC changed how amendments appear: review A13. |
 | `fec-bulk.ie_implausible_amount_dropped` | 15 | New bogus filings; check none is a real buy. |
