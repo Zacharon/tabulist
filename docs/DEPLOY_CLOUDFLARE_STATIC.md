@@ -24,9 +24,13 @@ from the repository root. Upload only when it exits with 0. The daily refresh be
 python -B scripts/official-votes/check.py data/raw/official-votes --site http://127.0.0.1:8788
 ```
 
-It checks both Congresses the site publishes. Each January of an odd year, until the site shows the new
-Congress, add `--congress` with each of the two it does show. While one chamber of the new Congress has
-not voted, add `--no-votes-yet senate` (or `house`), after checking on that chamber's site that it is so.
+It checks both Congresses the site publishes. Two cases in January 2027 need more, and the same two years
+later:
+
+- **The new Congress has no votes in Voteview yet.** A new build then shows only the 119th Congress
+  (DECISIONS A113), so add `--congress 119`. Without it the check fails, because the 120th is not there.
+- **The new build shows the 120th, but only one chamber has voted.** Add `--no-votes-yet senate` (or
+  `house`), after checking on that chamber's site that it is so.
 
 ## The Senate comparison
 

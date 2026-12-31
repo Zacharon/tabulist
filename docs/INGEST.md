@@ -271,6 +271,8 @@ It prints how many roll calls and votes it compared in each chamber of each Cong
   chamber's site did not answer, looks the same as a chamber that has not voted. In the first days of a
   Congress, name that one with `--no-votes-yet senate` or `house`. It excuses only the newest Congress
   checked, and only when both sides have nothing
+- a session for which the chamber's own site gives no roll calls by March 1 of its year (not with
+  `--offline`)
 - a chamber with roll calls on the site and no official files, or with official files and no vote by
   a current member compared; a Congress without official files
 - someone in office who voted and whom the site leaves out, or someone on the site who is not in office

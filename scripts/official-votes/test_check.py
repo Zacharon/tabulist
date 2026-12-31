@@ -384,10 +384,10 @@ class Command(unittest.TestCase):
         for options in (("--offline",), ()):
             with self.subTest(options=options):
                 code, printed = self.run_check(house_only, self.HOUSE_FILE, *options)
-                self.assertEqual((code, printed.splitlines()), (1, [
+                self.assertEqual((code, printed.splitlines()[:2]), (1, [
                     "119th Congress, House: compared 1 roll calls and 2 votes by current members",
-                    "119th Congress, Senate: compared 0 roll calls and 0 votes by current members",
-                    "0 accepted differences, 1 others", "  " + missing]))
+                    "119th Congress, Senate: compared 0 roll calls and 0 votes by current members"]))
+                self.assertIn("  " + missing + "\n", printed)
         senate_only = site([ANN + ("y",), BOB + ("-",)], "senate", 192, 2, "2026-06-24", nay=0)
         code, printed = self.run_check(senate_only, self.SENATE_FILE, "--offline")
         self.assertEqual(code, 1)
@@ -510,6 +510,19 @@ class Command(unittest.TestCase):
             with self.assertRaisesRegex(OSError, "vote_119_2_00001.xml"):
                 check.download(Path(folder), 119, date(2026, 7, 1))
             check.download(Path(folder), 119, date(2026, 12, 1))  # Too old to change: not fetched again.
+
+    def test_a_session_that_a_chamber_does_not_serve_fails(self):
+        # The build lost the session as well, so both sides agree that there was none.
+        gone = "th Congress, {}: the chamber's own site gave no roll calls".format
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(check, "get", return_value=None), \
+                mock.patch.object(check.time, "sleep"):
+            for day, sessions in ((date(2025, 2, 28), []), (date(2025, 3, 1), [1]), (date(2026, 2, 28), [1]),
+                                  (date(2026, 3, 1), [1, 2])):
+                self.assertEqual(check.download(Path(folder), 119, day), [
+                    "119" + gone(f"{chamber} session {n}") for chamber in ("House", "Senate") for n in sessions])
+        code, printed = self.run_check(self.both(), {**self.HOUSE_FILE, **self.SENATE_FILE})
+        self.assertEqual(code, 1)
+        self.assertIn("119" + gone("Senate session 1"), printed)
 
     def test_a_build_on_this_computer_can_be_read(self):
         with socketserver.TCPServer(("127.0.0.1", 0), Page) as server:
