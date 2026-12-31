@@ -15,6 +15,15 @@ npx wrangler@4.176.0 pages deploy --branch main
 
 `apps/web/static-copy/wrangler.jsonc` names the Pages project and the folder to upload.
 
+Before the upload, compare the votes in the new copy with the House's and Senate's own files
+([what it checks](INGEST.md#votes-changed-after-the-roll-call)). Serve the copy from
+`apps/web/static-copy` with `npx wrangler@4.176.0 pages dev --ip 127.0.0.1 --port 8788`, then run this
+from the repository root. Upload only when it exits with 0. The daily refresh below does not run it yet.
+
+```sh
+python -B scripts/official-votes/check.py data/raw/official-votes --site http://127.0.0.1:8788
+```
+
 ## Search engines and page counts
 
 Search engines may list the site (DECISIONS A117). `scripts/static/head.ts` gives each page its one
