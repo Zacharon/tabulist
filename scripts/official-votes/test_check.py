@@ -288,7 +288,6 @@ class NothingSkipped(unittest.TestCase):
                 self.assertEqual(list(check.compare(official, 119, ours, IDS, roster(ANN, BOB))), [] if right else [
                     "119th Congress: the site does not have one position for each member and roll call"])
 
-
     def test_each_roll_call_has_a_page_of_its_own(self):
         # The page is found by Voteview's number. The first of two roll calls would show for both.
         official = [house(VOTES), house([("A000001", "No"), ("B000002", "Yea")], number=3)]
@@ -296,11 +295,15 @@ class NothingSkipped(unittest.TestCase):
         add(ours, site([], number=3)["votes"][0])
         for member, positions in zip(ours["members"], ("yn", "ny")):
             member["positions"] = positions
-        for number, right in ((900, True), (2, False)):
-            ours["votes"][1]["rollcall"]["number"] = number
-            with self.subTest(number=number):
-                self.assertEqual(list(check.compare(official, 119, ours, IDS, roster(ANN, BOB))), [] if right else [
-                    "119th Congress: 2 roll calls share the page vote-119-house-2"])
+        shared = "2 roll calls share the page vote-119-house-2"
+        # The browser reads 2.0 as 2, so these two would share a page as well.
+        odd = "a roll call's Congress or number is not written as a whole number"
+        for congress, number, wrong in ((119, 900, []), (119, 2, [shared]), (119, 2.0, [odd]), (119.0, 2, [odd]),
+                                        (119, None, [odd]), (119, True, [odd])):
+            ours["votes"][1]["rollcall"].update(congress=congress, number=number)
+            with self.subTest(congress=congress, number=number):
+                self.assertEqual(list(check.compare(official, 119, ours, IDS, roster(ANN, BOB))),
+                                 ["119th Congress: " + problem for problem in wrong])
 
 
 class Page(http.server.BaseHTTPRequestHandler):

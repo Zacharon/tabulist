@@ -83,6 +83,9 @@ two rows for one roll call, so the order of the rows decided whether a wrong one
 these fail now. None is in the real files: 1,030,797 votes in the 3,676 official ones, and all 113,721
 roll calls Voteview lists since 1789.
 
+A short last look found a fifth way, a roll call number written as 27.0, which a browser reads as 27.
+That fails now as well.
+
 On December 31 the command compared the same 917,379 votes on the public site, as it was before this
 change. It reports these three roll calls and the accepted day of vote 74, and nothing else.
 
@@ -99,6 +102,8 @@ change. It reports these three roll calls and the accepted day of vote 74, and n
   same one. The Clerk gives a total for each name, so yea and nay are counted from the votes. All
   7,168 votes and all 20 ballots follow it.
 - Wording of results is not compared. Voteview shortens it on 12 roll calls.
+- The page itself trusts the counts in its file. If they say that nobody voted, it shows no votes. The
+  check fails on such a file.
 
 ## Repeat it
 

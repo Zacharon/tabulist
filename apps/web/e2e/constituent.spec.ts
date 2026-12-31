@@ -48,6 +48,7 @@ test('a Speaker election says what Yea and Nay mean, in the list and on its own 
 test('a vote the Senate changed later says so on its own page, with the record', async ({
   page,
 }) => {
+  let sourceTally = { yea: 80, nay: 17 };
   await page.route('**/data/v1/congress.json', async (route) => {
     const file = await (await route.fetch()).json();
     const vote = file.votes.find(
@@ -64,7 +65,7 @@ test('a vote the Senate changed later says so on its own page, with the record',
     Object.assign(vote, {
       bill: null,
       description: null,
-      sourceTally: { yea: 80, nay: 17 },
+      sourceTally,
       tallyCheck: { status: 'differs_from_source', yeaDifference: -1, nayDifference: 0 },
     });
     await route.fulfill({ json: file });
@@ -82,6 +83,10 @@ test('a vote the Senate changed later says so on its own page, with the record',
   );
   // These totals are the Senate's. The source still has the ones from before the change.
   await expect(page.getByText('The Senate reports 80 yea and 17 nay.')).toBeVisible();
+  // A file from before the correction still has the source's own totals.
+  sourceTally = { yea: 79, nay: 18 };
+  await page.reload();
+  await expect(page.getByText('The source reports 79 yea and 18 nay.')).toBeVisible();
 });
 
 test('a roll call the source withdrew shows no counts, and no note about a vote that is gone', async ({

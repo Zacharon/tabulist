@@ -156,6 +156,8 @@ function Positions({ vote, members, selected }: RollCallProps) {
   const { rollcall, tally, byParty, tallyCheck, sourceTally } = vote;
   const note = speakerNote(rollcall, sourceTally);
   const changes = changedVotesOn(rollcall);
+  // A file from before the correction still has the source's own totals.
+  const official = changes.some((c) => c.yea === sourceTally.yea && c.nay === sourceTally.nay);
   return (
     <>
       {note && <p className="mt-2 text-ink-2">{note}</p>}
@@ -181,9 +183,9 @@ function Positions({ vote, members, selected }: RollCallProps) {
       </dl>
       {tallyCheck.status === 'differs_from_source' && (
         <p className="mt-3 text-sm text-ink-2">
-          The {changes.length > 0 ? chamberLabel(rollcall.chamber) : 'source'} reports{' '}
-          {sourceTally.yea} yea and {sourceTally.nay} nay. The counts above come from individual
-          records, which can be incomplete or coded differently.
+          The {official ? chamberLabel(rollcall.chamber) : 'source'} reports {sourceTally.yea} yea
+          and {sourceTally.nay} nay. The counts above come from individual records, which can be
+          incomplete or coded differently.
         </p>
       )}
       {selected.length > 0 && (

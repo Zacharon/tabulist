@@ -149,7 +149,10 @@ def broken(site):
     for bioguide, times in Counter(m["slug"].rsplit("-", 1)[1].upper() for m in site["members"]).items():
         if times > 1:
             yield f"{bioguide} is on the site {times} times"
-    pages = Counter("vote-{congress}-{chamber}-{number}".format(**vote["rollcall"]) for vote in site["votes"])
+    rolls = [vote["rollcall"] for vote in site["votes"]]
+    if any(type(roll[part]) is not int for roll in rolls for part in ("congress", "number")):
+        yield "a roll call's Congress or number is not written as a whole number"  # A browser reads 27.0 as 27.
+    pages = Counter("vote-{congress}-{chamber}-{number}".format(**roll) for roll in rolls)
     for page, times in pages.items():
         if times > 1:
             yield f"{times} roll calls share the page {page}"
