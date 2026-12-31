@@ -511,18 +511,21 @@ class Command(unittest.TestCase):
                 check.download(Path(folder), 119, date(2026, 7, 1))
             check.download(Path(folder), 119, date(2026, 12, 1))  # Too old to change: not fetched again.
 
-    def test_a_session_that_a_chamber_does_not_serve_fails(self):
+    def test_a_session_without_votes_fails(self):
         # The build lost the session as well, so both sides agree that there was none.
-        gone = "th Congress, {}: the chamber's own site gave no roll calls".format
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(check, "get", return_value=None), \
-                mock.patch.object(check.time, "sleep"):
-            for day, sessions in ((date(2025, 2, 28), []), (date(2025, 3, 1), [1]), (date(2026, 2, 28), [1]),
-                                  (date(2026, 3, 1), [1, 2])):
-                self.assertEqual(check.download(Path(folder), 119, day), [
-                    "119" + gone(f"{chamber} session {n}") for chamber in ("House", "Senate") for n in sessions])
+        gone = "119th Congress, {}: the chamber's own files have no votes".format
+        every = ["House session 1", "House session 2", "Senate session 1", "Senate session 2"]
+        for day, sessions in ((date(2025, 2, 28), []), (date(2025, 3, 1), every[::2]),
+                              (date(2026, 2, 28), every[::2]), (date(2026, 3, 1), every)):
+            self.assertEqual(check.unserved([], 119, day), [gone(name) for name in sessions])
+        attendance = house([("A000001", "Present")], number=1, kind="QUORUM")
+        vote = senate([("Example", "OH", "Yea", "S001")], nay=0)
+        self.assertEqual(check.unserved([attendance, vote], 119, date(2026, 3, 1)), [gone(n) for n in every[:3]])
+        self.assertEqual(check.unserved([house(VOTES), vote], 119, date(2026, 3, 1)), [gone(n) for n in every[1:3]])
+        # A download with one vote in each chamber: only the two other sessions are reported.
         code, printed = self.run_check(self.both(), {**self.HOUSE_FILE, **self.SENATE_FILE})
-        self.assertEqual(code, 1)
-        self.assertIn("119" + gone("Senate session 1"), printed)
+        self.assertEqual((code, printed.splitlines()[2:]), (1, [
+            "0 accepted differences, 2 others"] + ["  " + gone(name) for name in every[1:3]]))
 
     def test_a_build_on_this_computer_can_be_read(self):
         with socketserver.TCPServer(("127.0.0.1", 0), Page) as server:

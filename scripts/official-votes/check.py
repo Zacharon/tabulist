@@ -257,16 +257,9 @@ def compare(official, congress, site, ids, in_office, checked=None):
 
 
 def download(folder, congress, today):
-    """Every roll call of one Congress, both chambers at once.
-
-    Returns a sentence for each session whose site gave none by March 1, when both chambers have voted. A
-    build that lost that session too would agree with it.
-    """
-    empty = []
-
-    def series(chamber, session, paths, still_open):
+    """Every roll call of one Congress, both chambers at once."""
+    def series(paths, still_open):
         misses = number = 0
-        first = True
         while misses < 3:  # Three unused numbers in a row: the end of the session.
             number += 1
             path, url, read = paths(number)
@@ -280,26 +273,22 @@ def download(folder, congress, today):
                     continue
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(body)
-            misses, first = 0, False
-        if first and today >= date(1786 + 2 * congress + session, 3, 1):
-            empty.append(f"{title(congress, chamber, session)}: the chamber's own site gave no roll calls")
+            misses = 0
 
     def house():
-        for session, year in ((1, 1787 + 2 * congress), (2, 1788 + 2 * congress)):
-            series("house", session, lambda n: (folder / f"house/{year}/{n:04d}.xml", HOUSE.format(year=year, number=n), read_house),
+        for year in (1787 + 2 * congress, 1788 + 2 * congress):
+            series(lambda n: (folder / f"house/{year}/{n:04d}.xml", HOUSE.format(year=year, number=n), read_house),
                    lambda vote: False)
 
     def senate():
         for session in (1, 2):
-            series("senate", session,
-                   lambda n: (folder / f"senate/{congress}_{session}/{n:05d}.xml",
+            series(lambda n: (folder / f"senate/{congress}_{session}/{n:05d}.xml",
                               SENATE.format(congress=congress, session=session, number=n), read_senate),
                    lambda vote: today - date.fromisoformat(vote["day"]) < STILL_OPEN)
 
     with ThreadPoolExecutor(2) as pool:
         for job in [pool.submit(house), pool.submit(senate)]:
             job.result()
-    return sorted(empty)
 
 
 def load(folder, congress):
@@ -309,6 +298,17 @@ def load(folder, congress):
               for p in sorted((folder / f"senate/{congress}_{session}").glob("*.xml"))]
     votes = [read(path.read_bytes()) for path, read in files]
     return [v for v in votes if v["key"][0] == congress]
+
+
+def unserved(official, congress, today):
+    """A sentence for each session without a vote by March 1 of its year, when both chambers have voted.
+
+    A build that lost that session too would agree with it. A quorum call is attendance, not a vote.
+    """
+    voted = {vote["key"][1:3] for vote in official if not vote["quorum"]}
+    return [f"{title(congress, chamber, session)}: the chamber's own files have no votes"
+            for chamber in ("house", "senate") for session in (1, 2)
+            if (chamber, session) not in voted and today >= date(1786 + 2 * congress + session, 3, 1)]
 
 
 def congress_on(day):
@@ -340,8 +340,10 @@ def main(argv=None):
     checked, congresses, found = Counter(), sorted(set(args.congress or published_on(date.today()))), []
     for congress in congresses:
         if not args.offline:
-            found += download(args.folder, congress, date.today())
+            download(args.folder, congress, date.today())
         official = load(args.folder, congress)
+        if not args.offline:
+            found += unserved(official, congress, date.today())
         found += compare(official, congress, site, ids, in_office, checked)
         on_site = {vote["rollcall"]["chamber"] for vote in site["votes"] if vote["rollcall"]["congress"] == congress}
         for chamber in ("house", "senate"):
