@@ -71,9 +71,13 @@ a part of another one. These fail now too: everyone on the site must be in offic
 name and state, and the votes in each official file must add up to its totals. All 3,656 files with
 totals do.
 
-The stricter check was run again on the same saved files, the public site as it was before this
-change. It compared the same 917,379 votes. It reports these three roll calls and the accepted day of
-vote 74, and nothing else.
+Then the command below was run as written, and it stopped with an error. For a roll call number that
+does not exist, the Senate's site sends a redirect, which the download did not expect. No round had
+noticed, because every run until then had used saved files. A first run into an empty folder now takes
+about nine minutes and a later one under two. A test holds the answers of both sites.
+
+On December 31 the command compared the same 917,379 votes on the public site, as it was before this
+change. It reports these three roll calls and the accepted day of vote 74, and nothing else.
 
 ## Limits
 

@@ -61,7 +61,7 @@ def get(url, attempts=5):
             body = response.read()
             if response.status == 200:
                 return gzip.decompress(body) if body[:2] == b"\x1f\x8b" else body
-            if response.status in (302, 404, 500):  # How the Clerk answers for a number not used yet.
+            if response.status in (301, 302, 404, 500):  # Senate 301, House 500: a number not used yet.
                 return None
             raise OSError(f"HTTP {response.status}")
         except (OSError, http.client.HTTPException):

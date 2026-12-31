@@ -274,10 +274,18 @@ class NothingSkipped(unittest.TestCase):
 
 
 class Page(http.server.BaseHTTPRequestHandler):
+    """A build of the site and both chambers, which answer in different ways for a number not used yet."""
+    FILES = {"/data/v1/congress.json": b"{}", "/house/2025/2": house_file(VOTES),
+             "/senate/119_2/1": senate_file([("Example", "OH", "Yea", "S001")], nay=0)}
+
     def do_GET(self):
-        self.send_response(200 if self.path == "/data/v1/congress.json" else 404)
+        body = self.FILES.get(self.path, b"<html>No such page</html>")
+        chamber = self.path.split("/")[1]
+        self.send_response(200 if self.path in self.FILES else {"house": 500, "senate": 301}.get(chamber, 404))
+        if chamber == "senate" and self.path not in self.FILES:
+            self.send_header("Location", "/legislative/roll-call-vote-not-available.htm")
         self.end_headers()
-        self.wfile.write(b"{}")
+        self.wfile.write(body)
 
     def log_message(self, *args):
         pass
@@ -428,6 +436,19 @@ class Command(unittest.TestCase):
             self.assertEqual(check.get(local + "/data/v1/congress.json"), b"{}")
             self.assertIsNone(check.get(local + "/data/v1/other.json"))
             server.shutdown()
+
+    def test_the_download_ends_after_the_last_roll_call_of_each_chamber(self):
+        with socketserver.TCPServer(("127.0.0.1", 0), Page) as server, tempfile.TemporaryDirectory() as folder:
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            local = f"http://127.0.0.1:{server.server_address[1]}"
+            with mock.patch.object(check.time, "sleep"), \
+                    mock.patch.object(check, "HOUSE", local + "/house/{year}/{number}"), \
+                    mock.patch.object(check, "SENATE", local + "/senate/{congress}_{session}/{number}"):
+                check.download(Path(folder), 119, date(2026, 7, 1))
+            server.shutdown()
+            saved = {path.relative_to(folder).as_posix(): path.read_bytes() for path in Path(folder).rglob("*.xml")}
+        self.assertEqual(saved, {"house/2025/0002.xml": Page.FILES["/house/2025/2"],
+                                 "senate/119_2/00001.xml": Page.FILES["/senate/119_2/1"]})
 
 
 class Accepted(unittest.TestCase):
