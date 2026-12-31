@@ -1,7 +1,8 @@
 # Tabulist — Build Architecture
 
-> Product name: Tabulist (owner decision D4, 2026-12-14). "Civic Ledger" was the working codename; the
-> repository, package names and database identifiers still use it (see [DECISIONS.md](DECISIONS.md)).
+> Product name: Tabulist (owner decision D4, 2026-12-14). "Civic Ledger" was the working codename;
+> package names, database identifiers and Render service names still use it (see
+> [DECISIONS.md](DECISIONS.md)).
 
 Tabulist puts public money, votes, independent scores, promises and platforms
 for every U.S. federal (later: state) officeholder and candidate in **one sortable
