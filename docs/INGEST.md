@@ -260,15 +260,17 @@ To look for new ones, compare the public site with the chambers' own files:
 
     python -B scripts/official-votes/check.py data/raw/official-votes
 
-It needs no database and shares no code with the site. The first run downloads one Congress in about
-ten minutes. Later runs fetch new roll calls and Senate votes of the last 60 days. To check a build
+It needs no database and shares no code with the site. The first run downloads two Congresses in about
+twenty minutes. Later runs fetch new roll calls and Senate votes of the last 60 days. To check a build
 before it goes live, serve it and add `--site http://127.0.0.1:3000`. Without `--congress` it checks
-the Congress in office on that day.
+the two Congresses the site publishes: the one in office on that day and the one before it.
 
-It prints how many roll calls and votes it compared in each chamber of each Congress. Read those
-lines: a chamber with no official files and no roll calls on the site shows 0 and does not fail.
-These do fail:
+It prints how many roll calls and votes it compared in each chamber of each Congress. These fail:
 
+- a chamber with no roll calls on the site and no official files. A build that lost a chamber, while that
+  chamber's site did not answer, looks the same as a chamber that has not voted. In the first days of a
+  Congress, name that one with `--no-votes-yet senate` or `house`. It excuses only the newest Congress
+  checked, and only when both sides have nothing
 - a chamber with roll calls on the site and no official files, or with official files and no vote by
   a current member compared; a Congress without official files
 - someone in office who voted and whom the site leaves out, or someone on the site who is not in office

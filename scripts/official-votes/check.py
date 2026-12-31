@@ -5,10 +5,11 @@ who is in office, their names and states, and whose number a Senate id is.
 
     python -B scripts/official-votes/check.py data/raw/official-votes
 
-The first run downloads about 1,750 files for one Congress and takes some ten minutes. Later runs
-fetch only new roll calls and Senate votes of the last 60 days, which a senator may still ask to
-change. It prints what it compared in each chamber. Exits 1 when a difference has no entry in ACCEPTED,
-and when something could not be compared.
+It checks the two Congresses the site publishes: the one in office and the one before it. The first run
+downloads about 3,700 files and takes some twenty minutes. Later runs fetch only new roll calls and
+Senate votes of the last 60 days, which a senator may still ask to change. It prints what it compared
+in each chamber. Exits 1 when a difference has no entry in ACCEPTED, and when something could not be
+compared.
 
 To check a build before it goes live, serve it and add --site http://127.0.0.1:3000
 """
@@ -304,11 +305,18 @@ def congress_on(day):
     return ((day - timedelta(days=2)).year - 1787) // 2
 
 
+def published_on(day):
+    """The two Congresses the site shows. Taken from the date, so a build that lost one cannot hide it."""
+    return [congress_on(day) - 1, congress_on(day)]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("folder", type=Path, help="where the official files are kept between runs")
     parser.add_argument("--site", default=SITE)
-    parser.add_argument("--congress", type=int, action="append", help="default: the one in office")
+    parser.add_argument("--congress", type=int, action="append", help="default: the one in office and the one before")
+    parser.add_argument("--no-votes-yet", choices=("house", "senate"), action="append", default=[],
+                        help="a chamber that has not voted yet in the newest Congress checked")
     parser.add_argument("--offline", action="store_true", help="use only the official files in the folder")
     args = parser.parse_args(argv)
     site = json.loads(get(f"{args.site}/data/v1/congress.json"))
@@ -318,15 +326,21 @@ def main(argv=None):
     in_office = {p["id"]["bioguide"]: (
         p["name"].get("official_full") or f"{p['name']['first']} {p['name']['last']}", p["terms"][-1]["state"])
         for p in serving}
-    checked, congresses, found = Counter(), sorted(set(args.congress or [congress_on(date.today())])), []
+    checked, congresses, found = Counter(), sorted(set(args.congress or published_on(date.today()))), []
     for congress in congresses:
         if not args.offline:
             download(args.folder, congress, date.today())
         official = load(args.folder, congress)
         found += compare(official, congress, site, ids, in_office, checked)
-        found += [f"{congress}th Congress, {chamber.title()}: no vote by a current member was compared"
-                  for chamber in sorted({vote["key"][1] for vote in official})
-                  if not checked[congress, chamber, "votes"]]
+        on_site = {vote["rollcall"]["chamber"] for vote in site["votes"] if vote["rollcall"]["congress"] == congress}
+        for chamber in ("house", "senate"):
+            name = f"{congress}th Congress, {chamber.title()}"
+            if any(vote["key"][1] == chamber for vote in official):
+                if not checked[congress, chamber, "votes"]:
+                    found.append(f"{name}: no vote by a current member was compared")
+            # A lost chamber and a chamber whose site does not answer look the same as one that has not voted.
+            elif chamber not in on_site and not (congress == congresses[-1] and chamber in args.no_votes_yet):
+                found.append(f"{name}: no roll calls on the site and no official files, so nothing was checked")
     new = [text for text in found if text not in ACCEPTED]
     for congress in congresses:
         for chamber in ("house", "senate"):

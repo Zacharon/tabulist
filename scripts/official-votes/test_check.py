@@ -377,11 +377,59 @@ class Command(unittest.TestCase):
         code, printed = self.run_check(ours, {**self.HOUSE_FILE, **self.SENATE_FILE}, "--offline")
         self.assertEqual(code, 0, printed)
 
-    def test_a_run_over_part_of_the_votes_says_what_it_covered(self):
-        code, printed = self.run_check(site([ANN + ("y",), BOB + ("n",)]), self.HOUSE_FILE, "--offline")
-        self.assertEqual((code, printed.splitlines()[:2]), (0, [
-            "119th Congress, House: compared 1 roll calls and 2 votes by current members",
-            "119th Congress, Senate: compared 0 roll calls and 0 votes by current members"]))
+    def test_a_chamber_missing_on_both_sides_fails(self):
+        # The Senate's rows are lost from the build, and its site answers every number with a redirect.
+        house_only = site([ANN + ("y",), BOB + ("n",)])
+        missing = "119th Congress, Senate: no roll calls on the site and no official files, so nothing was checked"
+        for options in (("--offline",), ()):
+            with self.subTest(options=options):
+                code, printed = self.run_check(house_only, self.HOUSE_FILE, *options)
+                self.assertEqual((code, printed.splitlines()), (1, [
+                    "119th Congress, House: compared 1 roll calls and 2 votes by current members",
+                    "119th Congress, Senate: compared 0 roll calls and 0 votes by current members",
+                    "0 accepted differences, 1 others", "  " + missing]))
+        senate_only = site([ANN + ("y",), BOB + ("-",)], "senate", 192, 2, "2026-06-24", nay=0)
+        code, printed = self.run_check(senate_only, self.SENATE_FILE, "--offline")
+        self.assertEqual(code, 1)
+        self.assertIn("119th Congress, House: no roll calls on the site and no official files", printed)
+
+    def test_a_chamber_that_has_not_voted_yet_must_be_named(self):
+        house_only = site([ANN + ("y",), BOB + ("n",)])
+        self.assertEqual(self.run_check(house_only, self.HOUSE_FILE, "--offline", "--no-votes-yet", "senate")[0], 0)
+        self.assertEqual(self.run_check(house_only, self.HOUSE_FILE, "--offline", "--no-votes-yet", "house")[0], 1)
+        # It excuses only a chamber with nothing on either side, and only in the newest Congress checked.
+        self.assertEqual(self.run_check(self.both(), self.HOUSE_FILE, "--offline", "--no-votes-yet", "senate")[0], 1)
+        self.assertEqual(self.run_check(house_only, {**self.HOUSE_FILE, **self.SENATE_FILE}, "--offline",
+                                        "--no-votes-yet", "senate")[0], 1)
+        code, printed = self.run_check(house_only, self.HOUSE_FILE, "--offline", "--congress", "120",
+                                       "--no-votes-yet", "senate")
+        self.assertEqual(code, 1)
+        self.assertIn("119th Congress, Senate: no roll calls on the site and no official files", printed)
+
+    def test_the_congress_before_is_checked_without_asking(self):
+        # The site publishes two. The upload check must see a wrong vote in either.
+        self.assertEqual(check.published_on(date(2026, 12, 31)), [118, 119])
+        self.assertEqual(check.published_on(date(2027, 1, 3)), [119, 120])
+        older, newer = congresses = check.published_on(date.today())
+        files = {}
+        for congress in congresses:
+            tag = f"<congress>{congress}".encode()
+            files[f"house/{1787 + 2 * congress}/0002.xml"] = house_file(VOTES).replace(b"<congress>119", tag)
+            files[f"senate/{congress}_2/00192.xml"] = self.SENATE_FILE["senate/119_2/00192.xml"].replace(
+                b"<congress>119", tag)
+        for wrong in (None, older, newer):
+            ours = site([ANN + ("yyyy",), BOB + ("".join("y-" if c == wrong else "n-" for c in congresses),)])
+            ours["votes"] = []
+            for congress in congresses:
+                for vote in self.both()["votes"]:
+                    ours["votes"].append({**vote, "line": len(ours["votes"]),
+                                          "rollcall": {**vote["rollcall"], "congress": congress}})
+            with self.subTest(wrong=wrong):
+                code, printed = self.run_check(ours, files, "--offline", only=True)
+                self.assertEqual(code, 1 if wrong else 0, printed)
+                if wrong:
+                    self.assertIn(f"{wrong}th Congress, House session 1 roll call 2: Bob Sample is 'y', officially No",
+                                  printed)
 
     def test_a_congress_asked_for_twice_is_counted_once(self):
         _, printed = self.run_check(self.both(), {**self.HOUSE_FILE, **self.SENATE_FILE}, "--offline",
@@ -396,7 +444,8 @@ class Command(unittest.TestCase):
         old = site([ANN + ("y",), BOB + ("n",)])
         old["votes"][0]["rollcall"]["congress"] = 100
         files = {"house/1987/0002.xml": house_file(VOTES).replace(b"<congress>119", b"<congress>100")}
-        self.assertEqual(self.run_check(old, files, "--offline", "--congress", "100", only=True)[0], 0)
+        self.assertEqual(self.run_check(old, files, "--offline", "--congress", "100", "--no-votes-yet", "senate",
+                                        only=True)[0], 0)
         self.assertEqual(self.run_check(old, files, "--offline", only=True)[0], 1)
 
     def test_a_run_that_compared_nothing_fails(self):

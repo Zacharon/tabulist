@@ -89,6 +89,11 @@ That fails now as well.
 On December 31 the command compared the same 917,379 votes on the public site, as it was before this
 change. It reports these three roll calls and the accepted day of vote 74, and nothing else.
 
+A nightly review on December 31 found two more ways past the upload check. It passed when a whole
+chamber was missing from the build and that chamber's site did not answer, and it looked only at the
+Congress in office, although the site publishes two. Both fail now, unless a chamber that has not voted
+yet is named (`--no-votes-yet`), and tests hold both.
+
 ## Limits
 
 - Votes are compared one by one for current members only, because the site publishes positions only
